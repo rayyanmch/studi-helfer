@@ -4,6 +4,10 @@ Den Fortschritt schreibt der Lauf laufend nach state.json. Electron beobachtet d
 egal ob der Lauf aus der App oder automatisch über launchd gestartet wurde.
 Nach dem Lauf kommt ein Eintrag nach runs.jsonl (Grundlage für „Neu seit letztem Sync“).
 
+Mac: PFERD läuft als eigener Prozess (pferd-run), Abbrechen per SIGTERM. iOS (oder ORDO_INPROCESS=1): alles im selben
+Prozess, PFERD in einem eigenen Thread (pferd_run.InProcessRun), Abbrechen kooperativ über SyncControl, keine
+Mitteilungen per osascript, keine Zufallsverzögerung und keine 10-min-Wiederholungen (den Zeitpunkt bestimmt die App).
+
 Vorbild: Rayyans ~/ilias-sync/sync.py.
 """
 
@@ -11,19 +15,22 @@ import ast
 import fcntl
 import json
 import os
+import queue
 import random
 import re
 import signal
 import socket
 import subprocess
+import threading
 import time
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Iterable, Iterator, Optional
 
 from .common import (
     BASE_URL, CLIENT_ID, DATA_DIR, ILIAS_HOST, KEYCHAIN_SERVICE, LOCK, LOGS, PFERD_CFG, RUNS, STATE,
-    AppError, emit, internet_ok, load_config, self_command, write_json,
+    AppError, emit, inprocess, internet_ok, is_ios, load_config, self_command, write_json,
 )
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
@@ -87,7 +94,7 @@ def write_pferd_config(cfg: dict[str, Any], courses: list[dict[str, Any]]) -> No
     PFERD_CFG.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def wait_for_network(timeout_s: int, log: Any) -> bool:
+def wait_for_network(timeout_s: int, log: Any, sleep: Callable[[float], None] = time.sleep) -> bool:
     deadline = time.time() + timeout_s
     first = True
     while True:
@@ -100,17 +107,98 @@ def wait_for_network(timeout_s: int, log: Any) -> bool:
             if first:
                 log(f"ILIAS nicht erreichbar, warte bis zu {timeout_s} s auf Netzwerk …")
                 first = False
-            time.sleep(5)
+            sleep(5)
 
 
 def notify(text: str) -> None:
+    if inprocess():  # iOS: kein osascript; Mitteilungen zeigt dort die App selbst
+        return
     text = text.replace('"', "'")
     subprocess.run(["osascript", "-e", f'display notification "{text}" with title "Ordo"'],
                    capture_output=True)
 
 
 class Cancelled(Exception):
-    """Abbruch per SIGTERM, während gerade kein PFERD läuft (Wartezeit)."""
+    """Abbruch per SIGTERM (Mac) bzw. SyncControl (selber Prozess), während gerade kein PFERD läuft (Wartezeit)."""
+
+
+class SyncControl:
+    """Abbrechen im selben Prozess (iOS): Flag statt SIGTERM. cancel() darf aus jedem Thread kommen.
+
+    Hooks (z. B. „PFERD-Task beenden“) laufen beim Abbrechen; wer sich nach dem Abbrechen anmeldet, wird sofort gerufen.
+    """
+
+    def __init__(self) -> None:
+        self.event = threading.Event()
+        self._lock = threading.Lock()
+        self._hooks: list[Callable[[], None]] = []
+
+    @property
+    def cancelled(self) -> bool:
+        return self.event.is_set()
+
+    def cancel(self) -> None:
+        # Ohne Sperre: darf auch aus einem Signal-Handler kommen (Kommandozeile mit ORDO_INPROCESS=1).
+        self.event.set()
+        for hook in list(self._hooks):
+            try:
+                hook()
+            except Exception:  # noqa: BLE001 – Abbrechen soll nie selbst scheitern
+                pass
+
+    def add_hook(self, hook: Callable[[], None]) -> Callable[[], None]:
+        with self._lock:
+            self._hooks.append(hook)
+        if self.event.is_set():
+            hook()
+
+        def remove() -> None:
+            with self._lock:
+                if hook in self._hooks:
+                    self._hooks.remove(hook)
+
+        return remove
+
+    def sleep(self, seconds: float) -> None:
+        if self.event.wait(seconds):
+            raise Cancelled()
+
+
+# Sperren im selben Prozess: ein Abruf zur Zeit; Fristen-Dateien nicht von zwei Threads gleichzeitig schreiben
+# (Abruf und appapi refreshDeadlines). Auf dem Mac (ein Abruf je Prozess) ändern sie nichts.
+_RUN_LOCK = threading.Lock()
+DATA_LOCK = threading.RLock()
+
+
+@contextmanager
+def _exclusive(in_process: bool) -> Iterator[None]:
+    """Nur ein Abruf zur Zeit: Datei-Sperre (auch gegen andere Prozesse, z. B. launchd) und im selben Prozess eine
+    Thread-Sperre. Die Datei-Sperre wird am Ende freigegeben; im selben Prozess bliebe sie sonst ewig gehalten."""
+    if in_process and not _RUN_LOCK.acquire(blocking=False):
+        raise AppError("busy", "Already getting new files. Please wait a moment.")
+    try:
+        lock = open(LOCK, "w")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            lock.close()
+            raise AppError("busy", "Already getting new files. Please wait a moment.") from None
+        try:
+            yield
+        finally:
+            lock.close()
+    finally:
+        if in_process:
+            _RUN_LOCK.release()
+
+
+def learnmods_enabled() -> bool:
+    """Selbstlerneinheiten holen? Die PDFs druckt Electron; auf iOS gibt es das (noch) nicht, dort nur mit
+    ORDO_LEARNMODS=1 (wenn die native Schicht die HTML-Dateien selbst druckt). ORDO_LEARNMODS=0 schaltet ab."""
+    value = os.environ.get("ORDO_LEARNMODS")
+    if value is not None:
+        return value == "1"
+    return not is_ios()
 
 
 def course_history() -> dict[str, float]:
@@ -197,8 +285,9 @@ def deadline_digest(now: Optional[datetime] = None) -> Optional[str]:
 
 
 class Run:
-    def __init__(self, trigger: str, courses: list[dict[str, Any]]):
+    def __init__(self, trigger: str, courses: list[dict[str, Any]], control: Optional[SyncControl] = None):
         self.trigger = trigger
+        self.control = control  # gesetzt = alles im selben Prozess (iOS)
         self.started = time.time()
         self.history = course_history()
         self.initial: set[str] = set()  # Kurse, die zum ersten Mal geladen werden
@@ -220,6 +309,16 @@ class Run:
         self.proc: Optional[subprocess.Popen[str]] = None
         self.cancelled = False
 
+    def sleep(self, seconds: float) -> None:
+        """Warten, das ein Abbruch beendet (Mac: SIGTERM-Handler wirft Cancelled, selber Prozess: SyncControl)."""
+        if self.control is not None:
+            self.control.sleep(seconds)
+        else:
+            time.sleep(seconds)
+
+    def stopped(self) -> bool:
+        """Im selben Prozess abgebrochen? Dann die restlichen Schritte nach dem Abruf auslassen."""
+        return self.control is not None and self.control.cancelled
 
     def eta(self) -> Optional[int]:
         """Geschätzte Restzeit in Sekunden; None, solange es keine Grundlage gibt (erster Kurs beim ersten Import)."""
@@ -267,6 +366,8 @@ class Run:
 
 
 def run_pferd(run: Run, log: Any) -> int:
+    if run.control is not None:
+        return _run_pferd_inprocess(run, log)
     env = {k: v for k, v in os.environ.items()
            if k not in ("FORCE_COLOR", "CLICOLOR_FORCE", "TTY_COMPATIBLE", "TTY_INTERACTIVE", "COLORTERM")}
     env.update(COLUMNS="1000", TERM="dumb", NO_COLOR="1", PYTHONUNBUFFERED="1")
@@ -275,12 +376,48 @@ def run_pferd(run: Run, log: Any) -> int:
                             text=True, env=env, bufsize=1)
     run.proc = proc
     assert proc.stdout is not None
+    final = _read_pferd_output(run, proc.stdout, log)
+    proc.wait()
+    run.proc = None
+    _after_pferd(run, final)
+    return proc.returncode
+
+
+def _run_pferd_inprocess(run: Run, log: Any) -> int:
+    """PFERD im selben Prozess (iOS): eigener Thread mit eigener Schleife, Zeilen über eine Warteschlange.
+    Abbrechen beendet den PFERD-Task; danach kommt noch der Bericht der fertigen Dateien."""
+    from .pferd_run import InProcessRun
+
+    assert run.control is not None
+    lines: "queue.Queue[Optional[str]]" = queue.Queue()
+    job = InProcessRun(str(PFERD_CFG), lines.put)
+    remove = run.control.add_hook(job.cancel)
+    job.start()
+
+    def drain() -> Iterator[str]:
+        while (line := lines.get()) is not None:
+            yield line + "\n"
+
+    try:
+        final = _read_pferd_output(run, drain(), log)
+    except BaseException:
+        job.cancel()
+        raise
+    finally:
+        job.join()
+        remove()
+    _after_pferd(run, final)
+    return job.exit_code if job.exit_code is not None else 1
+
+
+def _read_pferd_output(run: Run, stream: Iterable[str], log: Any) -> dict[str, dict[str, list[str]]]:
+    """PFERD-Ausgabe zeilenweise auswerten (Kurs-Start, neue/geänderte Dateien, Fehler, Bericht)."""
     in_report = False
     report_crawler: Optional[str] = None
     final: dict[str, dict[str, list[str]]] = {}
     last_state = 0.0
 
-    for raw in proc.stdout:
+    for raw in stream:
         if "\x1b[2K" in raw or "\r" in raw.rstrip("\n"):
             continue
         line = ANSI.sub("", raw).rstrip("\n")
@@ -318,8 +455,11 @@ def run_pferd(run: Run, log: Any) -> int:
                 run.problems.append(problem)
                 if cid in run.courses:
                     run.courses[cid]["problems"].append(line.strip())
-    proc.wait()
-    run.proc = None
+    return final
+
+
+def _after_pferd(run: Run, final: dict[str, dict[str, list[str]]]) -> None:
+    """Ergebnis des PFERD-Laufs in run übernehmen (Listen, Zähler, Status je Kurs)."""
     run.finish_course(run.current)
 
     for cid, lists in run.live.items():
@@ -340,10 +480,10 @@ def run_pferd(run: Run, log: Any) -> int:
             c["status"] = "error" if c["problems"] or c["status"] == "waiting" else "done"
         elif c["problems"]:
             c["status"] = "error"
-    return proc.returncode
 
 
-def sync(auto: bool) -> dict[str, Any]:
+def sync(auto: bool, control: Optional[SyncControl] = None) -> dict[str, Any]:
+    """Ein Abruf. control gesetzt (oder iOS/ORDO_INPROCESS) = alles im selben Prozess, abbrechbar über control."""
     cfg = load_config()
     if not cfg.get("username"):
         raise AppError("not_logged_in", "You are not signed in. Please sign in again.")
@@ -353,32 +493,41 @@ def sync(auto: bool) -> dict[str, Any]:
     if not courses:
         raise AppError("not_configured", "Pick at least one course first.")
 
+    if control is None and inprocess():
+        control = SyncControl()
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     LOGS.mkdir(exist_ok=True)
-    lock = open(LOCK, "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        raise AppError("busy", "Already getting new files. Please wait a moment.") from None
+    with _exclusive(control is not None):
+        return _sync(cfg, courses, auto, control)
 
+
+def _sync(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool, control: Optional[SyncControl]) -> dict[str, Any]:
     trigger = "auto" if auto else "manual"
-    run = Run(trigger, courses)
+    run = Run(trigger, courses, control)
 
-    # Abbrechen (Knopf in der App schickt SIGTERM): PFERD beenden, Lauf sauber als "cancelled" abschließen.
-    def on_term(_signum: int, _frame: Any) -> None:
-        run.cancelled = True
-        if run.proc is not None and run.proc.poll() is None:
-            run.proc.terminate()
-        else:
-            raise Cancelled()
+    if control is None:
+        # Abbrechen (Knopf in der App schickt SIGTERM): PFERD beenden, Lauf sauber als "cancelled" abschließen.
+        def on_term(_signum: int, _frame: Any) -> None:
+            run.cancelled = True
+            if run.proc is not None and run.proc.poll() is None:
+                run.proc.terminate()
+            else:
+                raise Cancelled()
 
-    signal.signal(signal.SIGTERM, on_term)
+        signal.signal(signal.SIGTERM, on_term)
+    else:
+        control.add_hook(lambda: setattr(run, "cancelled", True))
+        if threading.current_thread() is threading.main_thread():
+            # Kommandozeile mit ORDO_INPROCESS=1: SIGTERM bricht ab wie auf dem Mac (Electron cancelSync)
+            signal.signal(signal.SIGTERM, lambda _signum, _frame: control.cancel())
 
     delay_min = int(cfg.get("randomDelayMin", 15))
     # Zufallsverzögerung nur beim täglichen Lauf (verteilt die 7-Uhr-Abrufe). Bei „alle 30 min / 1 h / 3 h“
     # verteilt launchd die Starts ohnehin, und 15 min Wartezeit wären dort die halbe Taktung.
     if (cfg.get("schedule") or {}).get("every", "daily") != "daily":
         delay_min = 0
+    if control is not None:
+        delay_min = 0  # im selben Prozess (iOS) bestimmt die App den Zeitpunkt, z. B. ein Hintergrund-Abruf
     if auto and delay_min > 0:
         delay = random.randint(0, delay_min * 60)
         run.state(waitingUntil=time.time() + delay)
@@ -397,14 +546,26 @@ def sync(auto: bool) -> dict[str, Any]:
             f.write(line + "\n")
             f.flush()
 
-    log(f"=== {datetime.now():%Y-%m-%d %H:%M:%S} ({'automatisch' if auto else 'manuell'})")
-    run.state()
+    try:
+        return _sync_logged(cfg, courses, auto, run, log)
+    finally:
+        daily.close()  # im selben Prozess sonst offene Dateien je Lauf
+        current.close()
+
+
+def _sync_logged(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool, run: Run,
+                 log: Callable[[str], None]) -> dict[str, Any]:
+    trigger = run.trigger
+    control = run.control
+    log(f"=== {datetime.now():%Y-%m-%d %H:%M:%S} ({'automatisch' if auto else 'manuell'}"
+        f"{', im selben Prozess' if control is not None else ''})")
     os.makedirs(os.path.expanduser(cfg["targetDir"]), exist_ok=True)
     target = Path(os.path.expanduser(cfg["targetDir"]))
     for c in courses:
         folder = target / (c.get("folder") or folder_name(c["title"]))
         if not folder.is_dir() or not any(p for p in folder.rglob("*") if p.is_file() and not p.name.startswith(".")):
             run.initial.add(c["id"])
+    run.state()  # erst nach run.initial: sonst zeigt der erste Import kurz die Restzeit früherer Läufe
     write_pferd_config(cfg, courses)
 
     # Erster Import: Fristen aus dem ILIAS-Kalender schon vorab holen, damit die Wochenansicht nicht
@@ -417,18 +578,25 @@ def sync(auto: bool) -> dict[str, Any]:
             from .ilias import login
 
             password = keyring.get_password(KEYCHAIN_SERVICE, cfg["username"]) or ""
-            n = len(refresh_deadlines(login(cfg["username"], password))["deadlines"])
+            session = login(cfg["username"], password)
+            with DATA_LOCK:
+                n = len(refresh_deadlines(session)["deadlines"])
             log(f"Fristen vorab (erster Import): {n}")
         except Exception as e:  # noqa: BLE001
             log(f"Fristen vorab nicht möglich: {type(e).__name__}: {e}")
 
-    attempts = 3 if auto else 1
+    # Im selben Prozess (iOS): ein Versuch, kurz auf das Netz warten. Hintergrundzeit ist knapp, und die App
+    # versucht es beim nächsten Öffnen oder Hintergrund-Abruf ohnehin wieder.
+    attempts = 3 if auto and control is None else 1
+    net_wait = 300 if auto and control is None else 20
     exit_code = 1
     offline = False
     attempt = 1
     for attempt in range(1, attempts + 1):
+        if run.cancelled:  # z. B. während der Fristen vorab abgebrochen: PFERD gar nicht erst starten
+            break
         try:
-            if not wait_for_network(300 if auto else 20, log):
+            if not wait_for_network(net_wait, log, sleep=run.sleep):
                 offline = True
                 run.problems = [{"course": None, "message": "Can't reach ILIAS"}]
             else:
@@ -439,7 +607,7 @@ def sync(auto: bool) -> dict[str, Any]:
                 break
             log(f"Verbindungsproblem, neuer Versuch in 10 min ({attempt + 1}/{attempts})")
             run.state(retryAt=time.time() + 600)
-            time.sleep(600)
+            run.sleep(600)
         except Cancelled:
             break
 
@@ -474,34 +642,41 @@ def sync(auto: bool) -> dict[str, Any]:
         return sessions[0]
 
     # Fristen aus dem ILIAS-Kalender mit aktualisieren. Fehler hier lassen den Sync nicht scheitern.
+    # Im selben Prozess abgebrochen (run.stopped): die restlichen Schritte auslassen, der Stand bleibt.
     if status in ("ok", "error"):
-        try:
-            from .deadlines import refresh
+        with DATA_LOCK:
+            if not run.stopped():
+                try:
+                    from .deadlines import refresh
 
-            n = len(refresh(ilias_session())["deadlines"])
-            log(f"Fristen aus dem ILIAS-Kalender: {n}")
-        except Exception as e:  # noqa: BLE001
-            log(f"Fristen konnten nicht aktualisiert werden: {type(e).__name__}: {e}")
-        try:
-            from .sheets import refresh as refresh_sheets
+                    n = len(refresh(ilias_session())["deadlines"])
+                    log(f"Fristen aus dem ILIAS-Kalender: {n}")
+                except Exception as e:  # noqa: BLE001
+                    log(f"Fristen konnten nicht aktualisiert werden: {type(e).__name__}: {e}")
+            if not run.stopped():
+                try:
+                    from .sheets import refresh as refresh_sheets
 
-            log(f"Fristen aus Übungsblättern (Regeln): {len(refresh_sheets()['deadlines'])}")
-        except Exception as e:  # noqa: BLE001
-            log(f"Übungsblätter konnten nicht ausgewertet werden: {type(e).__name__}: {e}")
-        try:
-            from .calendars import refresh as refresh_calendars
+                    log(f"Fristen aus Übungsblättern (Regeln): {len(refresh_sheets()['deadlines'])}")
+                except Exception as e:  # noqa: BLE001
+                    log(f"Übungsblätter konnten nicht ausgewertet werden: {type(e).__name__}: {e}")
+            if not run.stopped():
+                try:
+                    from .calendars import refresh as refresh_calendars
 
-            log(f"Termine aus weiteren Kalendern: {len(refresh_calendars()['events'])}")
-        except Exception as e:  # noqa: BLE001
-            log(f"Weitere Kalender konnten nicht geladen werden: {type(e).__name__}: {e}")
-        try:
-            from .orga import refresh as refresh_orga
+                    log(f"Termine aus weiteren Kalendern: {len(refresh_calendars()['events'])}")
+                except Exception as e:  # noqa: BLE001
+                    log(f"Weitere Kalender konnten nicht geladen werden: {type(e).__name__}: {e}")
+            if not run.stopped():
+                try:
+                    from .orga import refresh as refresh_orga
 
-            orga = refresh_orga()
-            log(f"Stundenplan aus Orga-Folien: {sum(len(c['slots']) for c in orga['courses'].values())} Wochentermine")
-        except Exception as e:  # noqa: BLE001
-            log(f"Orga-Folien konnten nicht ausgewertet werden: {type(e).__name__}: {e}")
-        # Lernmodule (Selbstlerneinheiten) als Druckansicht holen; PDFs druckt danach die App
+                    orga = refresh_orga()
+                    log(f"Stundenplan aus Orga-Folien: {sum(len(c['slots']) for c in orga['courses'].values())} Wochentermine")
+                except Exception as e:  # noqa: BLE001
+                    log(f"Orga-Folien konnten nicht ausgewertet werden: {type(e).__name__}: {e}")
+    # Lernmodule (Selbstlerneinheiten) als Druckansicht holen; PDFs druckt danach die App (auf iOS aus, s. learnmods_enabled)
+    if status in ("ok", "error") and learnmods_enabled() and not run.stopped():
         try:
             from .learnmods import refresh as refresh_learnmods
 
@@ -516,6 +691,16 @@ def sync(auto: bool) -> dict[str, Any]:
             log(f"Lernmodule: {lm['count']} gefunden, {lm['checked']} geprüft, {lm['fetched']} neu geholt")
         except Exception as e:  # noqa: BLE001
             log(f"Lernmodule konnten nicht geholt werden: {type(e).__name__}: {e}")
+    # Seitenformat neuer PDFs (Querformat = Folien, für die Dokument-Art). Auf dem Mac stößt das Electron nach dem
+    # Abruf an (pdf-shapes); im selben Prozess hier, vor dem Ende, damit die Oberfläche nur einmal neu lädt.
+    if status in ("ok", "error") and control is not None and not run.stopped():
+        try:
+            from .pdfshape import refresh as refresh_shapes
+
+            shapes = refresh_shapes()
+            log(f"Seitenformat der PDFs: {shapes['read']} gelesen, {shapes['count']} insgesamt")
+        except Exception as e:  # noqa: BLE001
+            log(f"Seitenformat konnte nicht gelesen werden: {type(e).__name__}: {e}")
 
     ended = time.time()
     record = {
@@ -529,7 +714,7 @@ def sync(auto: bool) -> dict[str, Any]:
     write_json(STATE, {"running": False, "lastEnd": ended, "lastStatus": status})
     log(f"Fertig: {status}, {len(run.added)} neu, {round(ended - run.started)} s")
 
-    if auto and status != "cancelled" and cfg.get("notifications", True) and not app_running():
+    if control is None and auto and status != "cancelled" and cfg.get("notifications", True) and not app_running():
         n = len(run.added)
         if status == "login":
             notify("Your ILIAS sign-in expired. Please sign in again in Ordo.")

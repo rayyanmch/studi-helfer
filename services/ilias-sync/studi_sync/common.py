@@ -33,6 +33,17 @@ MSG_ILIAS_DOWN = "ILIAS is having problems right now. Try again in a few minutes
 MSG_ILIAS_NOT_RESPONDING = "ILIAS isn't responding right now. Your internet works, so it's on ILIAS's side. Try again later."
 
 
+def is_ios() -> bool:
+    """iPad/iPhone: Python läuft eingebettet in der App (die native Schicht setzt ORDO_PLATFORM=ios)."""
+    return os.environ.get("ORDO_PLATFORM") == "ios"
+
+
+def inprocess() -> bool:
+    """Abruf im selben Prozess statt als Unterprozess (PFERD in einem eigenen Thread, Abbrechen per Flag).
+    Auf iOS immer, denn dort gibt es keine Unterprozesse; auf dem Mac nur zum Testen mit ORDO_INPROCESS=1."""
+    return is_ios() or os.environ.get("ORDO_INPROCESS") == "1"
+
+
 def internet_ok() -> bool:
     """Geht das Internet sonst? Unterscheidet „kein Netz“ von „ILIAS antwortet nicht“ (Wartung, Überlast zum Semesterstart)."""
     for host in ("www.apple.com", "www.uni-koeln.de"):
@@ -90,3 +101,18 @@ def self_command() -> list[str]:
     if getattr(sys, "frozen", False):
         return [sys.executable]
     return [sys.executable, "-m", "studi_sync"]
+
+
+def _use_native_keychain() -> None:
+    """iOS: keyring über den Schlüsselbund der App (Modul _ordo_native, siehe ios_keyring.py), und zwar so früh,
+    dass alle keyring-Aufrufe (Anmeldung, Abruf, PFERD, Uni-Mail) es nutzen. Auf dem Mac gibt es das Modul nicht."""
+    try:
+        import _ordo_native  # noqa: F401  (stellt nur die iOS-App bereit)
+    except ImportError:
+        return
+    from .ios_keyring import install
+
+    install()
+
+
+_use_native_keychain()

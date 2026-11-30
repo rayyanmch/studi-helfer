@@ -12,18 +12,36 @@ es auch im fertig gepackten Programm, und ein PFERD-Update überschreibt nichts.
 5. Lernmodule (Selbststudium-Seiten) nicht Seite für Seite laden (PFERD ruft sonst jede Seite einzeln ab und
    speichert HTML, das die App verwirft; bei BWL über zwei Minuten pro Sync), sondern nur melden:
    "STUDI-LM<Tab>Pfad<Tab>URL". sync.py holt sie danach als Druckansicht (learnmods.py).
+
+Zwei Wege, PFERD zu starten:
+- run(): als eigener Prozess (`studi-sync pferd-run`, Mac). Ausgabe über stdout, Abbrechen per SIGTERM.
+- InProcessRun: im selben Prozess in einem eigenen Thread mit eigener asyncio-Schleife (iOS kennt keine
+  Unterprozesse; auf dem Mac zum Testen mit ORDO_INPROCESS=1). Dieselben Zeilen kommen über einen Rückruf,
+  Abbrechen per Task-Cancel.
 """
 
+import asyncio
 import shutil
 import sys
+import threading
 from datetime import datetime
 from pathlib import PurePath
-from typing import Any
+from typing import Any, Callable, Optional
 from urllib.parse import urljoin as _urljoin
 
 from .common import BASE_URL, VERSIONS
 
 _ROOT_RELATIVE = {"/login.php", "/ilias.php?baseClass=ilDashboardGUI&cmd=show"}
+
+
+def _print_line(text: str) -> None:
+    print(text, flush=True)
+
+
+# Zeilen „STUDI-…“ an sync.py: als Unterprozess über stdout, im selben Prozess über die Warteschlange (InProcessRun).
+_emit_line: Callable[[str], None] = _print_line
+_patched = False
+_patch_lock = threading.Lock()
 
 
 def _fixed_urljoin(base: Any, url: Any, *args: Any, **kwargs: Any) -> Any:
@@ -35,6 +53,16 @@ def _fixed_urljoin(base: Any, url: Any, *args: Any, **kwargs: Any) -> Any:
 
 
 def install_patches() -> None:
+    """Korrekturen einsetzen. Im selben Prozess laufen mehrere Abrufe nacheinander: nur einmal einsetzen,
+    sonst würden sich die Hüllen stapeln (z. B. alte Fassung doppelt sichern)."""
+    global _patched
+    with _patch_lock:
+        if not _patched:
+            _install_patches()
+            _patched = True
+
+
+def _install_patches() -> None:
     import PFERD.crawl.ilias.ilias_web_crawler as crawler_mod
     import PFERD.crawl.ilias.kit_ilias_html as html_mod
     from PFERD.logging import log
@@ -85,10 +113,10 @@ def install_patches() -> None:
                 dest = VERSIONS / self._root.name / rel.parent / f"{rel.stem}@{stamp}{rel.suffix}"
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(local, dest)
-                print(f"STUDI-VERSION\t{rel.as_posix()}\t{dest}", flush=True)
+                _emit_line(f"STUDI-VERSION\t{rel.as_posix()}\t{dest}")
             return True
         except Exception as e:  # noqa: BLE001
-            print(f"STUDI-VERSION-FAILED\t{path}\t{type(e).__name__}", flush=True)
+            _emit_line(f"STUDI-VERSION-FAILED\t{path}\t{type(e).__name__}")
             return False
 
     out_cls._conflict_lfrf = _conflict_lfrf  # type: ignore[method-assign]
@@ -99,7 +127,7 @@ def install_patches() -> None:
         log.status("[bold bright_black]", "Ignored", fmt_path(element_path), "[bright_black](learning module pages)")
         target = self._transformer.transform(element_path)
         if target is not None and "\t" not in str(target) and "\n" not in str(target):
-            print(f"STUDI-LM\t{PurePath(target).as_posix()}\t{element.url}", flush=True)
+            _emit_line(f"STUDI-LM\t{PurePath(target).as_posix()}\t{element.url}")
         return None
 
     cls._handle_learning_module = _skip_learning_module  # type: ignore[method-assign]
@@ -111,3 +139,168 @@ def run(config_path: str) -> None:
 
     sys.argv = ["pferd", "--config", config_path]
     main()
+
+
+# ------------------------------------------------------------------ im selben Prozess (iOS)
+
+
+class _LineSink:
+    """Datei-Ersatz für rich: sammelt Text und gibt ihn zeilenweise weiter, wie stdout des Unterprozesses."""
+
+    encoding = "utf-8"
+
+    def __init__(self, out: Callable[[str], None]):
+        self._out = out
+        self._buf = ""
+        self._lock = threading.Lock()
+
+    def write(self, text: str) -> int:
+        with self._lock:  # Reihenfolge bleibt, auch wenn „STUDI-…“-Zeilen aus einem anderen Aufruf kommen
+            self._buf += text
+            *lines, self._buf = self._buf.split("\n")
+            for line in lines:
+                self._out(line)
+        return len(text)
+
+    def line(self, text: str) -> None:
+        self.write(text + "\n")
+
+    def flush(self) -> None:
+        pass
+
+    def isatty(self) -> bool:
+        return False
+
+    def close(self) -> None:
+        with self._lock:
+            rest, self._buf = self._buf, ""
+            if rest:
+                self._out(rest)
+
+
+def _use_sink(log: Any, sink: _LineSink) -> None:
+    """PFERDs Log (ein Objekt für den ganzen Prozess) frisch aufsetzen und in die Senke schreiben lassen.
+    Frisch, weil asyncio.Lock & Co. an die Schleife des vorigen Laufs gebunden wären. Kein Terminal: rich zeigt
+    keine Fortschrittsbalken und leitet sys.stdout nicht um (wichtig, das gälte sonst für alle Threads)."""
+    from rich.console import Console
+    from rich.live import Live
+
+    log.__init__()
+    log.console = Console(file=sink, width=1000, height=25, highlight=False, force_terminal=False,
+                          force_interactive=False, color_system=None, soft_wrap=True)
+    log._live = Live(console=log.console, transient=True, auto_refresh=False)
+    log._update_live()
+
+
+class InProcessRun:
+    """PFERD im selben Prozess: eigener Thread mit eigener asyncio-Schleife.
+
+    out(zeile) bekommt dieselben Zeilen, die run() als Unterprozess auf stdout schreibt, am Ende out(None).
+    cancel() darf aus jedem Thread kommen und beendet PFERD kooperativ (Task-Cancel statt SIGTERM). Danach druckt
+    PFERD noch den Bericht der bisher fertigen Dateien; exit_code ist dann -15 wie beim Beenden per SIGTERM.
+    Es darf immer nur ein Lauf je Prozess aktiv sein (PFERDs Log gibt es nur einmal); dafür sorgt die Sperre in sync.py.
+    """
+
+    def __init__(self, config_path: str, out: Callable[[Optional[str]], None]):
+        self._config = config_path
+        self._out = out
+        self._lock = threading.Lock()
+        self._cancel = False
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._task: Optional[asyncio.Task[Any]] = None
+        self.exit_code: Optional[int] = None
+        self._thread = threading.Thread(target=self._main, name="ordo-pferd", daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def join(self, timeout: Optional[float] = None) -> None:
+        self._thread.join(timeout)
+
+    def cancel(self) -> None:
+        with self._lock:
+            self._cancel = True
+            loop, task = self._loop, self._task
+        if loop is not None and task is not None:
+            try:
+                loop.call_soon_threadsafe(task.cancel)
+            except RuntimeError:
+                pass  # Schleife ist schon zu, PFERD ist fertig
+
+    async def _guarded(self, coro: Any) -> Any:
+        with self._lock:
+            if self._cancel:  # schon vor dem Start abgebrochen
+                coro.close()
+                raise asyncio.CancelledError
+            self._loop = asyncio.get_running_loop()
+            self._task = asyncio.current_task()
+        try:
+            return await coro
+        finally:
+            with self._lock:
+                self._loop = self._task = None
+
+    def _main(self) -> None:
+        global _emit_line
+        sink = _LineSink(self._out)
+        previous = _emit_line
+        _emit_line = sink.line
+        try:
+            self.exit_code = self._run(sink)
+        except BaseException as e:  # noqa: BLE001 – Fehler als Zeile, die sync.py als Problem erkennt
+            sink.line(f"Error An unexpected exception occurred: {type(e).__name__}: {e}")
+            self.exit_code = 1
+        finally:
+            _emit_line = previous
+            sink.close()
+            self._out(None)
+
+    def _run(self, sink: _LineSink) -> int:
+        """Wie PFERD.__main__.main(), aber ohne sys.argv/sys.exit und mit abbrechbarer Schleife."""
+        install_patches()
+        from PFERD.__main__ import configure_logging_from_args, configure_logging_from_config, load_config
+        from PFERD.auth import AuthLoadError
+        from PFERD.cli import PARSER
+        from PFERD.config import ConfigOptionError
+        from PFERD.logging import log
+        from PFERD.pferd import Pferd, PferdLoadError
+        from PFERD.transformer import RuleParseError
+
+        _use_sink(log, sink)
+        try:
+            try:
+                args = PARSER.parse_args(["--config", self._config])
+                configure_logging_from_args(args)
+                config = load_config(args)  # beendet bei Fehlern mit sys.exit(1)
+                configure_logging_from_config(args, config)
+            except SystemExit as e:
+                return e.code if isinstance(e.code, int) else 1
+            try:
+                pferd = Pferd(config, args.crawler, args.skip)
+            except PferdLoadError as e:
+                log.unlock()
+                log.error(str(e))
+                return 1
+            try:
+                asyncio.run(self._guarded(pferd.run(args.debug_transforms)))
+            except (ConfigOptionError, AuthLoadError) as e:
+                log.unlock()
+                log.error(str(e))
+                return 1
+            except RuleParseError as e:
+                log.unlock()
+                e.pretty_print()
+                return 1
+            except asyncio.CancelledError:
+                log.unlock()
+                pferd.print_report()  # fertige Dateien zählen (wie live gemeldet), nichts wird gelöscht
+                return -15
+            except Exception:  # noqa: BLE001
+                log.unlock()
+                log.unexpected_exception()
+                pferd.print_report()
+                return 1
+            pferd.print_report()
+            return 1 if pferd.failed else 0
+        finally:
+            log.__init__()  # Log wieder auf stdout, die Senke ist gleich zu
