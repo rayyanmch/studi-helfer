@@ -41,10 +41,12 @@
 
 /* Begin PBXFileReference section */
 		070B48D19AF23866F04EF233 /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
+		0A254F969C3A66288EF87BC2 /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
 		256A4917BBC30B5F4B2005DA /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		32134D568BB76096FFCA81E6 /* OrdoCorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrdoCorePlugin.swift; path = OrdoCorePlugin.swift; sourceTree = "<group>"; };
 		464D41C999A931221B9956C2 /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
+		4D5446B189F5CB54188EC941 /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -57,9 +59,11 @@
 		63EB44BB894129B5D15866BB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7E414CE0896B2C2D99182FED /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
 		81DC4B649153D9E989C506D2 /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
+		8B2F4FAEA81C140F58CCB883 /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		97D643BF92FC673C96546D0C /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
+		9A3B463CADE26A8B912A2D07 /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
 		B5624BBA94AE13D1D01EBC47 /* Python.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = Python.xcframework; path = Python.xcframework; sourceTree = SOURCE_ROOT; };
 		BD9D4B5EA222F81667B95A60 /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
 		D46E40A7B864CDF521DB6929 /* OrdoViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrdoViewController.swift; path = OrdoViewController.swift; sourceTree = "<group>"; };
@@ -127,6 +131,10 @@
 				256A4917BBC30B5F4B2005DA /* App-Bridging-Header.h */,
 				464D41C999A931221B9956C2 /* OrdoPython.h */,
 				97D643BF92FC673C96546D0C /* App-Bridging-Header.h */,
+				8B2F4FAEA81C140F58CCB883 /* OrdoPython.h */,
+				4D5446B189F5CB54188EC941 /* App-Bridging-Header.h */,
+				0A254F969C3A66288EF87BC2 /* OrdoPython.h */,
+				9A3B463CADE26A8B912A2D07 /* App-Bridging-Header.h */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -224,7 +232,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nHELPER=\"$PROJECT_DIR/../../../services/ilias-sync/studi_sync\"\nPACKAGES=\"$PROJECT_DIR/python/app_packages.$PLATFORM_NAME\"\nif [ ! -d \"$PROJECT_DIR/Python.xcframework\" ] || [ ! -d \"$PACKAGES\" ]; then\n  echo \"error: Python fehlt. Zuerst: bash mobile/scripts/python-deps.sh\"\n  exit 1\nfi\nmkdir -p \"$CODESIGNING_FOLDER_PATH/ordo_app\" \"$CODESIGNING_FOLDER_PATH/app_packages\"\nrsync -a --delete --exclude __pycache__ --exclude '*.pyc' \"$HELPER\" \"$CODESIGNING_FOLDER_PATH/ordo_app/\"\nrsync -a --delete --exclude __pycache__ \"$PACKAGES/\" \"$CODESIGNING_FOLDER_PATH/app_packages/\"\nsource \"$PROJECT_DIR/Python.xcframework/build/utils.sh\"\ninstall_python Python.xcframework ordo_app app_packages\n";
+			shellScript = "set -e\nHELPER=\"$PROJECT_DIR/../../../services/ilias-sync/studi_sync\"\nPACKAGES=\"$PROJECT_DIR/python/app_packages.$PLATFORM_NAME\"\nif [ ! -d \"$PROJECT_DIR/Python.xcframework\" ] || [ ! -d \"$PACKAGES\" ]; then\n  echo \"error: Python fehlt. Zuerst: bash mobile/scripts/python-deps.sh\"\n  exit 1\nfi\nmkdir -p \"$CODESIGNING_FOLDER_PATH/ordo_app\" \"$CODESIGNING_FOLDER_PATH/app_packages\"\nrsync -a --delete --exclude __pycache__ --exclude '*.pyc' \"$HELPER\" \"$CODESIGNING_FOLDER_PATH/ordo_app/\"\nrsync -a --delete --exclude __pycache__ \"$PACKAGES/\" \"$CODESIGNING_FOLDER_PATH/app_packages/\"\nsource \"$PROJECT_DIR/Python.xcframework/build/utils.sh\"\n# Wie install_python aus utils.sh, aber vor dem Umwandeln in Frameworks Unnötiges entfernen\n# (CPython-Tests, IDLE, pip-Installer, Tk, Test-Module): spart rund 45 MB\ninstall_stdlib Python.xcframework\nPYLIB=\"$CODESIGNING_FOLDER_PATH/python/lib\"\nPYVER=$(ls -1 \"$PYLIB\" | grep -E \"^python3\\.[0-9]+$\")\nfor junk in test idlelib ensurepip pydoc_data tkinter turtledemo turtle.py __phello__; do rm -rf \"$PYLIB/$PYVER/$junk\"; done\nfind \"$PYLIB/$PYVER/lib-dynload\" \"$CODESIGNING_FOLDER_PATH/app_packages\" -name \"*.so\" \\\n  \\( -name \"_test*\" -o -name \"_ctypes_test*\" -o -name \"_xxtestfuzz*\" -o -name \"xxlimited*\" -o -name \"xxsubtype*\" \\) -delete\nprocess_dylibs Python.xcframework \"python/lib/$PYVER/lib-dynload\"\nprocess_dylibs Python.xcframework ordo_app\nprocess_dylibs Python.xcframework app_packages\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */

@@ -55,7 +55,17 @@ mkdir -p "$CODESIGNING_FOLDER_PATH/ordo_app" "$CODESIGNING_FOLDER_PATH/app_packa
 rsync -a --delete --exclude __pycache__ --exclude '*.pyc' "$HELPER" "$CODESIGNING_FOLDER_PATH/ordo_app/"
 rsync -a --delete --exclude __pycache__ "$PACKAGES/" "$CODESIGNING_FOLDER_PATH/app_packages/"
 source "$PROJECT_DIR/Python.xcframework/build/utils.sh"
-install_python Python.xcframework ordo_app app_packages
+# Wie install_python aus utils.sh, aber vor dem Umwandeln in Frameworks Unnötiges entfernen
+# (CPython-Tests, IDLE, pip-Installer, Tk, Test-Module): spart rund 45 MB
+install_stdlib Python.xcframework
+PYLIB="$CODESIGNING_FOLDER_PATH/python/lib"
+PYVER=$(ls -1 "$PYLIB" | grep -E "^python3\.[0-9]+$")
+for junk in test idlelib ensurepip pydoc_data tkinter turtledemo turtle.py __phello__; do rm -rf "$PYLIB/$PYVER/$junk"; done
+find "$PYLIB/$PYVER/lib-dynload" "$CODESIGNING_FOLDER_PATH/app_packages" -name "*.so" \
+  \( -name "_test*" -o -name "_ctypes_test*" -o -name "_xxtestfuzz*" -o -name "xxlimited*" -o -name "xxsubtype*" \) -delete
+process_dylibs Python.xcframework "python/lib/$PYVER/lib-dynload"
+process_dylibs Python.xcframework ordo_app
+process_dylibs Python.xcframework app_packages
 """
 
 
