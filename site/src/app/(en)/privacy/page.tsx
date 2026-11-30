@@ -1,6 +1,6 @@
 /*
  * ENTWURF – vor Veröffentlichung prüfen (lassen) und alle Platzhalter ersetzen:
- *   [NAME], [ANSCHRIFT], [E-MAIL], [HOSTER], [ANZAHL], [DATUM]
+ *   [NAME], [ANSCHRIFT], [E-MAIL], [HOSTER], [ANZAHL], [DATUM], [E-MAIL-DIENST], [BACKUP-TAGE]
  * (Platzhalter bewusst gleich wie auf der deutschen Seite, damit ein Suchen/Ersetzen beide trifft.)
  * Sorgfältiger Entwurf, keine Rechtsberatung. Prüfliste und offene Punkte: mobile/APPSTORE.md.
  * Übersetzung der deutschen Fassung (app/(de)/de/datenschutz/page.tsx); beide inhaltlich gleich halten.
@@ -23,14 +23,18 @@ export default function Page() {
       </p>
 
       <ul className="summary">
-        <li>Ordo has no server of its own and no account with us. We receive no data about you from the app.</li>
+        <li>
+          Ordo works without an account. Only if you create an optional Ordo account does Ordo keep your app data in
+          sync between your devices through our server in Frankfurt (EU). Without an account, we receive no data about
+          you from the app.
+        </li>
         <li>
           Your university password is kept only in your device’s Keychain and is only sent to the University of
           Cologne (ILIAS and, if you connect it, your university mailbox).
         </li>
         <li>
-          Files, deadlines, timetable, your own events and mail stay on your device. Ordo finds deadlines and class
-          times with fixed rules on the device, without AI.
+          Your course files and emails always stay on your device. Ordo finds deadlines and class times with fixed
+          rules on the device, without AI.
         </li>
         <li>No ads, no tracking, no analytics tools. The website sets no cookies.</li>
         <li>
@@ -52,8 +56,8 @@ export default function Page() {
 
       <h2>2. The Ordo app</h2>
       <p>
-        Ordo is available for iPad and Mac. Everything here applies to both versions. Section 2.4 lists what only the
-        Mac version does.
+        Ordo is available for iPad and Mac. Everything here applies to both versions. Section 2.5 lists what only the
+        Mac version does, section 2.4 the optional Ordo account.
       </p>
 
       <h3>2.1 What stays on your device</h3>
@@ -67,7 +71,10 @@ export default function Page() {
         <li>your courses, deadlines, timetable, your own events, what you ticked off, and your settings,</li>
         <li>the emails in your university mailbox, if you connect it (as a cache).</li>
       </ul>
-      <p>This data is not transferred to us, and we have no access to it.</p>
+      <p>
+        Without an Ordo account, this data is not transferred to us, and we have no access to it. With an account,
+        section 2.4 applies.
+      </p>
       <p>
         Ordo reads deadlines, exam dates and class times from your ILIAS calendar and your course files using fixed
         rules, directly on the device. It also checks your emails with fixed rules for notes such as cancelled or
@@ -161,9 +168,42 @@ export default function Page() {
           in your Uni folder. You can delete both at any time.
         </li>
       </ul>
-      <p>Nothing from the app is stored by us.</p>
+      <p>Without an Ordo account, nothing from the app is stored by us.</p>
 
-      <h3>2.4 Mac version only</h3>
+      <h3>2.4 Ordo account and sync (optional)</h3>
+      <p>
+        You can use Ordo without an account. If you want the same state on your Mac and iPad, you can create an Ordo
+        account with your email address. Ordo then stores the following in your account on our server:
+      </p>
+      <ul>
+        <li>your email address, a user ID and your devices (device name, type, app version, last sync),</li>
+        <li>
+          what you ticked off, your own and hidden events, your chosen class times, course names and colours, which
+          files you have seen, and calendar links you added,
+        </li>
+        <li>
+          your study data: flashcard progress and review counts, summaries and flashcards made from your files, study
+          sheets and cheat sheets (including the PDF), glossary entries and week titles,
+        </li>
+        <li>app settings such as your canteen preferences or how lists are grouped.</li>
+      </ul>
+      <p>
+        Never stored on our server: your university password, your course files, your emails and your Google account.
+        Ordo only sends changes, always encrypted (HTTPS).
+      </p>
+      <p>
+        We use Supabase (Supabase, Inc., USA) as our processor, with servers in Frankfurt am Main, Germany. We have a
+        data processing agreement with Supabase (Art. 28 GDPR) that includes the EU standard contractual clauses. The
+        sign-in code is sent by email through [E-MAIL-DIENST].
+      </p>
+      <p>
+        We keep this data as long as you have the account. You can delete the account in the app at any time (Settings
+        › Account › Delete account). This immediately deletes everything stored for it on our server; backups are
+        overwritten after [BACKUP-TAGE] days at the latest. Signing out or deleting the account does not change the
+        data on your devices.
+      </p>
+
+      <h3>2.5 Mac version only</h3>
       <Service name="Updates through GitHub" host="github.com">
         <p>
           The Mac app regularly asks GitHub (GitHub, Inc., USA) whether a new version is available and downloads it
@@ -184,7 +224,8 @@ export default function Page() {
           Only when you explicitly ask for a summary, study sheet, flashcards or study help does Ordo send the text of
           the files you chose to Claude by Anthropic (Anthropic, PBC, USA). This happens through the Claude Code
           program on your Mac and your own Claude account; Anthropic’s terms and privacy policy apply. Your password is
-          never sent. Ordo stores the results on your Mac. The study area is currently not available on iPad.
+          never sent. Ordo stores the results on your Mac. On iPad you can view and learn what you created on your Mac if you sync
+          it with your Ordo account; creating new content is currently only possible on Mac.
         </p>
       </Service>
       <Service name="University VPN">
@@ -194,10 +235,10 @@ export default function Page() {
         </p>
       </Service>
 
-      <h3>2.5 Legal bases</h3>
+      <h3>2.6 Legal bases</h3>
       <p>
         Where personal data is processed under our responsibility when you use the app, this serves to provide the
-        features you use (Art. 6(1)(b) GDPR). The Mac version only sends the text of files to Anthropic when you
+        features you use, including the optional Ordo account and sync (Art. 6(1)(b) GDPR). The Mac version only sends the text of files to Anthropic when you
         explicitly ask for it (Art. 6(1)(a) GDPR); you can always choose not to. Storing information on your device
         and accessing it is strictly necessary for the features you request (Section 25(2) no. 2 of the German TDDDG).
       </p>
@@ -246,7 +287,8 @@ export default function Page() {
 
       <h2>4. Recipients and transfers outside the EU</h2>
       <p>
-        We do not pass on or sell personal data. The providers named in sections 2 and 3 receive data directly from
+        We do not pass on or sell personal data. If you have an Ordo account, Supabase processes your account data on
+        our behalf (section 2.4). The providers named in sections 2 and 3 receive data directly from
         your device when you use the feature in question. Some of them are based outside the EU, for example in the
         United Kingdom (OpenStreetMap Foundation) or in the USA (GitHub, Google, Anthropic). For the United Kingdom
         there is an adequacy decision by the European Commission; for the USA, such a decision only covers companies
@@ -260,7 +302,8 @@ export default function Page() {
         (Art. 21). You can withdraw consent at any time with effect for the future (Art. 7(3)).
       </p>
       <p>
-        The app’s data is only on your device, where you can view and delete it yourself. For data held by the
+        Without an account, the app’s data is only on your device, where you can view and delete it yourself. You can
+        delete your Ordo account and its data in the app; for access or a copy of your account data, write to us. For data held by the
         providers in section 2, please contact them. For anything else, write to us at [E-MAIL].
       </p>
       <p>
