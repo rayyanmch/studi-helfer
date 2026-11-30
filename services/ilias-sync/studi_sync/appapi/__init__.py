@@ -1,0 +1,101 @@
+"""iPad-/iPhone-Fassung der Mac-Schnittstelle `window.studi` (web/src/lib/desktop.ts, StudiDesktop).
+
+Auf dem Mac beantwortet Electron (desktop/main.js + desktop/lib/*.js) diese Aufrufe. Auf iOS gibt es
+weder Node noch Unterprozesse: Die native Schicht (mobile/ios, OrdoCore) startet Python einmal in der
+App und ruft für jede Methode `call(method, args_json)` auf. Ergebnis ist JSON in genau der Form,
+die desktop.ts beschreibt (Fehler als {"ok": false, "code": …, "message": …}).
+
+Regel für alle Module hier: Verhalten wie die Node-Fassung (Quelle der Wahrheit). Paritätstests
+vergleichen beide auf derselben Datenkopie (mobile/parity/).
+
+Aufteilung:
+  store.py      Config und JSON-Dateien (wie backend.js)
+  modules.py    Port von desktop/lib/modules.js
+  files.py      getFiles, Ordner-Layout, Umbenennen, Farbe, „gesehen“, listCourses, saveSetup
+  schedule.py   Port von desktop/lib/schedule.js
+  unidates.py   Port von desktop/lib/uni-dates.js
+  deadlines.py  getDeadlines (zusammenführen), eigene Termine, Ausblenden, Wahltermine, Kalender, Erledigt
+  session.py    getStatus, login, logout, startSync, cancelSync, getSyncState, getRuns, refreshDeadlines,
+                Benachrichtigungen; Abruf in diesem Prozess statt als Unterprozess (iOS)
+"""
+
+from __future__ import annotations
+
+import json
+import traceback
+from typing import Any, Callable
+
+from ..common import log_detail
+
+# Methode → (Modul, Funktion). Argumente kommen als Liste in derselben Reihenfolge wie in desktop.ts.
+_METHODS: dict[str, tuple[str, str]] = {
+    # session.py
+    "getStatus": ("session", "get_status"),
+    "login": ("session", "login"),
+    "logout": ("session", "logout"),
+    "startSync": ("session", "start_sync"),
+    "cancelSync": ("session", "cancel_sync"),
+    "getSyncState": ("session", "get_sync_state"),
+    "getRuns": ("session", "get_runs"),
+    "refreshDeadlines": ("session", "refresh_deadlines"),
+    "setNotifications": ("session", "set_notifications"),
+    "setSchedule": ("session", "set_schedule"),
+    # files.py
+    "listCourses": ("files", "list_courses"),
+    "saveSetup": ("files", "save_setup"),
+    "getFiles": ("files", "get_files"),
+    "renameModule": ("files", "rename_module"),
+    "setModuleColor": ("files", "set_module_color"),
+    "markSeen": ("files", "mark_seen"),
+    # deadlines.py
+    "getDeadlines": ("deadlines", "get_deadlines"),
+    "getDoneDeadlines": ("deadlines", "get_done_deadlines"),
+    "setDeadlineDone": ("deadlines", "set_deadline_done"),
+    "setSlotChoice": ("deadlines", "set_slot_choice"),
+    "getCustomEvents": ("deadlines", "get_custom_events"),
+    "saveCustomEvent": ("deadlines", "save_custom_event"),
+    "deleteCustomEvent": ("deadlines", "delete_custom_event"),
+    "setEventHidden": ("deadlines", "set_event_hidden"),
+    "getCalendars": ("deadlines", "get_calendars"),
+    "addCalendar": ("deadlines", "add_calendar"),
+    "removeCalendar": ("deadlines", "remove_calendar"),
+    # Selbsttest der Brücke
+    "ping": ("", "ping"),
+}
+
+
+def ping(*args: Any) -> dict[str, Any]:
+    import platform
+    import sys
+
+    return {"ok": True, "python": sys.version.split()[0], "platform": sys.platform, "machine": platform.machine(), "args": list(args)}
+
+
+def _resolve(method: str) -> Callable[..., Any]:
+    mod_name, fn_name = _METHODS[method]
+    if not mod_name:
+        return globals()[fn_name]
+    import importlib
+
+    mod = importlib.import_module(f"{__name__}.{mod_name}")
+    return getattr(mod, fn_name)
+
+
+def call(method: str, args_json: str = "[]") -> str:
+    """Einstieg für die native Schicht. Gibt immer JSON zurück, nie eine Ausnahme."""
+    try:
+        if method not in _METHODS:
+            return json.dumps({"ok": False, "code": "unsupported", "message": f"Not available on this device: {method}"})
+        args = json.loads(args_json or "[]")
+        if not isinstance(args, list):
+            args = [args]
+        result = _resolve(method)(*args)
+        return json.dumps(result, ensure_ascii=False, default=str)
+    except Exception as e:  # noqa: BLE001 – Fehler gehen als Antwort an die Oberfläche, Technik ins Log
+        log_detail(f"appapi.{method}", e)
+        traceback.print_exc()
+        return json.dumps({"ok": False, "code": "internal", "message": "Something went wrong. Try again."})
+
+
+def methods() -> list[str]:
+    return sorted(_METHODS)

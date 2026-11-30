@@ -7,6 +7,8 @@ Gemeinsames Gedächtnis für alle KI-Agenten und Menschen im Projekt. Wird über
 
 Wer gerade woran arbeitet (Person, Aufgabe, betroffene Dateien). Eintragen beim Start, löschen wenn fertig.
 
+- 2026-11-30, Rayyans Agent (mit Subagenten): **iPad-App fertig bauen** (echte Daten, Login, Abruf, Dateien-App, Fristen, Erinnerungen). Neu: `services/ilias-sync/studi_sync/appapi/` (Python-Fassung von `window.studi`), `mobile/` (iOS, Python eingebettet), `web/src/lib/ios-*.ts`, `platform.ts`, `reminders.ts`. Geändert: `sync.py`/`pferd_run.py` (Abruf auch im selben Prozess, Mac-Weg bleibt), kleine Texte/Ausblenden für iPad in `components/` (nur mit `isIos()`), `app-store.ts`. Bitte bis zum Fertig-Eintrag nicht an diesen Stellen umbauen.
+
 
 
 
