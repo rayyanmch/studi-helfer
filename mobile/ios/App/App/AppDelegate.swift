@@ -8,7 +8,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Python früh starten (ca. 1 s), damit der erste Aufruf der Oberfläche nicht wartet
-        DispatchQueue.global(qos: .userInitiated).async { _ = OrdoPython.start() }
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = OrdoPython.start()
+            OrdoBackground.applyNewRulesIfNeeded()
+        }
         OrdoBackground.register()
         return true
     }

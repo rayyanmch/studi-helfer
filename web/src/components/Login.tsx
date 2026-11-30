@@ -7,6 +7,7 @@ import type { LoginResult } from "./AppShell";
 import * as store from "@/lib/app-store";
 import { useApp } from "@/lib/app-store";
 import { deviceWord, isIos } from "@/lib/platform";
+import { setIosDemo } from "@/lib/ios-backend";
 
 type Status = "idle" | "loading" | "wrong" | "offline" | "error";
 
@@ -150,6 +151,16 @@ export function Login({ result, onSuccess }: { result: LoginResult; onSuccess: (
               Activate your uni account first
             </a>
           </p>
+
+          {/* iPad: ohne Anmeldung umsehen (auch für Apples App-Prüfung, Prüfer haben keine Uni-Kennung) */}
+          {isIos() && (
+            <p className="mt-2 text-[13px] text-muted">
+              Not ready yet?{" "}
+              <button type="button" onClick={() => setIosDemo(true)} className="rounded font-semibold text-[var(--focus)] hover:underline">
+                Look around with sample data
+              </button>
+            </p>
+          )}
 
           <p className="mt-10 flex items-center justify-center gap-1.5 text-[12px] text-muted">
             <Lock size={12} className="shrink-0" aria-hidden /> Your password stays on this {deviceWord()} and only goes to ILIAS.

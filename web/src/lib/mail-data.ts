@@ -10,6 +10,7 @@ import { appStore } from "./app-store";
 import { getGoogle, getMailTools, getUniMail } from "./google";
 import { guessCourse, stamp } from "./mail-tools";
 import { getDesktop } from "./desktop";
+import { isIos } from "./platform";
 
 export type MailAccountId = "gmail" | "uni";
 export type MailFolder = "inbox" | "sent" | "drafts" | "archive";
@@ -320,11 +321,13 @@ export function initMail(demo: boolean) {
     window.addEventListener("pagehide", () => flushOutbox());
   }
   if (demo) {
+    // iPad-Demo: nur, was die iPad-App kann (Uni-Mail, kein Google-Postfach, keine Google-Termine)
+    const ipad = isIos();
     state = {
       ...EMPTY,
-      accounts: ACCOUNTS.map((a) => ({ ...a })),
-      messages: MESSAGES.map((m) => ({ ...m })),
-      events: EVENTS,
+      accounts: ACCOUNTS.filter((a) => !ipad || a.kind !== "google").map((a) => ({ ...a })),
+      messages: MESSAGES.filter((m) => !ipad || m.accountId === "uni").map((m) => ({ ...m })),
+      events: ipad ? [] : EVENTS,
       ...persisted(),
     };
     listeners.forEach((l) => l());

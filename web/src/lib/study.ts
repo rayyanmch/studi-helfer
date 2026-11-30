@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useApp } from "./app-store";
 import { getDesktop, type Fail, type Ok } from "./desktop";
+import { isIos } from "./platform";
 import type { Course } from "./mock-data";
 import { type Week, weekLabel, weeksOf } from "./weeks";
 import { docTypeOf, isStudyDoc, isTaskDoc } from "./doctype";
@@ -375,6 +376,7 @@ function api(): StudyApi | null {
  * (kein window.studi.study): Dann blendet die Oberfläche Study aus statt Beispielkarten zu zeigen.
  */
 export function studyAvailable(): boolean {
+  if (isIos()) return false; // auch im iPad-Demo nicht zeigen, was die iPad-App nicht kann
   return !getDesktop() || api() !== null;
 }
 
@@ -400,7 +402,7 @@ export async function loadStudy(paths: string[]) {
   const a = api();
   if (!a) {
     // App ohne Lernbereich (iPad): keine Beispieldaten, sonst stünden fremde Karten auf der Startseite
-    if (getDesktop()) return set({ available: false, today: localToday() });
+    if (getDesktop() || isIos()) return set({ available: false, today: localToday() });
     set({ available: true, today: localToday(), ...demoData(paths) });
     return;
   }

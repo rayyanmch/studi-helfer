@@ -80,6 +80,28 @@ enum OrdoBackground {
         }
     }
 
+    // MARK: Neue Regeln nach einem Update
+
+    /// Wie applyNewRules in der Mac-App: Stundenplan und Fristen aus Übungsblättern einmal je Fassung
+    /// neu rechnen (ohne ILIAS), damit verbesserte Regeln sofort gelten, nicht erst nach dem nächsten Abruf.
+    static func applyNewRulesIfNeeded() {
+        queue.async {
+            let bundle = Bundle.main
+            let rules = ["orga.py", "sheets.py", "textfix.py"].map { name -> String in
+                let path = (bundle.resourcePath ?? "") + "/ordo_app/studi_sync/" + name
+                let date = (try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate]) as? Date
+                return String(Int(date?.timeIntervalSince1970 ?? 0))
+            }
+            let version = ([bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""] + rules).joined(separator: "|")
+            let key = "ordo.rulesVersion"
+            guard UserDefaults.standard.string(forKey: key) != version,
+                  call("getStatus")?["configured"] as? Bool == true else { return }
+            if call("refreshRules")?["ok"] as? Bool == true {
+                UserDefaults.standard.set(version, forKey: key)
+            }
+        }
+    }
+
     // MARK: Abruf beim Öffnen der App
 
     /// Beim Öffnen holen, wenn der letzte Abruf älter ist als der gewählte Abstand (täglich: 6 h wie auf dem Mac).
@@ -90,7 +112,8 @@ enum OrdoBackground {
                   status["configured"] as? Bool == true,
                   (status["sync"] as? [String: Any])?["running"] as? Bool != true else { return }
             let every = ((readConfig()?["schedule"] as? [String: Any])?["every"] as? String) ?? "daily"
-            let threshold: TimeInterval = ["30m": 30 * 60, "1h": 60 * 60, "3h": 3 * 60 * 60][every] ?? 6 * 60 * 60
+            let intervals: [String: TimeInterval] = ["30m": 1800, "1h": 3600, "3h": 10800]
+            let threshold: TimeInterval = intervals[every] ?? 21600 // täglich: 6 h wie auf dem Mac
             if let last = status["lastSync"] as? [String: Any], let at = last["at"] as? Double,
                Date().timeIntervalSince1970 - at / 1000 < threshold {
                 return

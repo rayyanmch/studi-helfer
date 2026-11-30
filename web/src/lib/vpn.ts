@@ -6,6 +6,7 @@
 
 import { useSyncExternalStore } from "react";
 import { getDesktop } from "./desktop";
+import { isIos } from "./platform";
 
 export interface VpnStatus {
   uni: string;
@@ -86,6 +87,7 @@ const api = () => getDesktop()?.vpn ?? null;
 
 /** Gibt es den VPN-Assistenten? Im Browser ja (Vorführung), in der Mac-App ja, in der iPad-App nicht. */
 export function vpnAvailable(): boolean {
+  if (isIos()) return false; // auch im iPad-Demo nicht
   return !getDesktop() || api() !== null;
 }
 
@@ -93,7 +95,7 @@ export async function refreshVpn() {
   const v = api();
   if (!v) {
     // Ohne VPN-Teil (iPad): nichts zeigen statt der Vorführung aus dem Browser
-    if (!state.ready && !getDesktop()) set({ ...DEMO });
+    if (!state.ready && !getDesktop() && !isIos()) set({ ...DEMO }); // iPad-Demo: auch keine Vorführung
     return;
   }
   try {

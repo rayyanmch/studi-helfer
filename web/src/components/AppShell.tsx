@@ -9,6 +9,7 @@ import { Overview } from "./Overview";
 import { DemoPanel } from "./DemoPanel";
 import { UpdateNotice } from "./UpdateNotice";
 import { EventDialogHost } from "./EventDialog";
+import { inIosDemo, setIosDemo } from "@/lib/ios-backend";
 
 export type Screen = "login" | "setup" | "import" | "overview";
 export type Problem = store.Problem;
@@ -23,13 +24,15 @@ export function AppShell() {
 
   // Bis klar ist, ob Browser (Beispieldaten) oder Mac-App (echte Daten): leere Fläche statt Aufblitzen.
   if (app.mode === "loading") return <div className="h-full bg-bg" />;
-  const first: Screen = app.mode === "desktop" ? (!app.loggedIn ? "login" : !app.configured ? "setup" : "overview") : "login";
+  // iPad-Demo (App-Prüfung, „Look around with sample data“): gleich die Übersicht mit Beispieldaten
+  const first: Screen = app.mode === "desktop" ? (!app.loggedIn ? "login" : !app.configured ? "setup" : "overview") : inIosDemo() ? "overview" : "login";
   return <Shell first={first} />;
 }
 
 function Shell({ first }: { first: Screen }) {
   const app = useApp();
   const desktop = app.mode === "desktop";
+  const iosDemo = !desktop && inIosDemo();
   const [screen, setScreen] = useState<Screen>(first);
   // Nur für das Demo-Fenster im Browser
   const [demoProblem, setDemoProblem] = useState<Problem>("none");
@@ -73,10 +76,12 @@ function Shell({ first }: { first: Screen }) {
           importRun={importRun}
           failImport={failImport}
           onRelogin={() => {
+            if (iosDemo) return setIosDemo(false);
             setDemoProblem("none");
             setScreen("login");
           }}
           onLogout={async () => {
+            if (iosDemo) return setIosDemo(false);
             await store.logout();
             setDemoProblem("none");
             setScreen("login");
@@ -85,7 +90,8 @@ function Shell({ first }: { first: Screen }) {
       )}
       {screen === "overview" && <EventDialogHost />}
       {desktop && <UpdateNotice />}
-      {!desktop && (
+      {iosDemo && <DemoBar />}
+      {!desktop && !iosDemo && (
         <DemoPanel
           screen={screen}
           onScreen={goTo}
@@ -98,5 +104,23 @@ function Shell({ first }: { first: Screen }) {
         />
       )}
     </>
+  );
+}
+
+/** iPad-Demo: leise Leiste unten mittig, damit klar ist, dass es Beispieldaten sind, und der Weg zurück zum Login. */
+function DemoBar() {
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-[max(16px,env(safe-area-inset-bottom))] z-40 flex justify-center px-4">
+      <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-line bg-surface py-1.5 pl-4 pr-1.5 text-[13px] text-muted shadow-[0_6px_24px_rgba(16,24,40,0.10)]">
+        <span>You’re looking at sample data.</span>
+        <button
+          type="button"
+          onClick={() => setIosDemo(false)}
+          className="press rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-on-accent"
+        >
+          Sign in
+        </button>
+      </div>
+    </div>
   );
 }

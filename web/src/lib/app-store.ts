@@ -28,6 +28,7 @@ import {
 } from "./desktop";
 import { displayName } from "./names";
 import { isIos } from "./platform";
+import { inIosDemo } from "./ios-backend";
 import { reminderItems, scheduleIosReminders } from "./reminders";
 
 export type Mode = "loading" | "demo" | "desktop";
@@ -116,6 +117,20 @@ const DEMO: AppState = {
   launchAtLogin: false,
   calendars: [],
 };
+
+/**
+ * Demo-Modus auf dem iPad (App-Prüfung, „Look around with sample data“): Die Beispieldaten hängen an
+ * mock.TODAY. Hier rücken alle Daten um ganze Wochen an die aktuelle Woche heran, damit die App heute
+ * echt aussieht und Termine auf denselben Wochentagen bleiben (keine Vorlesung am Sonntag).
+ */
+function currentDemo(): AppState {
+  const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+  const today = localIso();
+  const weeks = Math.round((day(today) - day(mock.TODAY)) / (7 * 86_400_000));
+  const shift = (iso: string) => new Date(day(iso) + weeks * 7 * 86_400_000).toISOString().slice(0, 10);
+  const deadlines = mock.deadlines.map((d) => ({ ...d, date: shift(d.date) }));
+  return { ...DEMO, deadlines, autoDeadlines: deadlines, today };
+}
 
 const INITIAL: AppState = { ...DEMO, mode: "loading" };
 
@@ -396,7 +411,7 @@ export async function initApp() {
   started = true;
   const desktop = getDesktop();
   if (!desktop) {
-    set({ ...DEMO });
+    set(inIosDemo() ? currentDemo() : { ...DEMO });
     return;
   }
   // Beispieldaten verwerfen, bevor echte Daten kommen (sonst zeigt die Einrichtung Beispielkurse).

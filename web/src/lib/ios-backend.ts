@@ -361,6 +361,22 @@ export function iosDemoMode(): boolean {
   }
 }
 
+/** Ob gerade der Demo-Modus auf iPad/iPhone läuft (Beispieldaten statt echter Daten). */
+export function inIosDemo(): boolean {
+  return typeof window !== "undefined" && isIos() && iosDemoMode();
+}
+
+/** Demo-Modus starten oder beenden; die Oberfläche lädt neu und startet mit den passenden Daten. */
+export function setIosDemo(on: boolean): void {
+  try {
+    if (on) window.localStorage.setItem("ordo.demo", "1");
+    else window.localStorage.removeItem("ordo.demo");
+  } catch {
+    return;
+  }
+  window.location.reload();
+}
+
 let installed = false;
 
 /**
