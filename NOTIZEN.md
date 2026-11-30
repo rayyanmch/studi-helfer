@@ -7,6 +7,8 @@ Gemeinsames Gedächtnis für alle KI-Agenten und Menschen im Projekt. Wird über
 
 Wer gerade woran arbeitet (Person, Aufgabe, betroffene Dateien). Eintragen beim Start, löschen wenn fertig.
 
+- 2026-11-30, Rayyans Agent: **iPad-App, erster Schritt** (Oberfläche als statischer Export in einer Capacitor-Hülle). Neu: Ordner `mobile/`. Klein in `web/next.config.ts` (Export nur mit `ORDO_EXPORT=1`, sonst unverändert `standalone`) und `.github/workflows/app-build.yml` (`mobile/**` baut keine Mac-App).
+
 
 
 
