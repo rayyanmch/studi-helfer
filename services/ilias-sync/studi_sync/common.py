@@ -1,11 +1,12 @@
 """Pfade, Konstanten und kleine Helfer, die alle Teile nutzen."""
 
 import json
+import re
 import os
 import socket
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 # Alles, was die App lokal speichert. Electron übergibt denselben Pfad per Umgebungsvariable.
 DATA_DIR = Path(os.environ.get("STUDI_DATA_DIR") or Path.home() / "Library/Application Support/Studi-Helfer")
@@ -84,11 +85,34 @@ def read_json(path: Path, default: Any) -> Any:
         return default
 
 
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def json_text(data: Any, indent: Optional[int] = 2, default: Any = None) -> str:
+    """JSON wie JSON.stringify: Umlaute bleiben lesbar, einzelne Ersatzzeichen (z. B. ein halbiertes Emoji
+    nach dem Kürzen auf eine Länge) werden als \\uXXXX geschrieben. Sonst ließe sich der Text nicht als
+    UTF-8 speichern oder an die Oberfläche geben."""
+    text = json.dumps(data, ensure_ascii=False, indent=indent, default=default)
+    return _LONE_SURROGATE.sub(lambda m: "\\u%04x" % ord(m.group()), text)
+
+
 def write_json(path: Path, data: Any) -> None:
+    """Erst in eine eigene tmp-Datei schreiben, dann umbenennen: nie halbe Dateien, auch wenn auf dem iPad
+    zwei Aufrufe gleichzeitig dieselbe Datei schreiben (jeder hat seine eigene tmp-Datei)."""
+    import tempfile
+
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json_text(data))
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def load_config() -> dict[str, Any]:

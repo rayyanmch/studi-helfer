@@ -110,6 +110,22 @@ class _SyncJob:
         except BaseException:  # noqa: BLE001 – Thread darf nie still sterben; Technik nur ins Log
             _app_log_text(traceback.format_exc())
             _app_log({"type": "error", "code": "internal", "message": MSG_INTERNAL})
+        finally:
+            if is_ios():  # aufgeschobenes Umbenennen nachholen, sobald dieser Thread fertig ist
+                threading.Thread(target=self._apply_layout_after, name="ordo-layout", daemon=True).start()
+
+    def _apply_layout_after(self) -> None:
+        """Wie applyLayout beim Start der Mac-App: Ordner an die Module anpassen (z. B. nach Umbenennen
+        während eines Abrufs). Wartet, bis der Abruf-Thread wirklich zu Ende ist."""
+        self.thread.join()
+        try:
+            from . import _WRITE_LOCK
+            from .files import apply_layout
+
+            with _WRITE_LOCK:
+                apply_layout()
+        except Exception as e:  # noqa: BLE001
+            log_detail("layout", e)
 
 
 _lock = threading.Lock()
@@ -351,27 +367,38 @@ def login(username: Any = None, password: Any = None) -> dict[str, Any]:
         log_detail("login", e)
         return _fail("internal", MSG_INTERNAL)
     cfg = load_config()
-    if cfg.get("username") and cfg.get("username") != username:
+    old = cfg.get("username")
+    if old and old != username:
         cfg["courses"] = []  # anderes Konto: alte Kursauswahl passt nicht mehr
+        if is_ios():  # iPad: Passwort des alten Kontos nicht im Schlüsselbund liegen lassen
+            _delete_password(old)
     cfg["username"] = username
     save_config(cfg)
     return {"ok": True, "username": username}
 
 
+def _delete_password(username: str) -> None:
+    """Schlüsselbund-Eintrag löschen; „gibt es nicht“ ist kein Fehler, echte Fehler nur ins Log."""
+    try:
+        import keyring
+        import keyring.errors
+
+        try:
+            keyring.delete_password(KEYCHAIN_SERVICE, username)
+        except keyring.errors.PasswordDeleteError:
+            pass
+    except Exception as e:  # noqa: BLE001 – Node wertet das Ergebnis des Helfers auch nicht aus
+        log_detail("keychain", e)
+
+
 def logout() -> dict[str, Any]:
     """logout() in main.js: Schlüsselbund-Eintrag weg, automatischer Abruf aus. Dateien bleiben."""
+    job = _active_job()
+    if job is not None:  # iPad: laufenden Abruf nicht nach dem Abmelden weiterlaufen lassen
+        job.control.cancel()
     cfg = load_config()
     if cfg.get("username"):
-        try:
-            import keyring
-            import keyring.errors
-
-            try:
-                keyring.delete_password(KEYCHAIN_SERVICE, cfg["username"])
-            except keyring.errors.PasswordDeleteError:
-                pass
-        except Exception as e:  # noqa: BLE001 – Node wertet das Ergebnis des Helfers auch nicht aus
-            log_detail("keychain", e)
+        _delete_password(cfg["username"])
     cfg["username"] = None
     cfg["schedule"] = {**_schedule_of(cfg), "enabled": False}
     save_config(cfg)

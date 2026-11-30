@@ -65,8 +65,8 @@ class OrdoNativeKeyring(KeyringBackend):
     def delete_password(self, service: str, username: str) -> None:
         try:
             found = self._native.keychain_delete(service, username)
-        except Exception as e:  # noqa: BLE001
-            raise PasswordDeleteError(f"iOS keychain delete failed ({type(e).__name__})") from None
+        except Exception as e:  # noqa: BLE001 – echter Fehler, nicht „gibt es nicht“
+            raise KeyringError(f"iOS keychain delete failed ({type(e).__name__})") from None
         if not found:
             raise PasswordDeleteError("Password not found")
 

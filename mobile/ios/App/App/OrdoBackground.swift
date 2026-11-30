@@ -53,24 +53,47 @@ enum OrdoBackground {
     private static func handle(_ task: BGTask) {
         schedule()
         let cancelled = Flag()
+        let finished = Flag() // setTaskCompleted genau einmal
+        let complete: (Bool) -> Void = { ok in
+            if finished.setIfUnset() { task.setTaskCompleted(success: ok) }
+        }
         task.expirationHandler = {
+            // Zeit vorbei: Abruf abbrechen (fertige Dateien bleiben) und iOS sofort Bescheid geben
             cancelled.set()
-            _ = OrdoPython.call("cancelSync", argsJSON: "[]")
+            DispatchQueue.global(qos: .userInitiated).async { _ = OrdoPython.call("cancelSync", argsJSON: "[]") }
+            complete(false)
         }
         queue.async {
             let ok = runSync(cancelled: cancelled)
-            task.setTaskCompleted(success: ok)
+            complete(ok)
         }
     }
 
-    /// Startet einen Abruf und wartet, bis er fertig ist. true, wenn er ohne Fehler endete.
+    /// Startet einen Abruf und wartet, bis er wirklich fertig ist. Meldet die neuen Dateien genau dieses Laufs
+    /// (auch eines abgebrochenen: was er geladen hat, ist neu). true, wenn er ohne Fehler endete.
     private static func runSync(cancelled: Flag) -> Bool {
-        let started = call("startSync")
+        guard !cancelled.isSet else { return false } // Zeit schon vorbei, bevor die Warteschlange dran war
+        let startedAt = Date().timeIntervalSince1970
+        let started = call("startSync", args: "[{\"trigger\":\"auto\"}]")
         guard started?["ok"] as? Bool == true else { return false }
         waitWhileRunning(cancelled: cancelled)
-        guard let run = (callAny("getRuns", args: "[1]") as? [[String: Any]])?.first else { return false }
+        if cancelled.isSet { waitForEnd(seconds: 4) } // Abbruch braucht meist 0,2–0,5 s
+        guard let run = runSince(startedAt) else { return false } // eigener Lauf noch nicht eingetragen: nichts melden
         notifyNewFiles(run)
         return run["status"] as? String == "ok"
+    }
+
+    /// Lauf, der nach `time` begonnen hat (runs.jsonl ist alt → neu sortiert).
+    private static func runSince(_ time: TimeInterval) -> [String: Any]? {
+        let runs = callAny("getRuns", args: "[5]") as? [[String: Any]] ?? []
+        return runs.reversed().first { ($0["start"] as? Double ?? 0) >= time - 2 }
+    }
+
+    private static func waitForEnd(seconds: Double) {
+        let until = Date().addingTimeInterval(seconds)
+        while Date() < until, call("getSyncState")?["running"] as? Bool == true {
+            Thread.sleep(forTimeInterval: 0.3)
+        }
     }
 
     private static func waitWhileRunning(cancelled: Flag) {
@@ -114,8 +137,11 @@ enum OrdoBackground {
             let every = ((readConfig()?["schedule"] as? [String: Any])?["every"] as? String) ?? "daily"
             let intervals: [String: TimeInterval] = ["30m": 1800, "1h": 3600, "3h": 10800]
             let threshold: TimeInterval = intervals[every] ?? 21600 // täglich: 6 h wie auf dem Mac
-            if let last = status["lastSync"] as? [String: Any], let at = last["at"] as? Double,
-               Date().timeIntervalSince1970 - at / 1000 < threshold {
+            // Nur vollständige Läufe zählen: Ein im Hintergrund abgebrochener oder offline gebliebener Lauf
+            // hat vielleicht nur die ersten Kurse geholt.
+            let runs = callAny("getRuns", args: "[10]") as? [[String: Any]] ?? []
+            let lastComplete = runs.reversed().first { ["ok", "error"].contains($0["status"] as? String ?? "") }
+            if let end = lastComplete?["end"] as? Double, Date().timeIntervalSince1970 - end < threshold {
                 return
             }
             _ = call("startSync")
@@ -219,6 +245,13 @@ enum OrdoBackground {
         private var value = false
         var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
         func set() { lock.lock(); value = true; lock.unlock() }
+        /// Setzt die Marke; true nur für den ersten Aufrufer.
+        func setIfUnset() -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            if value { return false }
+            value = true
+            return true
+        }
     }
 }
 

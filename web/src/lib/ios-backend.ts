@@ -46,7 +46,8 @@ export interface IosDeviceInfo {
 
 /** Das native Plugin (mobile/ios, OrdoCore). Alles Promise-basiert. */
 interface OrdoCorePlugin {
-  call(options: { method: string; args: unknown[] }): Promise<{ json: string }>;
+  // argsJson: Argumente schon als JSON (JS macht aus NaN/Infinity null; Swift müsste sonst abstürzen)
+  call(options: { method: string; argsJson: string }): Promise<{ json: string }>;
   openFile(options: { path: string }): Promise<unknown>; // Vorschau (QuickLook) mit Teilen-Knopf
   revealFile(options: { path: string }): Promise<unknown>; // Dateien-App am Ordner
   shareFile(options: { path: string }): Promise<unknown>; // Teilen-Menü („In GoodNotes öffnen“)
@@ -84,7 +85,7 @@ async function call<T>(method: string, ...args: unknown[]): Promise<T | Fail> {
   // Fehlende Argumente am Ende nicht als null schicken (Python nimmt dann seine Standardwerte)
   while (args.length && args[args.length - 1] === undefined) args.pop();
   try {
-    const res = await plugin.call({ method, args });
+    const res = await plugin.call({ method, argsJson: JSON.stringify(args) });
     return JSON.parse(res?.json ?? "null") as T;
   } catch (e) {
     console.error(`[ordo] ${method}`, e);
@@ -109,7 +110,9 @@ async function native(run: (p: OrdoCorePlugin) => Promise<unknown>): Promise<Ok 
   const plugin = core();
   if (!plugin) return fail();
   try {
-    await run(plugin);
+    const res = await run(plugin);
+    // Die native Seite meldet manche Fehler als { ok: false, … } statt als Ausnahme (z. B. Datei weg)
+    if (isFail(res)) return { ok: false, code: res.code || "unexpected", message: res.message || "That didn’t work. Try again." };
     return { ok: true };
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";

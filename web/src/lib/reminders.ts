@@ -274,6 +274,11 @@ async function apply(items: ReminderItem[], enabled: boolean) {
   lastSig = "";
   if (plan.length === 0) {
     lastSig = sig;
+    // Erlaubnis trotzdem einholen: Auch die Mitteilung über neue Dateien (Abruf im Hintergrund) braucht sie
+    if (enabled) {
+      const perm = await ln.checkPermissions();
+      if (perm.display === "prompt" || perm.display === "prompt-with-rationale") await ln.requestPermissions();
+    }
     return;
   }
   let perm = await ln.checkPermissions();

@@ -22,6 +22,7 @@ Aufteilung:
 from __future__ import annotations
 
 import json
+import threading
 import traceback
 from typing import Any, Callable
 
@@ -106,22 +107,64 @@ def _resolve(method: str) -> Callable[..., Any]:
     return getattr(mod, fn_name)
 
 
+# Methoden, die Dateien im Datenordner lesen-ändern-schreiben. Auf dem Mac laufen sie nacheinander (ein
+# Node-Prozess), auf dem iPad parallel (mehrere Threads): ohne Sperre gingen Änderungen verloren.
+_WRITES = {
+    "login", "logout", "saveSetup", "renameModule", "setModuleColor", "markSeen", "setDeadlineDone",
+    "setSlotChoice", "saveCustomEvent", "deleteCustomEvent", "setEventHidden", "addCalendar", "removeCalendar",
+    "setNotifications", "setSchedule", "refreshRules", "unimail.connect", "unimail.disconnect",
+}
+_WRITE_LOCK = threading.RLock()
+_started = False
+_start_lock = threading.Lock()
+
+
+def _on_first_call() -> None:
+    """Einmal je Prozess vor dem ersten Aufruf: Pfade nach App-Update anpassen, Ordner an die Module anpassen
+    (wie applyLayout beim Start der Mac-App)."""
+    global _started
+    if _started:
+        return
+    with _start_lock:
+        if _started:
+            return
+        try:
+            from .relocate import relocate_if_moved
+
+            relocate_if_moved()
+        except Exception as e:  # noqa: BLE001 – darf den Aufruf nie verhindern
+            log_detail("relocate", e)
+        try:
+            import os
+
+            if os.environ.get("ORDO_PLATFORM") == "ios":
+                from .files import apply_layout
+
+                with _WRITE_LOCK:
+                    apply_layout()
+        except Exception as e:  # noqa: BLE001
+            log_detail("layout", e)
+        _started = True
+
+
 def call(method: str, args_json: str = "[]") -> str:
     """Einstieg für die native Schicht. Gibt immer JSON zurück, nie eine Ausnahme."""
-    try:
-        from .relocate import relocate_if_moved
-
-        relocate_if_moved()  # iOS: App-Ordner nach Update umgezogen? (nur beim ersten Aufruf)
-    except Exception as e:  # noqa: BLE001 – darf den Aufruf nie verhindern
-        log_detail("relocate", e)
+    _on_first_call()
     try:
         if method not in _METHODS:
             return json.dumps({"ok": False, "code": "unsupported", "message": f"Not available on this device: {method}"})
         args = json.loads(args_json or "[]")
         if not isinstance(args, list):
             args = [args]
-        result = _resolve(method)(*args)
-        return json.dumps(result, ensure_ascii=False, default=str)
+        fn = _resolve(method)
+        if method in _WRITES:
+            with _WRITE_LOCK:
+                result = fn(*args)
+        else:
+            result = fn(*args)
+        from ..common import json_text
+
+        return json_text(result, indent=None, default=str)
     except Exception as e:  # noqa: BLE001 – Fehler gehen als Antwort an die Oberfläche, Technik ins Log
         log_detail(f"appapi.{method}", e)
         traceback.print_exc()

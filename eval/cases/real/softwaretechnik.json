@@ -141,7 +141,14 @@
           "time": "10:00"
         }
       ],
-      "SSE_Exercise04.pdf": []
+      "SSE_Exercise04.pdf": [],
+      "Homework 6 - Design Patterns II and Testing I.pdf": [
+        {
+          "date": "2026-12-07",
+          "kind": "abgabe",
+          "time": "10:00"
+        }
+      ]
     },
     "sheetsOthers": "none"
   }

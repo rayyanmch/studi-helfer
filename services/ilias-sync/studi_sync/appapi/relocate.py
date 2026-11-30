@@ -56,6 +56,8 @@ def _relocate() -> bool:
     for path in DATA_DIR.rglob("*"):
         if not path.is_file() or path.suffix not in _TEXT_FILES or path.name.endswith(".tmp"):
             continue
+        if path == CONFIG:
+            continue  # zuletzt, siehe unten
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
@@ -69,7 +71,17 @@ def _relocate() -> bool:
             changed += 1
         except OSError as e:
             log_detail("relocate", e)
-    cfg = load_config()  # config.json ist oben mit umgeschrieben
+    # config.json zuletzt: Bricht der Umzug ab, zeigt targetDir noch auf den alten Ordner und der nächste
+    # Start macht weiter (bereits umgeschriebene Dateien enthalten den alten Pfad nicht mehr, das schadet nicht)
+    try:
+        text = CONFIG.read_text(encoding="utf-8").replace(old_root, new_root)
+        tmp = CONFIG.with_name(CONFIG.name + ".relocate.tmp")
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, CONFIG)
+        changed += 1
+    except OSError as e:
+        log_detail("relocate", e)
+    cfg = load_config()
     if cfg.get("targetDir") != current:
         cfg["targetDir"] = current
         save_config(cfg)

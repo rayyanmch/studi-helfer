@@ -44,7 +44,7 @@ rm -rf "$CACHE/wheels"
 "$PY" -m pip wheel -q --no-deps --wheel-dir "$CACHE/wheels" "PFERD @ git+https://github.com/Garmelon/PFERD@v3.10.1"
 
 # Gleiche Pakete wie services/ilias-sync/requirements.txt (+ Abhängigkeiten von PFERD).
-PACKAGES=(aiohttp beautifulsoup4 rich keyring certifi requests pypdf)
+PACKAGES=(aiohttp beautifulsoup4 rich keyring certifi requests pypdf tzdata) # tzdata: Zeitzonen, falls das Gerät keine liefert
 
 for SDK in iphoneos iphonesimulator; do
   OUT="$APP/python/app_packages.$SDK"

@@ -29,12 +29,11 @@ def read_json(path: Path, fallback: Any) -> Any:
 
 
 def write_json(path: Path, data: Any) -> None:
-    """Wie writeJson() in backend.js: erst in .tmp schreiben, dann umbenennen (nie halbe Dateien)."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    """Wie writeJson() in backend.js: erst in eine tmp-Datei schreiben, dann umbenennen (nie halbe Dateien).
+    Eigene tmp-Datei je Aufruf und JSON wie JSON.stringify (siehe common.write_json)."""
+    from ..common import write_json as _write
+
+    _write(Path(path), data)
 
 
 def load_config() -> dict[str, Any]:

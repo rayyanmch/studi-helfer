@@ -61,9 +61,10 @@ public class OrdoCorePlugin: CAPPlugin, CAPBridgedPlugin, QLPreviewControllerDat
         guard let path = call.getString("path"), !path.isEmpty else { return nil }
         let url = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
         let roots = [OrdoPython.filesDirectory(), OrdoPython.dataDirectory()].map {
-            URL(fileURLWithPath: $0).standardizedFileURL.resolvingSymlinksInPath().path + "/"
+            URL(fileURLWithPath: $0).standardizedFileURL.resolvingSymlinksInPath().path
         }
-        guard roots.contains(where: { url.path.hasPrefix($0) }) else { return nil }
+        // Der Uni-Ordner selbst („Show in Files“) oder etwas darin
+        guard roots.contains(where: { url.path == $0 || url.path.hasPrefix($0 + "/") }) else { return nil }
         return url
     }
 

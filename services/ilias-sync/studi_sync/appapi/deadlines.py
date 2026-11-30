@@ -265,8 +265,10 @@ def _refresh_calendars() -> None:
     """Helfer-Befehl `calendars` im selben Prozess (Fehler je Kalender stehen in calendar-events.json)."""
     try:
         from ..calendars import refresh
+        from ..sync import DATA_LOCK
 
-        refresh()
+        with DATA_LOCK:  # iPad: Abruf-Nachlauf schreibt calendar-events.json im selben Prozess
+            refresh()
     except Exception as e:  # noqa: BLE001 – wie runHelper in Node: Fehler ändern die Antwort nicht
         log_detail("calendars", e)
 
