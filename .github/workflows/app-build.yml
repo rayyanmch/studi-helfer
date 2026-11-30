@@ -9,6 +9,7 @@ on:
     paths-ignore:
       - "**/*.md"
       - "site/**" # Website, gehört nicht zur App
+      - "mobile/**" # iPad/iPhone-Hülle, gehört nicht zur Mac-App
   workflow_dispatch:
 
 # Immer nur ein Build; kommt währenddessen ein neuer Push, wird der danach gebaut (ältere Wartende entfallen).

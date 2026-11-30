@@ -1,0 +1,18 @@
+{
+  "name": "ordo-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "iPad-/iPhone-Hülle für Ordo (Capacitor): zeigt die Oberfläche aus web/ als statischen Export",
+  "scripts": {
+    "web": "cd ../web && ORDO_EXPORT=1 NEXT_TELEMETRY_DISABLED=1 npx next build",
+    "sync": "npm run web && cap sync ios",
+    "open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.6.2",
+    "@capacitor/ios": "8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  }
+}

@@ -1,13 +1,20 @@
 import type { NextConfig } from "next";
 
+// iPad/iPhone (mobile/, Capacitor): ORDO_EXPORT=1 baut die Oberfläche als reine Dateien nach out/.
+// Ohne die Variable bleibt alles wie bisher (Mac-App).
+const exportBuild = process.env.ORDO_EXPORT === "1";
+
 const nextConfig: NextConfig = {
   // Für die Mac-App: "next build" legt zusätzlich .next/standalone an (eigener kleiner Server),
   // den desktop/ mitliefert und lokal startet. Ändert nichts an "next dev".
-  output: "standalone",
+  output: exportBuild ? "export" : "standalone",
+  // Beim Export nur .tsx als Seiten: Die KI-Route (api/…/route.ts) braucht einen Server und fällt dann weg.
+  ...(exportBuild ? { pageExtensions: ["tsx"] } : {}),
   // Das runde „N“ unten links verdeckt in der Mac-App den Sync-Status. Fehler zeigt Next trotzdem an.
   devIndicators: false,
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Beides braucht einen Server (PPR); der Export läuft ohne, die App nutzt kein "use cache".
+  cacheComponents: !exportBuild,
+  partialPrefetching: !exportBuild,
   turbopack: {
     rules: {
       "*.css": {

@@ -1,0 +1,9 @@
+{
+  "appId": "de.studihelfer.app",
+  "appName": "Ordo",
+  "webDir": "../web/out",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#f4f5f7"
+  }
+}
