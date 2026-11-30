@@ -414,7 +414,7 @@ function SlotPicker({ course, slots }: { course: Course; slots: ClassSlot[] }) {
     <div className="mb-1.5 rounded-[10px] bg-surface px-3.5 py-2.5">
       <p className="text-[13px] font-semibold">
         {chosen.length ? `Your ${kind.toLowerCase()}` : `${kind}: pick your slot`}
-        <span className="ml-1.5 font-normal text-muted">{chosen.length ? "· shown in your calendar. Click a time to change it." : "· click the time you go to, it then shows up in your calendar."}</span>
+        <span className="ml-1.5 font-normal text-muted">{chosen.length ? `· shown in your calendar. ${isIos() ? "Tap" : "Click"} a time to change it.` : `· ${isIos() ? "tap" : "click"} the time you go to, it then shows up in your calendar.`}</span>
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {slots.map((s) => {

@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { Mail } from "lucide-react";
 import { openMail } from "@/lib/mail-data";
 import { EVENT_MAIL_LABEL, topKind, type EventMail } from "@/lib/event-mail";
+import { isIos } from "@/lib/platform";
 
 export const BADGE_RED = "#ff3b30";
 
@@ -127,7 +128,7 @@ export function MailBadge({ mails, className = "", small = false }: { mails: Eve
                 {firstLine(m.body) && <span className="mt-1 line-clamp-2 block text-[12px] leading-snug text-muted">{firstLine(m.body)}</span>}
               </button>
             ))}
-            <p className="px-2.5 pb-1 pt-0.5 text-[11px] text-muted">{mails.length > 3 ? `${mails.length - 3} more · ` : ""}Click to open in Mail</p>
+            <p className="px-2.5 pb-1 pt-0.5 text-[11px] text-muted">{mails.length > 3 ? `${mails.length - 3} more · ` : ""}{isIos() ? "Tap" : "Click"} to open in Mail</p>
           </div>,
           document.body,
         )}

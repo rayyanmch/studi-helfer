@@ -117,6 +117,8 @@ export function FileRow({
   return (
     <li
       onDoubleClick={open}
+      // iPad: kein Hover und kein Doppelklick, ein Tipp auf die Zeile öffnet (Tipps auf Art/Lösung/Knöpfe nicht)
+      onClick={isIos() ? (e) => !(e.target as HTMLElement).closest("button, a, [role='menu']") && open() : undefined}
       title={desktop && !isIos() ? "Double-click to open" : undefined}
       className="group flex min-h-[48px] items-center gap-3 rounded-[8px] px-2.5 py-1.5 transition-colors hover:bg-[var(--row-hover,var(--hover))] focus-within:bg-[var(--row-hover,var(--hover))]"
       style={tint ? ({ "--row-hover": `color-mix(in srgb, ${tone(tint, "soft")} 70%, transparent)` } as React.CSSProperties) : undefined}

@@ -33,6 +33,7 @@ import {
   setWeekLevel,
   useProgress,
 } from "@/lib/progress";
+import { isIos } from "@/lib/platform";
 
 type Anchor = { rect: DOMRect; el: HTMLElement };
 type Pop =
@@ -221,7 +222,7 @@ function ThisWeek({ model, onWeek, onEcts }: { model: ProgressModel; onWeek: (m:
               </button>
             </span>
           ))}
-          , so {guessed.length === 1 ? "it counts" : "they count"} as {DEFAULT_ECTS} ECTS. Click to set the real value (KLIPS or the module handbook has it), it decides the split.
+          , so {guessed.length === 1 ? "it counts" : "they count"} as {DEFAULT_ECTS} ECTS. {isIos() ? "Tap" : "Click"} to set the real value (KLIPS or the module handbook has it), it decides the split.
         </p>
       )}
     </section>
