@@ -15,3 +15,4 @@ App/App/config.xml
 # Python für iOS (mobile/scripts/python-deps.sh)
 App/Python.xcframework
 App/python/
+App/build-device
