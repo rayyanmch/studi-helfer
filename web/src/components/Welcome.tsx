@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import * as store from "@/lib/app-store";
 import { useApp } from "@/lib/app-store";
 import { folderName } from "./ui";
+import { deviceWord, isIos } from "@/lib/platform";
 
 const KEY = "studi.welcomeSeen";
 
@@ -33,6 +34,7 @@ export function Welcome({ onMensa }: { onMensa: () => void }) {
     setHidden(true);
   };
   const folder = folderName(app.targetDir);
+  const ios = isIos(); // iPad/iPhone: Dateien-App statt Finder, Tippen statt Klicken
 
   return (
     <section aria-labelledby="welcome-title" className="mb-7 rounded-[10px] bg-surface px-5 pb-5 pt-4">
@@ -46,13 +48,13 @@ export function Welcome({ onMensa }: { onMensa: () => void }) {
       </div>
       <div className="mt-3 grid gap-4 sm:grid-cols-3">
         <Item icon={<FolderOpen size={16} aria-hidden />} title="Your files">
-          Everything from ILIAS is saved in the “{folder}” folder on your Mac. New files arrive by themselves.
+          Everything from ILIAS is saved in the “{folder}” folder {ios ? "in the Files app" : "on your Mac"}. New files arrive by themselves.
           {app.mode === "desktop" && app.targetPath && (
             <LinkButton onClick={() => store.revealFile(app.targetPath ?? undefined)}>Open folder</LinkButton>
           )}
         </Item>
         <Item icon={<CalendarDays size={16} aria-hidden />} title="Your week">
-          Deadlines and classes show up below. Click one to change or hide it, tick the circle when you’re done. Your Mac reminds you the evening before.
+          Deadlines and classes show up below. {ios ? "Tap" : "Click"} one to change or hide it, tick the circle when you’re done. Your {deviceWord()} reminds you the evening before.
         </Item>
         <Item icon={<UtensilsCrossed size={16} aria-hidden />} title="Lunch">
           See what’s on the menu at your Mensa today, with prices and vegan options.

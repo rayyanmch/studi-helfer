@@ -38,6 +38,7 @@ _METHODS: dict[str, tuple[str, str]] = {
     "getSyncState": ("session", "get_sync_state"),
     "getRuns": ("session", "get_runs"),
     "refreshDeadlines": ("session", "refresh_deadlines"),
+    "refreshRules": ("session", "refresh_rules"),
     "setNotifications": ("session", "set_notifications"),
     "setSchedule": ("session", "set_schedule"),
     # files.py

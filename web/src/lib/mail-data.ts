@@ -332,7 +332,9 @@ export function initMail(demo: boolean) {
     sweepTimer = setInterval(sweepSnoozed, 20_000);
     return;
   }
-  state = { ...EMPTY, ...persisted() };
+  // Nur Postfächer, die diese Fassung der App kann (iPad: nur Uni-Mail, kein Google)
+  const accounts = EMPTY.accounts.filter((a) => (a.kind === "google" ? getGoogle() !== null : getUniMail() !== null));
+  state = { ...EMPTY, accounts, ...persisted() };
   listeners.forEach((l) => l());
   sweepTimer = setInterval(sweepSnoozed, 20_000);
   void refreshGoogle();
@@ -587,13 +589,28 @@ function sweepSnoozed() {
 // --- Newsletter abbestellen ---------------------------------------------------------
 
 /** Bestellt den Newsletter ab. `opened` = die Seite des Absenders ist im Browser offen, dort noch bestätigen. */
+/**
+ * Lässt sich der Newsletter hier abbestellen? Über einen Link braucht es die Mailtools der Mac-App; per Mail
+ * (mailto) geht es überall, wo man senden kann. iPad (ohne Mailtools): nur mailto, sonst kein Knopf.
+ */
+export function canUnsubscribe(m: MailMessage): boolean {
+  const u = m.unsubscribe;
+  if (!u) return false;
+  return mode === "demo" || Boolean(u.mailto) || (Boolean(u.url) && getMailTools() !== null);
+}
+
+/** Anhänge in einen Kursordner speichern: Browser-Vorschau und Mac-App ja, iPad (ohne Mailtools) noch nicht. */
+export function canSaveAttachments(): boolean {
+  return mode === "demo" || Boolean(getMailTools()?.saveAttachment);
+}
+
 export async function unsubscribeMail(m: MailMessage): Promise<{ error?: string; opened?: boolean }> {
   const u = m.unsubscribe;
   if (!u) return { error: "This mail has no unsubscribe link." };
   let opened = false;
   if (mode === "demo") {
     await new Promise((r) => setTimeout(r, 700));
-  } else if (u.url) {
+  } else if (u.url && (getMailTools() || !u.mailto)) {
     const tools = getMailTools();
     if (!tools) return { error: "Please update the app to unsubscribe." };
     const res = await tools.unsubscribe({ url: u.url, oneClick: u.oneClick });

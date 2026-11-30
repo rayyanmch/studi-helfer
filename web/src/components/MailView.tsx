@@ -12,6 +12,8 @@ import {
   UNDO_SECONDS,
   archiveMail,
   archiveSender,
+  canSaveAttachments,
+  canUnsubscribe,
   ignoreEvent,
   mailDate,
   mailDateLong,
@@ -33,6 +35,10 @@ import {
 import { findEvent, guessCourse, parseSearch, snoozeLabel, snoozeOptions, snoozePhrase, stamp, weekStart, type FoundEvent, type SnoozeOption } from "@/lib/mail-tools";
 import { matches, searchTerms } from "@/lib/search";
 import { mailChangeKind } from "@/lib/event-mail";
+import { isIos } from "@/lib/platform";
+
+// Mac: Platz für die Fensterknöpfe über den Spalten; iPad: keine Fensterknöpfe (wie die Seitenleiste in Overview)
+const topSpacer = () => (isIos() ? "h-3 shrink-0" : "drag h-[44px] shrink-0");
 import type { Course, CourseColor } from "@/lib/mock-data";
 
 type Box = "all" | MailAccountId;
@@ -422,7 +428,7 @@ export function MailView({ onOpenAccounts }: { onOpenAccounts: () => void }) {
         if (m && m.folder !== "sent" && m.folder !== "drafts") setMailRead(m.id, true);
         break;
       case "U":
-        if (m?.unsubscribe && !mail.unsubscribed.includes(m.fromAddress.toLowerCase())) void doUnsubscribe(m);
+        if (m && canUnsubscribe(m) && !mail.unsubscribed.includes(m.fromAddress.toLowerCase())) void doUnsubscribe(m);
         break;
       case "d": {
         const ev = m ? eventOf(m) : null;
@@ -459,7 +465,7 @@ export function MailView({ onOpenAccounts }: { onOpenAccounts: () => void }) {
           onCommit={(side) => savePanes({ ...panes, side })}
           onReset={() => resetPane("side")}
         />
-        <div className="drag h-[44px] shrink-0" />
+        <div className={topSpacer()} />
         <div className="scroll flex-1 px-3 pb-3">
           <Button variant="primary" className="mb-3 w-full" onClick={startNew}>
             <Pencil size={13} aria-hidden /> New mail <span className="text-[11px] font-medium opacity-60">C</span>
@@ -546,7 +552,7 @@ export function MailView({ onOpenAccounts }: { onOpenAccounts: () => void }) {
           onCommit={(list) => savePanes({ ...panes, list })}
           onReset={() => resetPane("list")}
         />
-        <div className="drag h-[44px] shrink-0" />
+        <div className={topSpacer()} />
         <div className="px-4 pb-2">
           <div className="flex items-baseline gap-2">
             <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold tracking-[-0.01em]">{title}</h1>
@@ -677,7 +683,7 @@ export function MailView({ onOpenAccounts }: { onOpenAccounts: () => void }) {
 
       {/* Rechts: Lesebereich */}
       <section className="flex min-w-[420px] flex-1 flex-col" aria-label="Message">
-        <div className="drag h-[44px] shrink-0" />
+        <div className={topSpacer()} />
         {current ? (
           <Reader
             key={current.id}
@@ -1023,7 +1029,7 @@ function SnoozeMenu({ onPick, onClose }: { onPick: (when: string) => void; onClo
 // ------------------------------------------------------------------ Anhang speichern
 
 /** Anhang: Klick öffnet „Save to course folder“, der erkannte Kurs steht oben. */
-function AttachmentChip({ name, courses, suggested, onSave }: { name: string; courses: Course[]; suggested?: Course; onSave: (c: Course) => Promise<boolean> }) {
+function AttachmentChip({ name, courses, suggested, onSave }: { name: string; courses: Course[]; suggested?: Course; onSave?: (c: Course) => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<{ busy: boolean; saved: Course | null }>({ busy: false, saved: null });
   const ref = useRef<HTMLDivElement>(null);
@@ -1043,11 +1049,21 @@ function AttachmentChip({ name, courses, suggested, onSave }: { name: string; co
 
   const list = suggested ? [suggested, ...courses.filter((c) => c.id !== suggested.id)] : courses;
   const save = async (c: Course) => {
+    if (!onSave) return;
     setOpen(false);
     setState({ busy: true, saved: null });
     const ok = await onSave(c);
     setState({ busy: false, saved: ok ? c : null });
   };
+
+  // Speichern geht in dieser Fassung nicht (iPad): nur zeigen, dass es den Anhang gibt
+  if (!onSave)
+    return (
+      <span className="flex max-w-full items-center gap-1.5 rounded-lg bg-surface px-2.5 py-1.5 text-[13px] shadow-[inset_0_0_0_1px_var(--line)]">
+        <Paperclip size={13} className="shrink-0 text-muted" aria-hidden />
+        <span className="truncate">{name}</span>
+      </span>
+    );
 
   return (
     <div ref={ref} className="relative max-w-full">
@@ -1202,9 +1218,12 @@ function Reader({
                 <Check size={14} aria-hidden /> Unsubscribed
               </span>
             ) : (
-              <Button onClick={onUnsubscribe} disabled={unsubBusy}>
-                {unsubBusy && <Spinner size={12} />} Unsubscribe <Key>⇧U</Key>
-              </Button>
+              // iPad ohne Mailtools: Abbestellen nur per Mail möglich, sonst kein Knopf
+              canUnsubscribe(m) && (
+                <Button onClick={onUnsubscribe} disabled={unsubBusy}>
+                  {unsubBusy && <Spinner size={12} />} Unsubscribe <Key>⇧U</Key>
+                </Button>
+              )
             )}
             {senderInbox > 1 && (
               <Button onClick={onArchiveSender}>
@@ -1231,7 +1250,7 @@ function Reader({
         {(m.attachments?.length ?? 0) > 0 && (
           <div className="mt-5 flex flex-wrap gap-2">
             {m.attachments!.map((name, i) => (
-              <AttachmentChip key={`${m.id}-${i}`} name={name} courses={courses} suggested={course} onSave={(c) => onSaveAttachment(i, c)} />
+              <AttachmentChip key={`${m.id}-${i}`} name={name} courses={courses} suggested={course} onSave={canSaveAttachments() ? (c) => onSaveAttachment(i, c) : undefined} />
             ))}
           </div>
         )}
@@ -1454,6 +1473,7 @@ function Compose({
 }
 
 function NotConnected({ desktop, onOpenAccounts }: { desktop: boolean; onOpenAccounts: () => void }) {
+  const hasGoogle = useMail().accounts.some((a) => a.kind === "google"); // iPad: nur Uni-Mail
   return (
     <div className="flex h-full flex-col">
       <div className="drag h-[52px] shrink-0" />
@@ -1464,9 +1484,11 @@ function NotConnected({ desktop, onOpenAccounts }: { desktop: boolean; onOpenAcc
           </span>
           <h1 className="mt-4 text-[24px] font-bold tracking-[-0.02em]">Your mail, next to your courses</h1>
           <p className="mt-1.5 text-muted">
-            {desktop
-              ? "Connect Gmail or your university mailbox to read and write mail here. University mail uses your ILIAS login."
-              : "Connect your Gmail and your university mailbox to read and write mail here."}
+            {desktop && !hasGoogle
+              ? "Connect your university mailbox to read and write mail here. It uses your ILIAS login."
+              : desktop
+                ? "Connect Gmail or your university mailbox to read and write mail here. University mail uses your ILIAS login."
+                : "Connect your Gmail and your university mailbox to read and write mail here."}
           </p>
           <Button variant="primary" className="mt-5 h-10 px-5 text-[14px]" onClick={onOpenAccounts}>
             Open accounts

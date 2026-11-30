@@ -58,6 +58,10 @@ import type { Problem } from "./AppShell";
 import { countFiles, countNew, type Course, type Deadline } from "@/lib/mock-data";
 import * as store from "@/lib/app-store";
 import { initMail, openMail, setCalendar, useMail } from "@/lib/mail-data";
+import { mailAvailable } from "@/lib/google";
+import { studyAvailable } from "@/lib/study";
+import { vpnAvailable } from "@/lib/vpn";
+import { deviceWord, isIos } from "@/lib/platform";
 import { useRoomChanged } from "@/lib/room-changes";
 import { appStore, etaLabel, realCourses, useApp, useCommand } from "@/lib/app-store";
 
@@ -183,6 +187,9 @@ export function Overview({
   };
 
   const studyDue = useStudyDue();
+  // iPad-App: Mail und Study gibt es dort noch nicht (kein window.studi.unimail/.google/.study) → ausblenden
+  const hasMail = mailAvailable();
+  const hasStudy = studyAvailable();
   // „Open in Study“ / „New study sheet“ auf der Kursseite öffnet den Study-Tab
   useEffect(() => {
     const go = () => {
@@ -243,8 +250,9 @@ export function Overview({
   return (
     <div className="flex h-full bg-bg">
       <aside className="flex w-[236px] shrink-0 flex-col border-r border-line bg-sidebar">
-        <div className="drag h-[44px] shrink-0" />
-        <ProfileMenu user={user} onEditCourses={onEditCourses} onLogout={onLogout} onSettings={() => setSettingsOpen(true)} onAccounts={() => setAccountsOpen(true)} />
+        {/* Mac: Platz für die Fensterknöpfe; iPad: keine Fensterknöpfe */}
+        <div className={isIos() ? "h-3 shrink-0" : "drag h-[44px] shrink-0"} />
+        <ProfileMenu user={user} onEditCourses={onEditCourses} onLogout={onLogout} onSettings={() => setSettingsOpen(true)} onAccounts={hasMail ? () => setAccountsOpen(true) : undefined} />
         <nav ref={navRef} className="scroll flex-1 px-3 pb-3 pt-3" aria-label="Navigation">
           <div className="flex flex-col gap-0.5">
             <NavItem id="week" active={activeNav === "week"} onClick={() => open("week")} icon={<Sunrise size={15} aria-hidden />}>
@@ -267,14 +275,18 @@ export function Overview({
             >
               Courses
             </NavItem>
-            <NavItem id="mail" active={activeNav === "mail"} onClick={() => open("mail")} icon={<Mail size={15} aria-hidden />} count={mailUnread} countHint={`${mailUnread} unread`}>
-              Mail
-            </NavItem>
+            {hasMail && (
+              <NavItem id="mail" active={activeNav === "mail"} onClick={() => open("mail")} icon={<Mail size={15} aria-hidden />} count={mailUnread} countHint={`${mailUnread} unread`}>
+                Mail
+              </NavItem>
+            )}
           </div>
           <NavGroup id="learn" label="Learn" holdsActive={activeNav === "study" || activeNav === "progress"} count={studyDue} countHint={`${studyDue} ${studyDue === 1 ? "card" : "cards"} to learn today`}>
-            <NavItem id="study" active={activeNav === "study"} onClick={() => open("study")} icon={<GraduationCap size={15} aria-hidden />} count={studyDue} countHint={`${studyDue} ${studyDue === 1 ? "card" : "cards"} to learn today`}>
-              Study
-            </NavItem>
+            {hasStudy && (
+              <NavItem id="study" active={activeNav === "study"} onClick={() => open("study")} icon={<GraduationCap size={15} aria-hidden />} count={studyDue} countHint={`${studyDue} ${studyDue === 1 ? "card" : "cards"} to learn today`}>
+                Study
+              </NavItem>
+            )}
             <NavItem id="progress" active={activeNav === "progress"} onClick={() => open("progress")} icon={<ChartPie size={15} aria-hidden />}>
               Progress
             </NavItem>
@@ -404,7 +416,7 @@ function ProfileMenu({
   onEditCourses: () => void;
   onLogout: () => void;
   onSettings: () => void;
-  onAccounts: () => void;
+  onAccounts?: () => void; // fehlt, wenn es keine Mail gibt (iPad)
 }) {
   const [open, setOpen] = useState(false);
   const [theme, setThemeState] = useState<Theme>(getTheme);
@@ -463,16 +475,18 @@ function ProfileMenu({
           >
             Change courses
           </button>
-          <button
-            role="menuitem"
-            className={item}
-            onClick={() => {
-              setOpen(false);
-              onAccounts();
-            }}
-          >
-            Accounts
-          </button>
+          {onAccounts && (
+            <button
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                onAccounts();
+              }}
+            >
+              Accounts
+            </button>
+          )}
           <button
             role="menuitem"
             className={`${item} justify-between`}
@@ -498,7 +512,7 @@ function ProfileMenu({
                 role="radio"
                 aria-checked={theme === t}
                 onClick={() => chooseTheme(t)}
-                title={t === "system" ? "Same as your Mac" : undefined}
+                title={t === "system" ? `Same as your ${deviceWord()}` : undefined}
                 className={`flex h-7 items-center justify-center gap-1 rounded-md text-[12px] transition-colors ${
                   theme === t ? "bg-surface font-semibold shadow-sm" : "text-muted hover:text-text"
                 }`}
@@ -757,7 +771,7 @@ function Banners({
           icon={iliasDown ? <CloudOff size={16} aria-hidden /> : <WifiOff size={16} aria-hidden />}
           action={
             <span className="flex shrink-0 gap-2">
-              <Button onClick={openVpnDialog}>Uni VPN</Button>
+              {vpnAvailable() && <Button onClick={openVpnDialog}>Uni VPN</Button>}
               <Button onClick={onRetry}>Try again</Button>
             </span>
           }

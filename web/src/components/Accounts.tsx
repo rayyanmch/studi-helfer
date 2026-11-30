@@ -2,12 +2,14 @@
 
 // Accounts (Variante A2): ILIAS, Google (Gmail + Kalender) und Uni-Mail verbinden oder trennen.
 // Verbinden ist freiwillig, die App funktioniert auch ohne Google.
+// iPad: nur ILIAS und Uni-Mail (mail-data.ts führt Google dort nicht in der Liste der Postfächer).
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Lock, X } from "lucide-react";
 import { Button, Spinner } from "./ui";
 import { AccountChip } from "./MailView";
 import { useApp } from "@/lib/app-store";
+import { deviceWord } from "@/lib/platform";
 import { connectGoogle, connectUni, disconnectGoogle, disconnectUni, useMail, type MailAccountId } from "@/lib/mail-data";
 
 export function Accounts({ onClose }: { onClose: () => void }) {
@@ -70,23 +72,25 @@ export function Accounts({ onClose }: { onClose: () => void }) {
               sub={app.user ? `${app.user}, University of Cologne` : "University of Cologne"}
               right={app.loggedIn || !desktop ? <Connected /> : <span className="text-[12px] text-muted">Not signed in</span>}
             />
-            <Row
-              icon={<AccountChip id="gmail" size={34} />}
-              title="Google"
-              sub={gmail?.connected ? `${gmail.address}, Gmail and Calendar` : mail.google.expired ? "Your login expired. Connect again." : "Gmail and Calendar, read and write mail"}
-              right={
-                gmail?.connected ? (
-                  <div className="flex items-center gap-3">
-                    <Connected />
-                    <button onClick={() => void disconnectGoogle()} className="rounded-md px-1.5 py-1 text-[12px] font-semibold text-danger hover:bg-danger-soft">
-                      Disconnect
-                    </button>
-                  </div>
-                ) : (
-                  <ConnectButton busy={busy === "gmail"} disabled={desktop && !mail.google.available} onClick={() => void connectGoogleNow()} label={mail.google.expired ? "Reconnect" : "Connect"} />
-                )
-              }
-            />
+            {gmail && (
+              <Row
+                icon={<AccountChip id="gmail" size={34} />}
+                title="Google"
+                sub={gmail?.connected ? `${gmail.address}, Gmail and Calendar` : mail.google.expired ? "Your login expired. Connect again." : "Gmail and Calendar, read and write mail"}
+                right={
+                  gmail?.connected ? (
+                    <div className="flex items-center gap-3">
+                      <Connected />
+                      <button onClick={() => void disconnectGoogle()} className="rounded-md px-1.5 py-1 text-[12px] font-semibold text-danger hover:bg-danger-soft">
+                        Disconnect
+                      </button>
+                    </div>
+                  ) : (
+                    <ConnectButton busy={busy === "gmail"} disabled={desktop && !mail.google.available} onClick={() => void connectGoogleNow()} label={mail.google.expired ? "Reconnect" : "Connect"} />
+                  )
+                }
+              />
+            )}
             <Row
               icon={<AccountChip id="uni" size={34} />}
               title="University mail"
@@ -107,10 +111,10 @@ export function Accounts({ onClose }: { onClose: () => void }) {
           </ul>
           {busy === "gmail" && desktop && <p className="mt-3 text-[12px] text-muted">Your browser opened. Sign in with Google there and allow access. Google may warn that the app is not verified: choose “Advanced”, then the “Go to …” link at the bottom.</p>}
           {error && <p role="alert" className="mt-3 text-[13px] font-medium text-danger">{error}</p>}
-          {desktop && !mail.google.available && <p className="mt-3 text-[12px] text-muted">The Google access file is missing on this Mac (google-client.json).</p>}
+          {desktop && gmail && !mail.google.available && <p className="mt-3 text-[12px] text-muted">The Google access file is missing on this Mac (google-client.json).</p>}
           <p className="mt-4 flex items-start gap-2 text-[12px] text-muted">
             <Lock size={12} className="mt-0.5 shrink-0" aria-hidden />
-            <span>Your mail and your login stay on your Mac. Nothing is sent to a server or to an AI. You can disconnect at any time.</span>
+            <span>Your mail and your login stay on your {deviceWord()}. Nothing is sent to a server or to an AI. You can disconnect at any time.</span>
           </p>
         </div>
       </div>

@@ -6,6 +6,7 @@ import { Spinner } from "./ui";
 import type { LoginResult } from "./AppShell";
 import * as store from "@/lib/app-store";
 import { useApp } from "@/lib/app-store";
+import { deviceWord, isIos } from "@/lib/platform";
 
 type Status = "idle" | "loading" | "wrong" | "offline" | "error";
 
@@ -58,7 +59,8 @@ export function Login({ result, onSuccess }: { result: LoginResult; onSuccess: (
 
   return (
     <div className="flex h-full flex-col bg-surface">
-      <div className="drag h-[52px] shrink-0" />
+      {/* Mac: Leiste zum Ziehen des Fensters; iPad: keine */}
+      {!isIos() && <div className="drag h-[52px] shrink-0" />}
       <div className="scroll flex flex-1 justify-center px-6 pb-10">
         <div className="mt-[9vh] w-[340px] max-w-full text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -150,7 +152,7 @@ export function Login({ result, onSuccess }: { result: LoginResult; onSuccess: (
           </p>
 
           <p className="mt-10 flex items-center justify-center gap-1.5 text-[12px] text-muted">
-            <Lock size={12} className="shrink-0" aria-hidden /> Your password stays on this Mac and only goes to ILIAS.
+            <Lock size={12} className="shrink-0" aria-hidden /> Your password stays on this {deviceWord()} and only goes to ILIAS.
           </p>
         </div>
       </div>

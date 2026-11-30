@@ -3,6 +3,7 @@
 // In der Electron-App gibt es `window.studi` (desktop/preload.js). Im normalen Browser
 // (npm run dev ohne Electron) gibt es das nicht: getDesktop() liefert dann null und die
 // Oberfläche nimmt weiter die Beispieldaten aus mock-data.ts.
+// In der iPad-/iPhone-App (mobile/, Capacitor) setzt ios-backend.ts window.studi mit derselben Form.
 //
 //   const desktop = getDesktop();
 //   if (desktop) { const files = await desktop.getFiles(); } else { /* Beispieldaten */ }
@@ -11,6 +12,7 @@
 // Das Uni-Passwort geht nur an login() und landet im macOS-Schlüsselbund. Nie speichern oder loggen.
 
 import type { ClassSlot, Course, CourseColor, CourseCredits, CourseFile, CustomEvent, Deadline, Folder } from "./mock-data";
+import { installIosBackend } from "./ios-backend";
 
 /** Fehlercodes, die die Oberfläche übersetzen sollte. */
 export type DesktopErrorCode =
@@ -180,6 +182,8 @@ export interface SyncRun {
 
 export interface StudiDesktop {
   isDesktop: true;
+  /** "ios" in der iPad-/iPhone-App (ios-backend.ts); fehlt in der Mac-App. */
+  platform?: "ios";
   getStatus(): Promise<DesktopStatus>;
   /** Prüft den Login bei ILIAS (dauert ein paar Sekunden) und legt das Passwort im Schlüsselbund ab. */
   login(username: string, password: string): Promise<Ok<{ username: string }> | Fail>;
@@ -273,8 +277,12 @@ export function deadlineId(courseId: string, title: string, date: string): strin
   return `${courseId}|${norm(title)}|${date}`;
 }
 
-/** Zugriff auf die Mac-App. null im normalen Browser oder beim Server-Rendering. */
+/**
+ * Zugriff auf die Mac-App bzw. die iPad-/iPhone-App. null im normalen Browser oder beim Server-Rendering.
+ * Auf iOS legt der erste Aufruf window.studi an (ios-backend.ts, über das native Plugin OrdoCore).
+ */
 export function getDesktop(): StudiDesktop | null {
   if (typeof window === "undefined") return null;
+  if (!window.studi) installIosBackend();
   return window.studi ?? null;
 }

@@ -4,6 +4,7 @@
 //
 //   Im Browser (npm run dev ohne Electron): Beispieldaten aus mock-data.ts, wie bisher.
 //   In der Mac-App (Electron):             echte Daten über window.studi (desktop.ts).
+//   In der iPad-/iPhone-App (Capacitor):   ebenso über window.studi, das dort ios-backend.ts anlegt.
 //
 // Komponenten lesen mit useApp() und rufen die Aktionen unten auf. Sie müssen nicht wissen, woher
 // die Daten kommen. Formen sind die aus mock-data.ts (Course, Deadline, …).
@@ -26,6 +27,8 @@ import {
   type SyncState,
 } from "./desktop";
 import { displayName } from "./names";
+import { isIos } from "./platform";
+import { reminderItems, scheduleIosReminders } from "./reminders";
 
 export type Mode = "loading" | "demo" | "desktop";
 export type Problem = "none" | "offline" | "loginExpired" | "courseFailed";
@@ -191,6 +194,8 @@ export function localIso(d = new Date()) {
 
 function tildePath(p: string | null): string {
   if (!p) return "~/Uni";
+  // iPad/iPhone: …/Documents/Uni heißt in der Dateien-App „Ordo › Uni“
+  if (isIos()) return p.replace(/^.*\/Documents(?=\/|$)/, "Ordo");
   return p.replace(/^\/Users\/[^/]+/, "~");
 }
 
@@ -477,7 +482,32 @@ export async function refreshDeadlines() {
     d.getDoneDeadlines(),
     d.getCustomEvents ? d.getCustomEvents() : Promise.resolve({ events: [], hidden: [] }),
   ]);
+  rawDeadlines = deadlines;
   applyCalendar({ autoDeadlines: deadlines.map(toDeadline), done, customEvents: custom.events, hiddenEvents: custom.hidden });
+  planReminders();
+}
+
+// ------------------------------------------------------------------ Erinnerungen (nur iPad/iPhone)
+// Auf dem Mac prüft Electron jede Minute selbst (desktop/lib/reminders.js). Auf iOS plant die App sie nach
+// jeder Änderung an Fristen, Haken, eigenen Terminen oder dem Schalter „Notifications“ bei iOS vor.
+
+let rawDeadlines: DesktopDeadline[] = []; // so, wie getDeadlines() sie liefert (Titel unverändert wie auf dem Mac)
+let reminderTimer: ReturnType<typeof setTimeout> | null = null;
+
+function planReminders() {
+  if (!isIos()) return;
+  if (reminderTimer) clearTimeout(reminderTimer);
+  reminderTimer = setTimeout(() => {
+    reminderTimer = null;
+    const items = reminderItems({
+      deadlines: rawDeadlines,
+      done: state.done,
+      events: state.customEvents,
+      hidden: state.hiddenEvents,
+      moduleName: (id) => state.courses.find((c) => c.id === id)?.name,
+    });
+    void scheduleIosReminders(items, state.loggedIn && state.notifications);
+  }, 400);
 }
 
 // ------------------------------------------------------------------ Eigene Termine, Kalender bearbeiten
@@ -494,11 +524,13 @@ export async function saveEvent(ev: CustomEvent): Promise<{ ok: boolean; message
     return { ok: false, message: res.message };
   }
   applyCalendar({ customEvents: state.customEvents.map((e) => (e.id === ev.id ? res.event : e)) });
+  planReminders();
   return { ok: true };
 }
 
 export async function deleteEvent(id: string) {
   applyCalendar({ customEvents: state.customEvents.filter((e) => e.id !== id) });
+  planReminders();
   if (state.mode === "desktop") await api().deleteCustomEvent(id);
 }
 
@@ -515,6 +547,7 @@ export async function hideEvent(key: string, hidden = true) {
   else if (hidden) set0.add(key);
   else set0.delete(key);
   applyCalendar({ hiddenEvents: [...set0] });
+  planReminders();
   if (state.mode === "desktop") await api().setEventHidden(key, hidden);
 }
 
@@ -605,6 +638,7 @@ export async function logout() {
   if (state.mode !== "desktop") return;
   await api().logout();
   set({ loggedIn: false, user: null, configured: false, setupStatus: "idle", setupCourses: [], setupSelected: [] });
+  planReminders(); // iPad/iPhone: abgemeldet = keine Erinnerungen mehr
 }
 
 let setupModules: SetupModule[] = [];
@@ -687,6 +721,7 @@ export async function toggleDone(id: string) {
   const isDone = state.done.includes(id);
   const done = isDone ? state.done.filter((x) => x !== id) : [...state.done, id];
   set({ done, digests: buildDigests(state.courses, state.deadlines, done, state.today) });
+  planReminders();
   const res = await api().setDeadlineDone(id, !isDone);
   if (!res.ok) await refreshDeadlines();
 }
@@ -758,6 +793,7 @@ export async function setSchedule(enabled: boolean, time: string, every: SyncEve
 export async function setNotifications(on: boolean) {
   if (state.mode !== "desktop") return;
   set({ notifications: on });
+  planReminders();
   await api().setNotifications(on);
 }
 

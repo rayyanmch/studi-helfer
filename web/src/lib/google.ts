@@ -65,3 +65,11 @@ export function getUniMail(): UniMailApi | null {
 export function getMailTools(): MailToolsApi | null {
   return getDesktop()?.mailtools ?? null;
 }
+
+/**
+ * Gibt es Mail (Google oder Uni-Postfach)? Im Browser ja (Beispieldaten), in der Mac-App ja. In der iPad-App
+ * noch nicht: Dann blendet die Oberfläche den Mail-Tab, „Accounts“ und „New mail“ aus.
+ */
+export function mailAvailable(): boolean {
+  return !getDesktop() || getGoogle() !== null || getUniMail() !== null;
+}

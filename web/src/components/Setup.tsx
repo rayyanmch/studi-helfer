@@ -6,6 +6,7 @@ import { Button, Notice, Spinner, Stage, colorOf, folderPlace, nameOf, tone } fr
 import type { Course } from "@/lib/mock-data";
 import * as store from "@/lib/app-store";
 import { useApp } from "@/lib/app-store";
+import { deviceWord, isIos } from "@/lib/platform";
 
 type Tab = "current" | "past";
 
@@ -57,7 +58,7 @@ export function Setup({
 
   return (
     <Stage width={680}>
-      <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em]">What should go on your Mac?</h1>
+      <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em]">What should go on your {deviceWord()}?</h1>
       <p className="mt-1.5 text-muted">Pick the courses you need. You can change this later.</p>
 
       {loading && (
@@ -152,12 +153,17 @@ export function Setup({
       )}
 
       <div className="mt-6 flex flex-wrap items-center gap-4">
-        <span className="flex-1 text-[12px] text-muted">
-          <span title={app.targetDir}>Saving to {folderPlace(app.targetDir)}</span>{" "}
-          <button onClick={() => void store.chooseFolder()} className="rounded font-semibold text-[var(--focus)] hover:underline">
-            change
-          </button>
-        </span>
+        {/* iPad: Zielordner ist fest (Ordo in der Dateien-App), nichts zu wählen */}
+        {isIos() ? (
+          <span className="flex-1" />
+        ) : (
+          <span className="flex-1 text-[12px] text-muted">
+            <span title={app.targetDir}>Saving to {folderPlace(app.targetDir)}</span>{" "}
+            <button onClick={() => void store.chooseFolder()} className="rounded font-semibold text-[var(--focus)] hover:underline">
+              change
+            </button>
+          </span>
+        )}
         {onCancel && (
           <button onClick={onCancel} className="h-10 rounded-[10px] px-4 font-semibold hover:bg-hover">
             Back

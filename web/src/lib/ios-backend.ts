@@ -1,0 +1,384 @@
+// iPad/iPhone-Fassung von window.studi (Vertrag: StudiDesktop in desktop.ts).
+//
+// Auf dem Mac legt Electron window.studi an (desktop/preload.js). In der iOS-App (mobile/, Capacitor) gibt es
+// stattdessen das native Plugin „OrdoCore“: Es startet Python in der App und beantwortet dieselben Methoden
+// (services/ilias-sync/studi_sync/appapi). call() liefert das Ergebnis als JSON-Text in genau der Form von
+// desktop.ts; Fehler als {ok:false, code, message}, unbekannte Methoden als code "unsupported".
+//
+// Ereignisse schickt die native Schicht keine. Den Abruf-Stand fragt diese Datei deshalb selbst ab
+// (jede Sekunde, solange ein Abruf läuft oder gerade gestartet wurde, sonst alle 15 s) und meldet
+// das Ende eines Abrufs als onDeadlinesChanged + onFilesChanged, wie Electron es tut.
+//
+// Optionale Bereiche: Das Uni-Postfach (unimail) gibt es auch auf dem iPad, über dieselbe Python-Seite
+// (appapi/mail.py, Methoden „unimail.status“ …). Google, Study, VPN, Updates, Places und Mailtools (Newsletter
+// abbestellen, Anhang speichern) bietet die iOS-Fassung noch nicht an; die Oberfläche blendet sie dann aus
+// (siehe mailAvailable/studyAvailable/vpnAvailable, canUnsubscribe/canSaveAttachments in mail-data.ts).
+//
+// installIosBackend() setzt window.studi; getDesktop() in desktop.ts ruft es beim ersten Zugriff auf.
+// Demo-Modus für die App-Prüfung (localStorage „ordo.demo“ = "1"): dann wird nichts gesetzt und die
+// Oberfläche läuft mit den Beispieldaten wie im Browser (siehe iosDemoMode()).
+
+import type {
+  DesktopCourse,
+  DesktopDeadline,
+  DesktopStatus,
+  Fail,
+  IliasCourse,
+  Ok,
+  SetupModule,
+  StudiDesktop,
+  SyncRun,
+  SyncState,
+} from "./desktop";
+import type { CustomEvent } from "./mock-data";
+import type { GoogleFail, GoogleMail, UniMailApi } from "./google";
+import { capPlugin, isIos, setDeviceIdiom } from "./platform";
+import { onReminderTap } from "./reminders";
+
+/** Antwort von OrdoCore.info(). */
+export interface IosDeviceInfo {
+  platform: "ios";
+  idiom: "pad" | "phone";
+  documents: string; // Documents-Ordner der App (in der Dateien-App „Auf meinem iPad › Ordo“)
+  version: string;
+  build: string;
+}
+
+/** Das native Plugin (mobile/ios, OrdoCore). Alles Promise-basiert. */
+interface OrdoCorePlugin {
+  call(options: { method: string; args: unknown[] }): Promise<{ json: string }>;
+  openFile(options: { path: string }): Promise<unknown>; // Vorschau (QuickLook) mit Teilen-Knopf
+  revealFile(options: { path: string }): Promise<unknown>; // Dateien-App am Ordner
+  shareFile(options: { path: string }): Promise<unknown>; // Teilen-Menü („In GoodNotes öffnen“)
+  openUrl(options: { url: string }): Promise<unknown>; // Safari
+  thumb(options: { url: string; size: "small" | "large" }): Promise<{ dataUrl: string | null }>;
+  info(): Promise<IosDeviceInfo>;
+}
+
+/** window.studi auf iOS: StudiDesktop plus Kennung und zwei Extras der nativen Schicht. */
+export interface IosDesktop extends StudiDesktop {
+  platform: "ios";
+  /** Teilen-Menü für eine Datei („In GoodNotes öffnen“, AirDrop …). */
+  shareFile(path: string): Promise<Ok | Fail>;
+  /** Gerät, Documents-Ordner und App-Fassung; null, wenn die native Schicht nicht antwortet. */
+  deviceInfo(): Promise<IosDeviceInfo | null>;
+}
+
+const core = () => capPlugin<OrdoCorePlugin>("OrdoCore");
+
+const HELPER_DOWN = "Ordo couldn’t reach its helper. Close the app and open it again.";
+
+function fail(message = HELPER_DOWN, code: Fail["code"] = "internal"): Fail {
+  return { ok: false, code, message };
+}
+
+function errorText(e: unknown): string {
+  const m = e instanceof Error ? e.message : typeof e === "string" ? e : "";
+  return m ? `${HELPER_DOWN} (${m})` : HELPER_DOWN;
+}
+
+/** Eine Methode der Python-Seite aufrufen. Wirft nie: Fehler kommen als {ok:false, …} zurück. */
+async function call<T>(method: string, ...args: unknown[]): Promise<T | Fail> {
+  const plugin = core();
+  if (!plugin) return fail();
+  // Fehlende Argumente am Ende nicht als null schicken (Python nimmt dann seine Standardwerte)
+  while (args.length && args[args.length - 1] === undefined) args.pop();
+  try {
+    const res = await plugin.call({ method, args });
+    return JSON.parse(res?.json ?? "null") as T;
+  } catch (e) {
+    console.error(`[ordo] ${method}`, e);
+    return fail(errorText(e));
+  }
+}
+
+const isFail = (v: unknown): v is Fail => Boolean(v) && typeof v === "object" && (v as { ok?: unknown }).ok === false;
+
+/** Für Methoden, die eine Liste oder ein Objekt liefern: bei Fehlern lieber leer als kaputt. */
+async function callOr<T>(method: string, fallback: T, valid: (v: unknown) => boolean, ...args: unknown[]): Promise<T> {
+  const res = await call<T>(method, ...args);
+  if (isFail(res) || !valid(res)) {
+    if (isFail(res)) console.warn(`[ordo] ${method}: ${res.code} ${res.message}`);
+    return fallback;
+  }
+  return res as T;
+}
+
+/** Native Aktion ohne Rückgabewert (Datei öffnen, Safari …) als Ok/Fail. */
+async function native(run: (p: OrdoCorePlugin) => Promise<unknown>): Promise<Ok | Fail> {
+  const plugin = core();
+  if (!plugin) return fail();
+  try {
+    await run(plugin);
+    return { ok: true };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    return fail(msg || "That didn’t work. Try again.", "unexpected");
+  }
+}
+
+const isArray = (v: unknown) => Array.isArray(v);
+const isObject = (v: unknown) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+
+// Ersatz, wenn die native Schicht beim Start nicht antwortet: Die App zeigt dann den Login statt nichts.
+const NO_STATUS: DesktopStatus = {
+  loggedIn: false,
+  username: null,
+  targetDir: null,
+  defaultTargetDir: "",
+  configured: false,
+  schedule: { enabled: false, time: "07:00", every: "daily", active: false },
+  lastSync: null,
+  sync: { running: false },
+  notifications: true,
+  launchAtLogin: false,
+};
+
+// ------------------------------------------------------------------ Abruf-Stand abfragen statt Ereignisse
+
+const syncListeners = new Set<(s: SyncState) => void>();
+const deadlineListeners = new Set<() => void>();
+const fileListeners = new Set<() => void>();
+const commandListeners = new Set<(cmd: string) => void>();
+
+const FAST_MS = 1000;
+const SLOW_MS = 15_000;
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
+let polling = false;
+let fastUntil = 0; // nach startSync/cancelSync eine Weile schnell nachsehen, bis der Lauf sichtbar ist
+let lastJson = "";
+let wasRunning: boolean | null = null;
+let lastEnd: number | undefined;
+
+function hasListeners() {
+  return syncListeners.size + deadlineListeners.size + fileListeners.size > 0;
+}
+
+function schedulePoll(delay: number) {
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = setTimeout(() => void poll(), delay);
+}
+
+async function poll() {
+  pollTimer = null;
+  if (polling) return;
+  polling = true;
+  let state: SyncState | null = null;
+  try {
+    const res = await call<SyncState>("getSyncState");
+    state = isFail(res) || !isObject(res) ? null : res;
+  } finally {
+    polling = false;
+  }
+  if (state) handleSyncState(state);
+  if (hasListeners()) schedulePoll(state?.running || Date.now() < fastUntil ? FAST_MS : SLOW_MS);
+}
+
+function handleSyncState(s: SyncState) {
+  const json = JSON.stringify(s);
+  if (json !== lastJson) {
+    lastJson = json;
+    for (const l of syncListeners) l(s);
+  }
+  const running = Boolean(s.running);
+  // Lauf zu Ende, den wir laufen sahen – oder einer, der lief, während die App schlief (lastEnd hat sich geändert)
+  const finished = wasRunning === true && !running;
+  const missed = !running && lastEnd !== undefined && s.lastEnd !== undefined && s.lastEnd !== lastEnd;
+  wasRunning = running;
+  if (!running && s.lastEnd !== undefined) lastEnd = s.lastEnd;
+  if (finished || missed) {
+    // Kurz warten: Die Store-Aktualisierung über onSyncState läuft schon, das hier holt Nachzügler
+    // (Fristen aus Übungsblättern, Stundenplan), die die Python-Seite nach dem Abruf rechnet.
+    setTimeout(() => {
+      for (const l of deadlineListeners) l();
+      for (const l of fileListeners) l();
+    }, 1500);
+  }
+}
+
+function listen<T>(set: Set<T>, cb: T): () => void {
+  set.add(cb);
+  if (!pollTimer && !polling) schedulePoll(0);
+  return () => {
+    set.delete(cb);
+  };
+}
+
+/** Befehl an die Oberfläche wie aus dem Mac-Menü („week“ = Today). Für den Tipp auf eine Erinnerung. */
+export function emitCommand(cmd: string) {
+  for (const l of commandListeners) l(cmd);
+}
+
+// ------------------------------------------------------------------ Uni-Postfach (gleiche Form wie desktop/lib/unimail.js)
+
+function mailFail(res: Fail | GoogleFail): GoogleFail {
+  return { ok: false, code: res.code, message: res.message };
+}
+
+function createUniMail(): UniMailApi {
+  return {
+    status: async () => {
+      const res = await call<{ signedIn: boolean; connected: boolean; address: string }>("unimail.status");
+      return isFail(res) || !isObject(res) ? { signedIn: false, connected: false, address: "" } : res;
+    },
+    connect: async () => {
+      const res = await call<{ ok: true; address: string } | GoogleFail>("unimail.connect");
+      return isFail(res) ? mailFail(res) : res;
+    },
+    disconnect: async () => {
+      await call("unimail.disconnect");
+      return { ok: true };
+    },
+    mails: async () => {
+      const res = await call<{ ok: true; mails: GoogleMail[] } | GoogleFail>("unimail.mails");
+      if (isFail(res)) return mailFail(res);
+      return isObject(res) && Array.isArray((res as { mails?: unknown }).mails) ? res : { ok: false, code: "failed", message: HELPER_DOWN };
+    },
+    modify: async (id, change) => {
+      const res = await call<{ ok: true } | GoogleFail>("unimail.modify", id, change);
+      return isFail(res) ? mailFail(res) : res;
+    },
+    send: async (mail) => {
+      const res = await call<{ ok: true; id: string } | GoogleFail>("unimail.send", mail);
+      return isFail(res) ? mailFail(res) : res;
+    },
+  };
+}
+
+// ------------------------------------------------------------------ window.studi
+
+function createIosBackend(): IosDesktop {
+  return {
+    isDesktop: true,
+    platform: "ios",
+    getStatus: () => callOr<DesktopStatus>("getStatus", NO_STATUS, isObject),
+    login: (username, password) => call<Ok<{ username: string }>>("login", username, password) as Promise<Ok<{ username: string }> | Fail>,
+    logout: async () => {
+      const res = await call<Ok>("logout");
+      return isFail(res) ? { ok: true } : res; // Abmelden darf in der Oberfläche nie hängen bleiben
+    },
+    listCourses: () => call<Ok<{ courses: IliasCourse[]; modules: SetupModule[] }>>("listCourses") as Promise<Ok<{ courses: IliasCourse[]; modules: SetupModule[] }> | Fail>,
+    saveSetup: (setup) => call<Ok>("saveSetup", setup) as Promise<Ok | Fail>,
+    chooseFolder: async () => null, // Zielordner ist fest (Documents/Uni der App)
+    startSync: async () => {
+      fastUntil = Date.now() + 15_000;
+      const res = (await call<Ok>("startSync")) as Ok | Fail;
+      schedulePoll(300);
+      return res;
+    },
+    cancelSync: async () => {
+      fastUntil = Date.now() + 10_000;
+      const res = (await call<Ok>("cancelSync")) as Ok | Fail;
+      schedulePoll(300);
+      return res;
+    },
+    getSyncState: () => callOr<SyncState>("getSyncState", { running: false }, isObject),
+    onSyncState: (cb) => listen(syncListeners, cb),
+    onFilesChanged: (cb) => listen(fileListeners, cb),
+    onDeadlinesChanged: (cb) => listen(deadlineListeners, cb),
+    getRuns: (limit) => callOr<SyncRun[]>("getRuns", [], isArray, limit),
+    getFiles: () => callOr<DesktopCourse[]>("getFiles", [], isArray),
+    openFile: (path) => native((p) => p.openFile({ path })),
+    revealFile: (path) => native((p) => p.revealFile({ path })),
+    shareFile: (path) => native((p) => p.shareFile({ path })),
+    setSchedule: (schedule) => call("setSchedule", schedule) as ReturnType<StudiDesktop["setSchedule"]>,
+    getDeadlines: () =>
+      callOr<{ updatedAt: number | null; deadlines: DesktopDeadline[] }>("getDeadlines", { updatedAt: null, deadlines: [] }, (v) =>
+        isObject(v) && Array.isArray((v as { deadlines?: unknown }).deadlines),
+      ),
+    refreshDeadlines: () => call("refreshDeadlines") as ReturnType<StudiDesktop["refreshDeadlines"]>,
+    // KI-Fristen gibt es auf dem iPad nicht (kein Schlüssel in der App)
+    refreshAiDeadlines: async () => ({ ok: false, code: "no_key", message: "AI deadlines are not available on this device.", analyzed: 0, found: 0 }),
+    renameModule: (id, name) => call("renameModule", id, name) as ReturnType<StudiDesktop["renameModule"]>,
+    setModuleColor: (id, color) => call<Ok>("setModuleColor", id, color) as Promise<Ok | Fail>,
+    setSlotChoice: (moduleId, key, on) => call<Ok>("setSlotChoice", moduleId, key, on) as Promise<Ok | Fail>,
+    getCustomEvents: () =>
+      callOr<{ events: CustomEvent[]; hidden: string[] }>("getCustomEvents", { events: [], hidden: [] }, (v) =>
+        isObject(v) && Array.isArray((v as { events?: unknown }).events) && Array.isArray((v as { hidden?: unknown }).hidden),
+      ),
+    saveCustomEvent: (event) => call("saveCustomEvent", event) as ReturnType<StudiDesktop["saveCustomEvent"]>,
+    deleteCustomEvent: (id) => call<Ok>("deleteCustomEvent", id) as Promise<Ok | Fail>,
+    setEventHidden: (key, hidden) => call<Ok>("setEventHidden", key, hidden) as Promise<Ok | Fail>,
+    mensaThumb: async (url, size) => {
+      const plugin = core();
+      if (!plugin) return null;
+      try {
+        const res = await plugin.thumb({ url, size: size ?? "small" });
+        return typeof res?.dataUrl === "string" ? res.dataUrl : null;
+      } catch {
+        return null;
+      }
+    },
+    markSeen: async (fileIds) => {
+      const res = await call<Ok>("markSeen", fileIds);
+      return isFail(res) ? { ok: true } : res;
+    },
+    setNotifications: async (on) => {
+      const res = await call<Ok>("setNotifications", on);
+      return isFail(res) ? { ok: true } : res;
+    },
+    setLaunchAtLogin: async () => ({ ok: true }), // gibt es auf iOS nicht
+    getCalendars: () => callOr("getCalendars", [], isArray),
+    addCalendar: (url, name) => call("addCalendar", url, name) as ReturnType<StudiDesktop["addCalendar"]>,
+    removeCalendar: async (id) => {
+      const res = await call<Ok>("removeCalendar", id);
+      return isFail(res) ? { ok: true } : res;
+    },
+    openIlias: async (url) => ({ ok: (await native((p) => p.openUrl({ url }))).ok }),
+    // Kein App-Menü auf iOS. Befehle kommen nur vom Tipp auf eine Erinnerung (emitCommand).
+    onCommand: (cb) => {
+      commandListeners.add(cb);
+      return () => {
+        commandListeners.delete(cb);
+      };
+    },
+    getDoneDeadlines: () => callOr<string[]>("getDoneDeadlines", [], isArray),
+    setDeadlineDone: (id, done) => call<Ok>("setDeadlineDone", id, done) as Promise<Ok | Fail>,
+    deviceInfo: async () => {
+      const plugin = core();
+      if (!plugin) return null;
+      try {
+        return await plugin.info();
+      } catch {
+        return null;
+      }
+    },
+    // Optionale Bereiche: nur das Uni-Postfach. google, study, vpn, updates, places, mailtools fehlen bewusst.
+    unimail: createUniMail(),
+  };
+}
+
+/**
+ * Demo-Modus für Apples App-Prüfung: Steht in localStorage „ordo.demo“ = "1", setzt installIosBackend()
+ * kein window.studi. getDesktop() liefert dann null und die Oberfläche zeigt die Beispieldaten (mock-data.ts),
+ * genau wie im Browser. Hier ist die einzige Stelle, die das entscheidet.
+ */
+export function iosDemoMode(): boolean {
+  try {
+    return window.localStorage.getItem("ordo.demo") === "1";
+  } catch {
+    return false;
+  }
+}
+
+let installed = false;
+
+/**
+ * Auf iPad/iPhone window.studi setzen (einmal). Ruft getDesktop() in desktop.ts beim ersten Zugriff auf,
+ * also bevor app-store.ts oder sonst jemand die Daten liest. Auf dem Mac und im Browser tut es nichts.
+ */
+export function installIosBackend(): void {
+  if (installed || typeof window === "undefined" || window.studi || !isIos()) return;
+  installed = true;
+  const backend = createIosBackend();
+  // iPad oder iPhone genau wissen (für Texte wie „on this iPad“), auch im Demo-Modus
+  void backend.deviceInfo().then((info) => setDeviceIdiom(info?.idiom));
+  if (iosDemoMode()) return; // Demo für die App-Prüfung: Beispieldaten statt echter Daten (siehe oben)
+  window.studi = backend;
+  // Tipp auf eine Erinnerung öffnet „Today“ (wie die Mac-Mitteilung mit dem Befehl „week“)
+  onReminderTap(() => emitCommand("week"));
+  // Zurück in der App (z. B. nach einem Abruf im Hintergrund): gleich nachsehen statt bis zu 15 s warten
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && hasListeners()) schedulePoll(0);
+  });
+}

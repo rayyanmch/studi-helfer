@@ -1,6 +1,7 @@
 "use client";
 
 // Einstellungen (⌘, oder Profilmenü): Sync-Zeitplan, Kalender (KLIPS-Stundenplan), Mac, Konto.
+// iPad/iPhone: kein Zeitplan (iOS entscheidet, wann die App im Hintergrund holen darf), kein Start beim Login.
 
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, CalendarPlus, Check, ExternalLink, FolderOpen, Trash2, X } from "lucide-react";
@@ -8,6 +9,9 @@ import { Button, Spinner, folderPlace } from "./ui";
 import * as store from "@/lib/app-store";
 import { useApp } from "@/lib/app-store";
 import type { SyncEvery } from "@/lib/desktop";
+import { mailAvailable } from "@/lib/google";
+import { deviceWord, isIos } from "@/lib/platform";
+import { studyAvailable } from "@/lib/study";
 
 const EVERY: [SyncEvery, string][] = [
   ["30m", "Every 30 minutes"],
@@ -28,6 +32,8 @@ const UNI_LINKS: [string, string, string][] = [
 export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => void; onEditCourses: () => void; onLogout: () => void }) {
   const app = useApp();
   const desktop = app.mode === "desktop";
+  const ios = isIos();
+  const device = deviceWord();
   const dialog = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -55,10 +61,16 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
         </header>
         <div className="flex flex-col gap-6 px-6 pb-6">
           <Section title="New files">
-            <Row label="Get new files automatically" hint="Runs in the background, even when the app is closed.">
-              <Toggle on={app.schedule.enabled} onChange={(on) => void store.setSchedule(on, app.schedule.time)} disabled={!desktop} />
-            </Row>
-            {app.schedule.enabled && (
+            {ios ? (
+              <Row label="Check for new files in the background" hint={`Your ${device} decides when, usually a few times a day.`}>
+                <Toggle on={app.schedule.enabled} onChange={(on) => void store.setSchedule(on, app.schedule.time)} disabled={!desktop} />
+              </Row>
+            ) : (
+              <Row label="Get new files automatically" hint="Runs in the background, even when the app is closed.">
+                <Toggle on={app.schedule.enabled} onChange={(on) => void store.setSchedule(on, app.schedule.time)} disabled={!desktop} />
+              </Row>
+            )}
+            {!ios && app.schedule.enabled && (
               <Row label="How often">
                 <select
                   value={app.schedule.every}
@@ -75,7 +87,7 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
                 </select>
               </Row>
             )}
-            {app.schedule.enabled && app.schedule.every === "daily" && (
+            {!ios && app.schedule.enabled && app.schedule.every === "daily" && (
               <Row label="Time">
                 <input
                   type="time"
@@ -95,16 +107,18 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
 
           <Calendars />
 
-          <Section title="Mac">
-            <Row label="Notifications" hint="New files, and reminders before deadlines and exams.">
+          <Section title={device}>
+            <Row label="Notifications" hint={ios ? "Reminders before deadlines and exams." : "New files, and reminders before deadlines and exams."}>
               <Toggle on={app.notifications} onChange={(on) => void store.setNotifications(on)} disabled={!desktop} />
             </Row>
-            <Row label="Open at login" hint="Starts quietly in the background.">
-              <Toggle on={app.launchAtLogin} onChange={(on) => void store.setLaunchAtLogin(on)} disabled={!desktop} />
-            </Row>
+            {!ios && (
+              <Row label="Open at login" hint="Starts quietly in the background.">
+                <Toggle on={app.launchAtLogin} onChange={(on) => void store.setLaunchAtLogin(on)} disabled={!desktop} />
+              </Row>
+            )}
             <Row label="Folder" hint={`Your files are in ${folderPlace(app.targetDir)}.`}>
               <Button onClick={() => store.revealFile(app.targetPath ?? undefined)} disabled={!desktop}>
-                <FolderOpen size={14} aria-hidden /> Show in Finder
+                <FolderOpen size={14} aria-hidden /> {ios ? "Show in Files" : "Show in Finder"}
               </Button>
             </Row>
           </Section>
@@ -152,16 +166,23 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
 
           {/* Was wo bleibt, in einfachen Worten (Vertrauen für alle, nicht nur für Technikinteressierte) */}
           <Section title="Privacy">
-            <Row label="Your password" hint="Saved only on this Mac. Used only to sign in to ILIAS (and your uni mail, if you connect it)." />
-            <Row label="Your files" hint="Saved in your Uni folder on this Mac. Nothing is uploaded unless you use Study." />
-            <Row label="Deadlines" hint="Found with simple rules on your Mac. Nothing is sent to an AI." />
             <Row
-              label="Study"
-              hint="Only when you ask for a summary, study sheet or flashcards, the text of those files goes to Claude (Anthropic) through Claude Code on this Mac. Your password never does."
+              label="Your password"
+              hint={`Saved only on this ${device}. Used only to sign in to ILIAS${mailAvailable() ? " (and your uni mail, if you connect it)" : ""}.`}
             />
+            <Row label="Your files" hint={`Saved in your Uni folder on this ${device}. Nothing is uploaded${studyAvailable() ? " unless you use Study" : ""}.`} />
+            <Row label="Deadlines" hint={`Found with simple rules on your ${device}. Nothing is sent to an AI.`} />
+            {studyAvailable() && (
+              <Row
+                label="Study"
+                hint={`Only when you ask for a summary, study sheet or flashcards, the text of those files goes to Claude (Anthropic) through Claude Code on this ${device}. Your password never does.`}
+              />
+            )}
             <Row label="Mensa" hint="The menu is public. The app sends nothing about you." />
             <Row label="Weather" hint="Comes from Open-Meteo for your university’s location. Nothing about you is sent." />
-            <Row label="Mail and classes" hint="To spot cancelled or moved classes, your mails are checked with simple rules on this Mac. Nothing is sent to an AI." />
+            {mailAvailable() && (
+              <Row label="Mail and classes" hint={`To spot cancelled or moved classes, your mails are checked with simple rules on this ${device}. Nothing is sent to an AI.`} />
+            )}
           </Section>
         </div>
       </div>

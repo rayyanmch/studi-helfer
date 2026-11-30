@@ -36,7 +36,8 @@ import { mailDate, openMail, useMail } from "@/lib/mail-data";
 import { guessCourse } from "@/lib/mail-tools";
 import { EVENT_MAIL_LABEL, useEventMails, type EventMail } from "@/lib/event-mail";
 import { CITY, firstRain, loadWeather, sky, useWeather, wet, type Weather, type WeatherDay } from "@/lib/weather";
-import { minutesFor, useStudy, useTodayCards } from "@/lib/study";
+import { minutesFor, studyAvailable, useStudy, useTodayCards } from "@/lib/study";
+import { mailAvailable } from "@/lib/google";
 import { useProgress } from "@/lib/progress";
 import { loadMensa, readPrefs, useMensa, type Dish, type MensaPrefs } from "@/lib/mensa";
 import { REMIND_DAYS, useExamRegistered } from "@/lib/exam-reg";
@@ -326,9 +327,11 @@ function senderName(m: { fromName: string; fromAddress: string }) {
 // --- Unter den nächsten 4 Tagen: neue Mails und ein kurzer Überblick --------------------
 
 export function TodayWidgets({ onOpen }: { onOpen: (view: string) => void }) {
+  // iPad-App: noch ohne Mail, dann nur der Überblick
+  const hasMail = mailAvailable();
   return (
-    <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <NewMail onOpen={() => onOpen("mail")} />
+    <div className={`mt-8 grid grid-cols-1 gap-6 ${hasMail ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
+      {hasMail && <NewMail onOpen={() => onOpen("mail")} />}
       <AtAGlance onOpen={onOpen} />
     </div>
   );
@@ -449,7 +452,7 @@ function AtAGlance({ onOpen }: { onOpen: (view: string) => void }) {
         At a glance
       </h2>
       <ul className="rounded-[10px] bg-surface px-1.5 py-1">
-        <GlanceRow icon={<Layers size={16} aria-hidden />} label="Flashcards" value={cardsValue} sub={cardsSub} onClick={() => onOpen("study")} />
+        {studyAvailable() && <GlanceRow icon={<Layers size={16} aria-hidden />} label="Flashcards" value={cardsValue} sub={cardsSub} onClick={() => onOpen("study")} />}
         <GlanceRow icon={<ChartPie size={16} aria-hidden />} label="This week" value={weekValue} sub={weekSub} onClick={() => onOpen("progress")} />
         <GlanceRow
           icon={<UtensilsCrossed size={16} aria-hidden />}

@@ -410,6 +410,30 @@ def refresh_deadlines() -> dict[str, Any]:
         return _fail("internal", MSG_INTERNAL)
 
 
+def refresh_rules() -> dict[str, Any]:
+    """applyNewRules in main.js: Stundenplan (orga) und Fristen aus Übungsblättern ohne ILIAS neu rechnen.
+
+    Ruft die native Schicht einmal je App-Fassung auf (neue Regeln gelten sofort nach dem Update).
+    Läuft gerade ein Abruf, rechnet der ohnehin danach; dann nichts tun.
+    """
+    from ..sync import DATA_LOCK
+
+    if not DATA_LOCK.acquire(blocking=False):
+        return {"ok": True, "skipped": True}
+    try:
+        from ..orga import refresh as refresh_orga
+        from ..sheets import refresh as refresh_sheets
+
+        refresh_orga()
+        refresh_sheets()
+        return {"ok": True}
+    except Exception as e:  # noqa: BLE001
+        log_detail("rules", e)
+        return _fail("internal", MSG_INTERNAL)
+    finally:
+        DATA_LOCK.release()
+
+
 def set_notifications(on: Any = None) -> dict[str, Any]:
     """setNotifications() in backend.js."""
     cfg = load_config()

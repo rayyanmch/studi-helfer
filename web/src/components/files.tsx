@@ -9,6 +9,7 @@ import { DocTag } from "./DocTag";
 import * as store from "@/lib/app-store";
 import { appStore } from "@/lib/app-store";
 import { displayName, shortWhere } from "@/lib/names";
+import { isIos } from "@/lib/platform";
 
 export { displayName, shortWhere };
 
@@ -116,7 +117,7 @@ export function FileRow({
   return (
     <li
       onDoubleClick={open}
-      title={desktop ? "Double-click to open" : undefined}
+      title={desktop && !isIos() ? "Double-click to open" : undefined}
       className="group flex min-h-[48px] items-center gap-3 rounded-[8px] px-2.5 py-1.5 transition-colors hover:bg-[var(--row-hover,var(--hover))] focus-within:bg-[var(--row-hover,var(--hover))]"
       style={tint ? ({ "--row-hover": `color-mix(in srgb, ${tone(tint, "soft")} 70%, transparent)` } as React.CSSProperties) : undefined}
     >
@@ -142,7 +143,7 @@ export function FileRow({
         </Button>
         {!compact && (
           <Button className="h-7 px-2.5" onClick={() => store.revealFile(file.path)}>
-            Show in Finder
+            {isIos() ? "Show in Files" : "Show in Finder"}
           </Button>
         )}
       </div>

@@ -370,6 +370,14 @@ function api(): StudyApi | null {
   return d?.study ?? null;
 }
 
+/**
+ * Gibt es den Lernbereich? Im Browser ja (Beispieldaten), in der Mac-App ja. In der iPad-App noch nicht
+ * (kein window.studi.study): Dann blendet die Oberfläche Study aus statt Beispielkarten zu zeigen.
+ */
+export function studyAvailable(): boolean {
+  return !getDesktop() || api() !== null;
+}
+
 export const STUDY_FILE = /\.(pdf|txt|md|tex)$/i;
 
 /** Pfad (Mac-App) bzw. Id (Browser) einer Datei, unter dem ihre Auswertung liegt. */
@@ -391,6 +399,8 @@ export async function loadStudy(paths: string[]) {
   lastPaths = [...new Set([...paths, ...lastPaths])];
   const a = api();
   if (!a) {
+    // App ohne Lernbereich (iPad): keine Beispieldaten, sonst stünden fremde Karten auf der Startseite
+    if (getDesktop()) return set({ available: false, today: localToday() });
     set({ available: true, today: localToday(), ...demoData(paths) });
     return;
   }

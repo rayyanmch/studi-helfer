@@ -8,6 +8,7 @@ import type { Course, Deadline } from "@/lib/mock-data";
 import * as store from "@/lib/app-store";
 import { realCourses, useApp } from "@/lib/app-store";
 import { useTodayCards, useWeeks } from "@/lib/study";
+import { isIos } from "@/lib/platform";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -38,7 +39,7 @@ export function CoursesView({ onOpen, onEditCourses }: { onOpen: (id: string) =>
         </div>
         <div className="flex gap-2">
           {app.mode === "desktop" && app.targetPath && (
-            <Button onClick={() => store.revealFile(app.targetPath ?? undefined)} title={`Show ${app.targetDir} in Finder`} className="whitespace-nowrap">
+            <Button onClick={() => store.revealFile(app.targetPath ?? undefined)} title={isIos() ? "Show in the Files app" : `Show ${app.targetDir} in Finder`} className="whitespace-nowrap">
               <FolderOpen size={14} aria-hidden /> Open “{folderName(app.targetDir)}” folder
             </Button>
           )}

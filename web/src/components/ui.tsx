@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { File, FileArchive, FileText, Loader2 } from "lucide-react";
 import { type Course, type CourseColor, type FileKind } from "@/lib/mock-data";
 import { colorFor } from "@/lib/app-store";
+import { isIos } from "@/lib/platform";
 
 type Variant = "primary" | "secondary" | "plain";
 
@@ -86,7 +87,8 @@ export function Swatch({ color, size = 10 }: { color: CourseColor; size?: number
 export function Stage({ children, width = 420 }: { children: ReactNode; width?: number }) {
   return (
     <div className="flex h-full flex-col bg-bg">
-      <div className="drag h-[52px] shrink-0" />
+      {/* Mac: Leiste zum Ziehen des Fensters; iPad: keine Fensterknöpfe */}
+      <div className={isIos() ? "h-4 shrink-0" : "drag h-[52px] shrink-0"} />
       <div className="scroll flex flex-1 items-start justify-center px-6 pb-12 pt-6">
         <div style={{ width }} className="max-w-full">
           {children}
@@ -122,9 +124,10 @@ export function folderName(dir: string): string {
   return dir.split("/").filter(Boolean).pop() ?? dir;
 }
 
-/** "the “Uni” folder in your home folder" für ~/Uni, sonst "the “Uni” folder". */
+/** "the “Uni” folder in your home folder" für ~/Uni, sonst "the “Uni” folder" (iPad: „… in the Files app“). */
 export function folderPlace(dir: string): string {
   const name = folderName(dir);
+  if (isIos()) return `the “${name}” folder in the Files app`;
   return /^~\/[^/]+\/?$/.test(dir) ? `the “${name}” folder in your home folder` : `the “${name}” folder`;
 }
 

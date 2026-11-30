@@ -10,7 +10,8 @@ import { Button, Swatch, colorOf, examPart, tone } from "./ui";
 import { CheckButton, DocTile, FileRow, FolderBadge, displayName } from "./files";
 import { linkSolutions } from "@/lib/solutions";
 import { openEvent, openNewEvent } from "./EventDialog";
-import { openStudy, setWeekReviewed, useReviewedWeeks, useWeeks } from "@/lib/study";
+import { openStudy, setWeekReviewed, studyAvailable, useReviewedWeeks, useWeeks } from "@/lib/study";
+import { deviceWord, isIos } from "@/lib/platform";
 import { type Role, type Week, sessionHintText, sessionHints, weekLabel } from "@/lib/weeks";
 import { shortWhere } from "@/lib/names";
 import type { ClassSlot, Course, CourseColor, CourseFile, Deadline } from "@/lib/mock-data";
@@ -82,7 +83,7 @@ export function ModuleView({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {course.id !== "other" && (
+          {course.id !== "other" && studyAvailable() && (
             <Button variant="primary" onClick={() => openStudy({ screen: "deck", moduleId: course.id })} title="Flashcards, summaries and study sheets for this course">
               <GraduationCap size={14} aria-hidden /> Study
             </Button>
@@ -96,7 +97,7 @@ export function ModuleView({
             </Button>
           )}
           <Button onClick={() => store.revealFile(course.folder)}>
-            <FolderOpen size={14} aria-hidden /> Show in Finder
+            <FolderOpen size={14} aria-hidden /> {isIos() ? "Show in Files" : "Show in Finder"}
           </Button>
         </div>
       </header>
@@ -169,7 +170,7 @@ function Title({ course, editable }: { course: Course; editable: boolean }) {
               setEditing(true);
             }}
             aria-label="Rename course"
-            title="Rename (the folder on your Mac is renamed too)"
+            title={`Rename (the folder on your ${deviceWord()} is renamed too)`}
             className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted opacity-50 transition-opacity hover:bg-hover group-hover:opacity-100 focus-visible:opacity-100"
           >
             <Pencil size={14} aria-hidden />

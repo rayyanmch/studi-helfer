@@ -84,10 +84,16 @@ const set = (next: Partial<VpnStatus>) => {
 };
 const api = () => getDesktop()?.vpn ?? null;
 
+/** Gibt es den VPN-Assistenten? Im Browser ja (Vorführung), in der Mac-App ja, in der iPad-App nicht. */
+export function vpnAvailable(): boolean {
+  return !getDesktop() || api() !== null;
+}
+
 export async function refreshVpn() {
   const v = api();
   if (!v) {
-    if (!state.ready) set({ ...DEMO });
+    // Ohne VPN-Teil (iPad): nichts zeigen statt der Vorführung aus dem Browser
+    if (!state.ready && !getDesktop()) set({ ...DEMO });
     return;
   }
   try {

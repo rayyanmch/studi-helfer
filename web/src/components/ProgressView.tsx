@@ -14,7 +14,7 @@ import type { CourseColor } from "@/lib/mock-data";
 import type { DocType } from "@/lib/doctype";
 import { isStudyDoc } from "@/lib/doctype";
 import { subjectOf, useMathMode } from "@/lib/subject";
-import { fileKey, openSheet, openStudy, quickSheet, STUDY_FILE, studyFiles, useStudy } from "@/lib/study";
+import { fileKey, openSheet, openStudy, quickSheet, STUDY_FILE, studyAvailable, studyFiles, useStudy } from "@/lib/study";
 import {
   DEFAULT_ECTS,
   ECTS_CHOICES,
@@ -712,6 +712,7 @@ function StudyActions({ module: m, week: w, compact = false, onAction }: { modul
   const [error, setError] = useState<string | null>(null);
   const docs = w.week ? w.week.files.filter((x) => STUDY_FILE.test(x.file.name) && isStudyDoc(x.type)) : [];
   const open = w.cards.total - w.cards.learned;
+  if (!studyAvailable()) return null; // iPad-App: noch ohne Study (Karten, Einseiter)
   return (
     <>
       {w.cards.total > 0 && (
