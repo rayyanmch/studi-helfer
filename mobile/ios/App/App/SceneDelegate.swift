@@ -22,6 +22,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
     }
 
+    func sceneWillEnterForeground(_ scene: UIScene) {
+        // Neues aus ILIAS holen, wenn der letzte Abruf schon länger her ist
+        OrdoBackground.willEnterForeground()
+    }
+
     func sceneDidEnterBackground(_ scene: UIScene) {
         // Laufenden Abruf zu Ende bringen und den nächsten Hintergrund-Abruf planen
         OrdoBackground.didEnterBackground()

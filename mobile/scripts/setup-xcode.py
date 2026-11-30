@@ -82,6 +82,8 @@ def main() -> None:
 
     project.set_flags("SWIFT_OBJC_BRIDGING_HEADER", "App/App-Bridging-Header.h", target_name=TARGET)
     project.set_flags("ENABLE_USER_SCRIPT_SANDBOXING", "NO", target_name=TARGET)
+    # Version 1 nur fürs iPad (Oberfläche ist für große Bildschirme gebaut; iPhone-Begleiter kommt später)
+    project.set_flags("TARGETED_DEVICE_FAMILY", "2", target_name=TARGET)
 
     target = project.get_target_by_name(TARGET)
     phases = [project.objects[p] for p in target.buildPhases]

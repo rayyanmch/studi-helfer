@@ -44,6 +44,7 @@
 		256A4917BBC30B5F4B2005DA /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		32134D568BB76096FFCA81E6 /* OrdoCorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrdoCorePlugin.swift; path = OrdoCorePlugin.swift; sourceTree = "<group>"; };
+		464D41C999A931221B9956C2 /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -58,6 +59,7 @@
 		81DC4B649153D9E989C506D2 /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		97D643BF92FC673C96546D0C /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
 		B5624BBA94AE13D1D01EBC47 /* Python.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = Python.xcframework; path = Python.xcframework; sourceTree = SOURCE_ROOT; };
 		BD9D4B5EA222F81667B95A60 /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
 		D46E40A7B864CDF521DB6929 /* OrdoViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrdoViewController.swift; path = OrdoViewController.swift; sourceTree = "<group>"; };
@@ -123,6 +125,8 @@
 				63EB44BB894129B5D15866BB /* PrivacyInfo.xcprivacy */,
 				EC3B4A95ADC3E9338983CEE8 /* OrdoPython.h */,
 				256A4917BBC30B5F4B2005DA /* App-Bridging-Header.h */,
+				464D41C999A931221B9956C2 /* OrdoPython.h */,
+				97D643BF92FC673C96546D0C /* App-Bridging-Header.h */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -392,7 +396,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 2;
 			};
 			name = Debug;
 		};
@@ -416,7 +420,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 2;
 			};
 			name = Release;
 		};

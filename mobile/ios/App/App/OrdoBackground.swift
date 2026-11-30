@@ -80,6 +80,25 @@ enum OrdoBackground {
         }
     }
 
+    // MARK: Abruf beim Öffnen der App
+
+    /// Beim Öffnen holen, wenn der letzte Abruf älter ist als der gewählte Abstand (täglich: 6 h wie auf dem Mac).
+    /// Auf iOS ist der Abruf im Hintergrund unzuverlässig, deshalb hier großzügiger als nur „einmal am Tag“.
+    static func willEnterForeground() {
+        queue.async {
+            guard let status = call("getStatus"), status["loggedIn"] as? Bool == true,
+                  status["configured"] as? Bool == true,
+                  (status["sync"] as? [String: Any])?["running"] as? Bool != true else { return }
+            let every = ((readConfig()?["schedule"] as? [String: Any])?["every"] as? String) ?? "daily"
+            let threshold: TimeInterval = ["30m": 30 * 60, "1h": 60 * 60, "3h": 3 * 60 * 60][every] ?? 6 * 60 * 60
+            if let last = status["lastSync"] as? [String: Any], let at = last["at"] as? Double,
+               Date().timeIntervalSince1970 - at / 1000 < threshold {
+                return
+            }
+            _ = call("startSync")
+        }
+    }
+
     // MARK: Abruf läuft weiter, wenn man die App verlässt
 
     static func didEnterBackground() {
