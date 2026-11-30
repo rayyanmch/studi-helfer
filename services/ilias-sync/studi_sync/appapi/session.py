@@ -416,8 +416,14 @@ def refresh_rules() -> dict[str, Any]:
     Ruft die native Schicht einmal je App-Fassung auf (neue Regeln gelten sofort nach dem Update).
     Läuft gerade ein Abruf, rechnet der ohnehin danach; dann nichts tun.
     """
+    from pathlib import Path
+
     from ..sync import DATA_LOCK
 
+    target = common.load_config().get("targetDir")
+    if not isinstance(target, str) or not Path(target).is_dir():
+        # Ohne Uni-Ordner fände die Erkennung keine Dateien und überschriebe Stundenplan/Fristen mit nichts
+        return {"ok": True, "skipped": True}
     if not DATA_LOCK.acquire(blocking=False):
         return {"ok": True, "skipped": True}
     try:
