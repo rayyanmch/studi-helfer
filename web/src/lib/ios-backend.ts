@@ -171,7 +171,26 @@ async function poll() {
     polling = false;
   }
   if (state) handleSyncState(state);
+  if (state && !state.running) await checkDeadlineFiles();
   if (hasListeners()) schedulePoll(state?.running || Date.now() < fastUntil ? FAST_MS : SLOW_MS);
+}
+
+/**
+ * Wie watchDeadlineFiles in main.js: Haben sich die Fristen-Dateien geändert (Regeln nach einem Update neu
+ * gerechnet, Abruf im Hintergrund, Kalender-Abo), lädt die Oberfläche Fristen und Wochenplan neu.
+ */
+let deadlineStamp = "";
+async function checkDeadlineFiles() {
+  const res = await call<{ stamp?: string }>("deadlineStamp");
+  const stamp = !isFail(res) && isObject(res) && typeof res.stamp === "string" ? res.stamp : "";
+  if (!stamp) return;
+  if (deadlineStamp && stamp !== deadlineStamp) fireDataChanged();
+  deadlineStamp = stamp;
+}
+
+function fireDataChanged() {
+  for (const l of deadlineListeners) l();
+  for (const l of fileListeners) l(); // Wochenplan der Module hängt am Stundenplan
 }
 
 function handleSyncState(s: SyncState) {
@@ -319,9 +338,15 @@ function createIosBackend(): IosDesktop {
     },
     setLaunchAtLogin: async () => ({ ok: true }), // gibt es auf iOS nicht
     getCalendars: () => callOr("getCalendars", [], isArray),
-    addCalendar: (url, name) => call("addCalendar", url, name) as ReturnType<StudiDesktop["addCalendar"]>,
+    // Wie main.js: nach Kalender-Abo hinzufügen/entfernen gleich Fristen neu laden
+    addCalendar: async (url, name) => {
+      const res = (await call("addCalendar", url, name)) as Awaited<ReturnType<StudiDesktop["addCalendar"]>>;
+      if (!isFail(res)) fireDataChanged();
+      return res;
+    },
     removeCalendar: async (id) => {
       const res = await call<Ok>("removeCalendar", id);
+      fireDataChanged();
       return isFail(res) ? { ok: true } : res;
     },
     openIlias: async (url) => ({ ok: (await native((p) => p.openUrl({ url }))).ok }),

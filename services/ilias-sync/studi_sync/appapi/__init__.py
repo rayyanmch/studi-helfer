@@ -69,7 +69,24 @@ _METHODS: dict[str, tuple[str, str]] = {
     "unimail.send": ("mail", "send"),
     # Selbsttest der Brücke
     "ping": ("", "ping"),
+    # Wie watchDeadlineFiles in main.js: Oberfläche lädt Fristen neu, wenn sich diese Dateien ändern
+    "deadlineStamp": ("", "deadline_stamp"),
 }
+
+_DEADLINE_FILES = ("deadlines.json", "sheet-deadlines.json", "calendar-events.json", "orga-events.json")
+
+
+def deadline_stamp(*args: Any) -> dict[str, Any]:
+    """Änderungszeiten der Fristen-Dateien als ein Text (Gegenstück zu watchDeadlineFiles in main.js)."""
+    from ..common import DATA_DIR
+
+    parts = []
+    for name in _DEADLINE_FILES:
+        try:
+            parts.append(str((DATA_DIR / name).stat().st_mtime_ns // 1_000_000))
+        except OSError:
+            parts.append("0")
+    return {"stamp": "|".join(parts)}
 
 
 def ping(*args: Any) -> dict[str, Any]:
