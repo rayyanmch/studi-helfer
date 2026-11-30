@@ -1,0 +1,10 @@
+# Supabase
+.branches
+.temp
+
+# Umgebungsdateien und Schlüssel nie einchecken (Secrets: supabase secrets set …)
+.env
+.env.*
+*.env
+functions/.env
+signing_keys.json
