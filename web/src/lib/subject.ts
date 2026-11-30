@@ -44,6 +44,15 @@ export function setMathMode(id: string, value: "on" | "off" | null) {
   for (const l of listeners) l();
 }
 
+// Abgleich hat einen Schalter von einem anderen Gerät übernommen (lib/sync): neu zeichnen
+if (typeof window !== "undefined") {
+  window.addEventListener("studi:prefs", (e) => {
+    if (!(e as CustomEvent<{ keys?: string[] }>).detail?.keys?.some((k) => k.startsWith("studi.math."))) return;
+    version += 1;
+    for (const l of listeners) l();
+  });
+}
+
 /** Mathe-Modus eines Kurses: { math, auto, override }. */
 export function useMathMode(course: Pick<Course, "id" | "name" | "fullName"> | null, analyses: (Analysis | null | undefined)[]) {
   useSyncExternalStore(

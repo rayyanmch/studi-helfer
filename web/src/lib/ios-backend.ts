@@ -10,9 +10,11 @@
 // das Ende eines Abrufs als onDeadlinesChanged + onFilesChanged, wie Electron es tut.
 //
 // Optionale Bereiche: Das Uni-Postfach (unimail) gibt es auch auf dem iPad, über dieselbe Python-Seite
-// (appapi/mail.py, Methoden „unimail.status“ …). Google, Study, VPN, Updates, Places und Mailtools (Newsletter
-// abbestellen, Anhang speichern) bietet die iOS-Fassung noch nicht an; die Oberfläche blendet sie dann aus
-// (siehe mailAvailable/studyAvailable/vpnAvailable, canUnsubscribe/canSaveAttachments in mail-data.ts).
+// (appapi/mail.py, Methoden „unimail.status“ …). Study gibt es ohne KI (appapi/study.py: lernen, Lernzettel öffnen,
+// Glossar; Erstellen meldet „unsupported“), dazu der Abgleich zwischen Geräten (sync, appapi/syncfiles.py, docs/sync.md)
+// und der sichere Speicher für die Anmeldung beim Ordo-Konto (secure, iOS-Schlüsselbund im Plugin). Google, VPN,
+// Updates, Places und Mailtools (Newsletter abbestellen, Anhang speichern) bietet die iOS-Fassung noch nicht an; die
+// Oberfläche blendet sie dann aus (siehe mailAvailable/vpnAvailable, canUnsubscribe/canSaveAttachments in mail-data.ts).
 //
 // installIosBackend() setzt window.studi; getDesktop() in desktop.ts ruft es beim ersten Zugriff auf.
 // Demo-Modus für die App-Prüfung (localStorage „ordo.demo“ = "1"): dann wird nichts gesetzt und die
@@ -25,11 +27,15 @@ import type {
   Fail,
   IliasCourse,
   Ok,
+  SecureStoreApi,
   SetupModule,
   StudiDesktop,
+  SyncBackendApi,
+  SyncFile,
   SyncRun,
   SyncState,
 } from "./desktop";
+import type { GlossaryData, Sheet, SheetRun, StudyApi, StudyStats } from "./study";
 import type { CustomEvent } from "./mock-data";
 import type { GoogleFail, GoogleMail, UniMailApi } from "./google";
 import { capPlugin, isIos, setDeviceIdiom } from "./platform";
@@ -54,11 +60,21 @@ interface OrdoCorePlugin {
   openUrl(options: { url: string }): Promise<unknown>; // Safari
   thumb(options: { url: string; size: "small" | "large" }): Promise<{ dataUrl: string | null }>;
   info(): Promise<IosDeviceInfo>;
+  // Anmeldung beim Ordo-Konto im iOS-Schlüsselbund (eigener Eintrag, nicht der des Uni-Passworts)
+  secureGet(options: { key: string }): Promise<{ value: string | null }>;
+  secureSet(options: { key: string; value: string }): Promise<Ok | Fail>;
+  secureRemove(options: { key: string }): Promise<Ok | Fail>;
+  appleSignIn(options: { nonce: string }): Promise<AppleSignInResult | Fail>;
 }
+
+/** Antwort von Sign in with Apple. E-Mail und Name gibt Apple nur beim ersten Mal. */
+export type AppleSignInResult = Ok<{ idToken: string; authorizationCode: string; email?: string; fullName?: string }>;
 
 /** window.studi auf iOS: StudiDesktop plus Kennung und zwei Extras der nativen Schicht. */
 export interface IosDesktop extends StudiDesktop {
   platform: "ios";
+  /** Lernbereich ohne KI (appapi/study.py). */
+  study: StudyApi;
   /** Teilen-Menü für eine Datei („In GoodNotes öffnen“, AirDrop …). */
   shareFile(path: string): Promise<Ok | Fail>;
   /** Gerät, Documents-Ordner und App-Fassung; null, wenn die native Schicht nicht antwortet. */
@@ -267,6 +283,133 @@ function createUniMail(): UniMailApi {
   };
 }
 
+// ------------------------------------------------------------------ Abgleich, sicherer Speicher, Study
+
+/**
+ * window.studi.sync (Vertrag docs/sync.md) über appapi/syncfiles.py. Nach einem patch() lädt die Oberfläche
+ * Fristen bzw. Dateien neu, wie Electron es mit deadlinesChanged/filesChanged tut („effects“ der Python-Seite).
+ */
+function createSync(): SyncBackendApi {
+  return {
+    stamps: async () => {
+      const res = await call<Record<SyncFile, string>>("sync.stamps");
+      // Nie leere Marken melden: Das sähe aus, als wären alle Dateien gelöscht
+      if (isFail(res) || !isObject(res)) throw new Error(isFail(res) ? res.message : HELPER_DOWN);
+      return res;
+    },
+    read: (file) => call("sync.read", file) as ReturnType<SyncBackendApi["read"]>,
+    patch: async (file, ops) => {
+      const res = (await call("sync.patch", file, ops)) as Awaited<ReturnType<SyncBackendApi["patch"]>> & { effects?: string[] };
+      if (!isFail(res) && Array.isArray(res.effects)) {
+        if (res.effects.includes("deadlines")) for (const l of deadlineListeners) l();
+        if (res.effects.includes("files")) for (const l of fileListeners) l();
+      }
+      return res;
+    },
+    blobInfo: (ref) => call("sync.blobInfo", ref) as ReturnType<SyncBackendApi["blobInfo"]>,
+    blobUpload: (ref, signedUrl) => call("sync.blobUpload", ref, signedUrl) as ReturnType<SyncBackendApi["blobUpload"]>,
+    blobDownload: (ref, signedUrl, sha) => call("sync.blobDownload", ref, signedUrl, sha) as ReturnType<SyncBackendApi["blobDownload"]>,
+  };
+}
+
+/** window.studi.secure: Anmeldung beim Ordo-Konto im iOS-Schlüsselbund (OrdoCorePlugin.swift). */
+function createSecure(): SecureStoreApi {
+  return {
+    get: async (key) => {
+      const plugin = core();
+      if (!plugin) return null;
+      try {
+        const res = await plugin.secureGet({ key });
+        return typeof res?.value === "string" ? res.value : null;
+      } catch (e) {
+        console.error("[ordo] secureGet", e);
+        return null;
+      }
+    },
+    set: async (key, value) => {
+      const plugin = core();
+      if (!plugin) throw new Error(HELPER_DOWN);
+      const res = await plugin.secureSet({ key, value });
+      if (isFail(res)) throw new Error(res.message);
+    },
+    remove: async (key) => {
+      const plugin = core();
+      if (!plugin) throw new Error(HELPER_DOWN);
+      const res = await plugin.secureRemove({ key });
+      if (isFail(res)) throw new Error(res.message);
+    },
+  };
+}
+
+/**
+ * Sign in with Apple über das native Plugin. nonce = Rohwert: Apple bekommt dessen SHA-256 (macht das Plugin),
+ * Supabase signInWithIdToken den Rohwert. Fehler: "cancelled" (abgebrochen), "unsupported" (Fähigkeit fehlt, kommt
+ * mit dem Apple-Konto, siehe mobile/APPSTORE.md), sonst "internal".
+ */
+export async function iosAppleSignIn(nonce: string): Promise<AppleSignInResult | Fail> {
+  const plugin = core();
+  if (!plugin) return fail();
+  try {
+    const res = await plugin.appleSignIn({ nonce });
+    return isObject(res) ? res : fail();
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+const MAC_ONLY = "Create this on your Mac.";
+const localDay = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const NO_STATS: StudyStats = { today: 0, streak: 0, newToday: 0, week: [0, 0, 0, 0, 0, 0, 0] };
+
+/** window.studi.study ohne KI (appapi/study.py): Karten lernen, Lernzettel öffnen, Glossar. Erstellen geht auf dem Mac. */
+function createStudy(): StudyApi {
+  const emptyGet = (): Awaited<ReturnType<StudyApi["get"]>> => ({
+    files: {},
+    cards: {},
+    today: localDay(),
+    state: { running: false, total: 0, done: 0, current: [], failed: [], etaSeconds: null },
+    stats: NO_STATS,
+    sheet: { running: false },
+    unreadable: {},
+    weekTitles: {},
+  });
+  return {
+    status: () => callOr("study.status", { available: false, provider: "none", model: "" }, isObject),
+    get: (paths) => callOr("study.get", emptyGet(), isObject, paths),
+    weekTitles: (moduleId, moduleName, weeks) => call("study.weekTitles", moduleId, moduleName, weeks) as ReturnType<StudyApi["weekTitles"]>,
+    glossary: (moduleId) => callOr<GlossaryData>("study.glossary", { custom: [], edits: {} }, isObject, moduleId),
+    saveGlossary: (moduleId, data) => call<Ok>("study.saveGlossary", moduleId, data) as Promise<Ok | Fail>,
+    analyze: async () => fail(MAC_ONLY, "unsupported"),
+    cancel: async () => ({ ok: true }),
+    review: (cardId, knew, practice) => call("study.review", cardId, knew, practice) as ReturnType<StudyApi["review"]>,
+    suspend: (cardId, on) => call("study.suspend", cardId, on) as ReturnType<StudyApi["suspend"]>,
+    resetCards: async (ids) => {
+      await call("study.resetCards", ids);
+      return { ok: true };
+    },
+    sheets: (moduleId) => callOr<Sheet[]>("study.sheets", [], isArray, moduleId),
+    createSheet: async () => fail(MAC_ONLY, "unsupported"),
+    // Python kennt den Pfad, öffnen (Vorschau) bzw. zeigen (Dateien-App) macht das Plugin.
+    // Fehlt die PDF: code "not_downloaded", dann lädt der Abgleich sie (sync.fetchSheet).
+    openSheet: async (id, reveal) => {
+      const res = await call<Ok<{ path: string }>>("study.openSheet", id, reveal);
+      if (isFail(res)) return res;
+      const shown = await native((p) => (reveal ? p.revealFile({ path: res.path }) : p.openFile({ path: res.path })));
+      return shown.ok ? res : shown;
+    },
+    deleteSheet: async (id) => {
+      await call("study.deleteSheet", id);
+      return { ok: true };
+    },
+    sheetState: () => callOr<SheetRun>("study.sheetState", { running: false }, isObject),
+    exportAnki: async () => fail("Export for Anki on your Mac.", "unsupported"),
+    onState: () => () => {}, // keine Auswertungen auf dem iPad, also kein Fortschritt
+  };
+}
+
 // ------------------------------------------------------------------ window.studi
 
 function createIosBackend(): IosDesktop {
@@ -371,8 +514,11 @@ function createIosBackend(): IosDesktop {
         return null;
       }
     },
-    // Optionale Bereiche: nur das Uni-Postfach. google, study, vpn, updates, places, mailtools fehlen bewusst.
+    // Optionale Bereiche: Uni-Postfach, Study ohne KI, Abgleich, sicherer Speicher. google, vpn, updates, places, mailtools fehlen bewusst.
     unimail: createUniMail(),
+    study: createStudy(),
+    sync: createSync(),
+    secure: createSecure(),
   };
 }
 

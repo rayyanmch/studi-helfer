@@ -297,13 +297,14 @@ function EntryRow({ it, color, math, onEdit, onHide }: { it: Item; color: Course
           {it.sources.length > 3 && <span>+{it.sources.length - 3} more</span>}
         </p>
       </div>
-      <div className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-        <button onClick={onEdit} className="rounded p-1.5 text-muted hover:bg-hover hover:text-text" aria-label="Edit" title="Edit">
+      {/* iPad (kein Überfahren): Knöpfe immer sichtbar und groß genug zum Tippen */}
+      <div className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
+        <button onClick={onEdit} className="rounded p-1.5 text-muted hover:bg-hover hover:text-text pointer-coarse:p-3" aria-label="Edit" title="Edit">
           <Pencil size={14} aria-hidden />
         </button>
         <button
           onClick={() => onHide(!it.hidden)}
-          className="rounded p-1.5 text-muted hover:bg-hover hover:text-text"
+          className="rounded p-1.5 text-muted hover:bg-hover hover:text-text pointer-coarse:p-3"
           aria-label={it.own ? "Delete" : it.hidden ? "Show again" : "Hide"}
           title={it.own ? "Delete" : it.hidden ? "Show again" : "Hide (comes back with “hidden”)"}
         >

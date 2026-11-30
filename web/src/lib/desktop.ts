@@ -33,6 +33,8 @@ export type DesktopErrorCode =
   | "no_ai" // Lernbereich: Claude Code fehlt oder ist nicht angemeldet
   | "no_text" // Lernbereich: Datei hat kaum Text (Folien als Bilder)
   | "unsupported"
+  | "not_downloaded" // iPad: Lernzettel-PDF noch nicht vom Konto geladen (sync.fetchSheet)
+  | "not_signed_in" // Ordo-Konto: nicht angemeldet
   | "internal";
 
 export type Fail = { ok: false; code: DesktopErrorCode; message: string };
@@ -260,6 +262,61 @@ export interface StudiDesktop {
   getDoneDeadlines(): Promise<string[]>;
   /** Frist abhaken (done = true) oder wieder öffnen. Id am besten mit deadlineId() bilden. */
   setDeadlineDone(id: string, done: boolean): Promise<Ok | Fail>;
+  /** Abgleich zwischen Geräten: Zugriff auf die Datendateien (docs/sync.md). Fehlt in älteren Fassungen. */
+  sync?: SyncBackendApi;
+  /** Sicherer Speicher für die Anmeldung beim Ordo-Konto (Mac: safeStorage, iPad: Schlüsselbund). Fehlt in älteren Fassungen. */
+  secure?: SecureStoreApi;
+}
+
+// ------------------------------------------------------------------ Abgleich (docs/sync.md)
+
+/** Datendateien, die der Abgleich lesen und ändern darf (relativ zum Datenordner). */
+export type SyncFile =
+  | "deadlines-done.json"
+  | "custom-events.json"
+  | "seen.json"
+  | "config.json"
+  | "study/cards.json"
+  | "study/log.json"
+  | "study/analyses.json"
+  | "study/sheets.json"
+  | "study/glossary.json"
+  | "study/week-titles.json";
+
+/**
+ * Änderung an einer Datendatei. path = Weg durch Objekte ab der Wurzel der Datei.
+ * set/del: Wert an path setzen bzw. löschen. put/pull: Element mit .id === id in der Liste an path ersetzen/anhängen bzw. entfernen.
+ * add/rm: Text in der Liste an path ergänzen (falls fehlt) bzw. entfernen.
+ */
+export type SyncPatchOp =
+  | { op: "set"; path: string[]; value: unknown }
+  | { op: "del"; path: string[] }
+  | { op: "put"; path: string[]; id: string; value: Record<string, unknown> }
+  | { op: "pull"; path: string[]; id: string }
+  | { op: "add"; path: string[]; value: string }
+  | { op: "rm"; path: string[]; value: string };
+
+/** Blob = Datei zu einem Datensatz, heute nur die PDF eines Lernzettels. */
+export type SyncBlobRef = { kind: "sheet"; id: string };
+
+export interface SyncBackendApi {
+  /** Änderungsmarke je Datei ("<mtimeMs>:<size>", "" wenn sie fehlt). Billig, für die Abfrage alle paar Sekunden. */
+  stamps(): Promise<Record<SyncFile, string>>;
+  read(file: SyncFile): Promise<Ok<{ data: unknown; stamp: string }> | Fail>;
+  /** Änderungen atomar anwenden; das Backend prüft erlaubte Wege und Werte und löst Folgen aus (Ordner umbenennen, Kalender holen). */
+  patch(file: SyncFile, ops: SyncPatchOp[]): Promise<Ok<{ stamp: string; applied: number; rejected: number }> | Fail>;
+  /** Liegt die Datei lokal? sha256 (hex) und Größe in Bytes. */
+  blobInfo(ref: SyncBlobRef): Promise<Ok<{ exists: boolean; sha?: string; size?: number }> | Fail>;
+  /** Datei direkt an eine signierte Upload-Adresse schicken (PUT, kein Umweg über die Oberfläche). */
+  blobUpload(ref: SyncBlobRef, signedUrl: string): Promise<Ok<{ sha: string; size: number }> | Fail>;
+  /** Datei von einer signierten Adresse laden und lokal ablegen (z. B. ~/Uni/Study sheets/…). */
+  blobDownload(ref: SyncBlobRef, signedUrl: string, sha: string): Promise<Ok<{ path: string }> | Fail>;
+}
+
+export interface SecureStoreApi {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+  remove(key: string): Promise<void>;
 }
 
 declare global {

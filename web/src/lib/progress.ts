@@ -66,6 +66,16 @@ function savePrefs(next: ProgressPrefs) {
   for (const l of listeners) l();
 }
 
+// Abgleich hat die Einstellungen von einem anderen Gerät übernommen (lib/sync): neu laden
+if (typeof window !== "undefined") {
+  window.addEventListener("studi:prefs", (e) => {
+    if (!(e as CustomEvent<{ keys?: string[] }>).detail?.keys?.includes(KEY)) return;
+    prefs = null;
+    version += 1;
+    for (const l of listeners) l();
+  });
+}
+
 export function useProgressPrefs(): ProgressPrefs {
   useSyncExternalStore(
     (l) => {

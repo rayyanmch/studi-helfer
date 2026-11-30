@@ -51,6 +51,7 @@ import { placeLabel } from "@/lib/rooms";
 import { CalendarChip, ClashTag, GoogleBlock, abbrTitle, mergeTwins, overlapRows, sharedZones, startMinutes, withCourse, type DayEntry, type TimedEntry } from "./calendar-bits";
 import { Accounts } from "./Accounts";
 import { Settings } from "./Settings";
+import { SyncProblemLine } from "./AccountSection";
 import { ImportPanel, jobProgress, useJob, useTick, type Job } from "./ImportJob";
 import { applyTheme, getTheme, type Theme } from "./theme";
 import { UpdateMenuItem } from "./UpdateNotice";
@@ -213,6 +214,12 @@ export function Overview({
       window.removeEventListener("studi:open-mail", goMail);
     };
   }, []);
+  // Ordo-Konto: „Open Settings“ aus Study (iPad ohne Konto) und der Sync-Hinweis unten links
+  useEffect(() => {
+    const goSettings = () => setSettingsOpen(true);
+    window.addEventListener("studi:open-settings", goSettings);
+    return () => window.removeEventListener("studi:open-settings", goSettings);
+  }, []);
 
   const course = list.find((c) => c.id === view);
   const newCount = list.reduce((n, c) => n + countNew(c) + c.folders.reduce((m, f) => m + f.files.filter((x) => x.changeNote && !x.isNew).length, 0), 0);
@@ -301,6 +308,7 @@ export function Overview({
           </NavGroup>
         </nav>
         <VpnLine />
+        <SyncProblemLine onOpen={() => setSettingsOpen(true)} />
         <SyncStatus problem={problem} job={job} lastSync={lastSync} failed={failedIds.length} onSync={sync} onStop={stop} />
       </aside>
 

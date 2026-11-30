@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, ExternalLink, RotateCw } from "lucide-react";
 import { Button, Notice, Spinner, Stage, colorOf, folderPlace, nameOf, tone } from "./ui";
 import type { Course } from "@/lib/mock-data";
 import * as store from "@/lib/app-store";
 import { useApp } from "@/lib/app-store";
 import { deviceWord, isIos } from "@/lib/platform";
+import { sync, useSync } from "@/lib/sync";
 
 type Tab = "current" | "past";
 
@@ -35,6 +36,37 @@ export function Setup({
     if (app.mode === "desktop" && app.setupStatus === "idle") void store.loadSetupCourses();
   }, [app.mode, app.setupStatus]);
 
+  // Neues Gerät mit Ordo-Konto: Kurse vorauswählen wie auf dem anderen Gerät (Records „course“, docs/sync.md).
+  // Nur bei der ersten Einrichtung und nur, solange man selbst noch nichts angetippt hat.
+  const account = useSync();
+  const touched = useRef(false);
+  const [likeOther, setLikeOther] = useState(false);
+  const firstSetup = !onCancel;
+  const setupCourses = app.setupCourses;
+  useEffect(() => {
+    if (!firstSetup || !account.signedIn || app.setupStatus !== "ready" || !setupCourses.length || touched.current) return;
+    let live = true;
+    void sync
+      .remoteCourses()
+      .then((remote) => {
+        if (!live || touched.current) return;
+        const chosen = Object.entries(remote).filter(([, c]) => c.selected);
+        const on = new Set(chosen.map(([id]) => id));
+        const ids = setupCourses.filter((m) => (m.parts ?? [{ id: m.id }]).some((p) => on.has(p.id))).map((m) => m.id);
+        if (!ids.length) return;
+        touched.current = true; // nur einmal übernehmen
+        onChange(ids);
+        if (chosen.some(([, c]) => c.videos)) setVideos(true);
+        setLikeOther(true);
+      })
+      .catch(() => {
+        // ohne Netz: Vorauswahl wie bisher
+      });
+    return () => {
+      live = false;
+    };
+  }, [firstSetup, account.signedIn, app.setupStatus, setupCourses, onChange]);
+
   const start = async () => {
     setStarting(true);
     setStartError(null);
@@ -50,16 +82,27 @@ export function Setup({
   const list = tab === "current" ? current : past;
   const n = selected.length;
 
-  const toggle = (id: string) =>
+  const toggle = (id: string) => {
+    touched.current = true;
+    setLikeOther(false);
     onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  };
   const allOn = list.every((c) => selected.includes(c.id));
-  const toggleAll = () =>
+  const toggleAll = () => {
+    touched.current = true;
+    setLikeOther(false);
     onChange(allOn ? selected.filter((id) => !list.some((c) => c.id === id)) : [...new Set([...selected, ...list.map((c) => c.id)])]);
+  };
 
   return (
     <Stage width={680}>
       <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em]">What should go on your {deviceWord()}?</h1>
       <p className="mt-1.5 text-muted">Pick the courses you need. You can change this later.</p>
+      {likeOther && !loading && app.setupStatus === "ready" && (
+        <p className="mt-2 text-[13px] text-muted" role="status">
+          Selected like on your other device.
+        </p>
+      )}
 
       {loading && (
         <p className="mt-8 flex items-center gap-2.5 rounded-[12px] bg-surface px-4 py-5 text-muted" aria-live="polite">

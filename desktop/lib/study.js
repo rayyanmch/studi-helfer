@@ -53,6 +53,16 @@ function writeJson(file, data) {
 
 const fail = (code, message) => ({ ok: false, code, message });
 
+/** sha256 und Größe einer PDF (für den Abgleich: gleiche Fassung = gleicher Hash). */
+function pdfFingerprint(file) {
+  try {
+    const data = fs.readFileSync(file);
+    return { pdfSha: crypto.createHash("sha256").update(data).digest("hex"), pdfSize: data.length };
+  } catch {
+    return {};
+  }
+}
+
 function today(offsetDays = 0) {
   const d = new Date(Date.now() + offsetDays * 86_400_000);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -661,6 +671,7 @@ function createStudy({ packaged, broadcast, ...deps }) {
       sheet.accent = accentColor || null;
       try {
         sheet.pdf = await sheetLib.renderPdf(deps.BrowserWindow, sheet, { moduleName, accent: accentColor, outFile: pdfPathFor(sheet, moduleName) });
+        Object.assign(sheet, pdfFingerprint(sheet.pdf)); // Abgleich: andere Geräte erkennen diese Fassung
       } catch (e) {
         console.error("[study] pdf", e);
         sheet.pdf = null;
@@ -682,18 +693,24 @@ function createStudy({ packaged, broadcast, ...deps }) {
     }
   }
 
-  /** PDF öffnen; fehlt es (alter Lernzettel oder gelöscht), wird es neu erstellt. */
-  async function openSheet(id, reveal) {
+  /**
+   * PDF öffnen; fehlt es (alter Lernzettel oder gelöscht), wird es neu erstellt. Kommt der Lernzettel von einem anderen
+   * Gerät (pdfSha bekannt), meldet es erst „not_downloaded“: Die Oberfläche lädt dann die gleiche PDF vom Konto
+   * (schneller, gleiche Fassung) und druckt nur, wenn das nicht klappt (render = true).
+   */
+  async function openSheet(id, reveal, render = false) {
     const store = readJson(SHEETS, { sheets: [] });
     const sheet = store.sheets.find((s) => s.id === id);
     if (!sheet) return fail("invalid", "This study sheet no longer exists.");
     if (!sheet.pdf || !fs.existsSync(sheet.pdf)) {
+      if (sheet.pdfSha && !render) return fail("not_downloaded", "This study sheet is still on its way from your other device.");
       try {
         sheet.pdf = await sheetLib.renderPdf(deps.BrowserWindow, sheet, {
           moduleName: sheet.moduleName,
           accent: sheet.accent || undefined,
           outFile: pdfPathFor(sheet, sheet.moduleName),
         });
+        Object.assign(sheet, pdfFingerprint(sheet.pdf));
         writeJson(SHEETS, store);
       } catch (e) {
         console.error("[study] pdf", e);
@@ -857,7 +874,7 @@ function register(handle, { packaged, windows, dialog, BrowserWindow, shell }) {
   handle("studi:study:sheets", (moduleId) => study.listSheets(moduleId ? String(moduleId) : null));
   handle("studi:study:createSheet", (opts) => study.createSheet(opts || {}));
   handle("studi:study:deleteSheet", (id) => study.deleteSheet(String(id)));
-  handle("studi:study:openSheet", (id, reveal) => study.openSheet(String(id), Boolean(reveal)));
+  handle("studi:study:openSheet", (id, reveal, render) => study.openSheet(String(id), Boolean(reveal), Boolean(render)));
   handle("studi:study:sheetState", () => study.sheetState());
   handle("studi:study:glossary", (moduleId) => study.glossaryGet(String(moduleId || "")));
   handle("studi:study:saveGlossary", (moduleId, data) => study.glossarySave(String(moduleId || ""), data));

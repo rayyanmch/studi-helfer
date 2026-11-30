@@ -10,16 +10,26 @@ import { DemoPanel } from "./DemoPanel";
 import { UpdateNotice } from "./UpdateNotice";
 import { EventDialogHost } from "./EventDialog";
 import { inIosDemo, setIosDemo } from "@/lib/ios-backend";
+import { sync } from "@/lib/sync";
 
 export type Screen = "login" | "setup" | "import" | "overview";
 export type Problem = store.Problem;
 export type LoginResult = "ok" | "wrong" | "offline";
+
+let syncStarted = false;
 
 export function AppShell() {
   const app = useApp();
   // Auch nach einem Neuladen des Stores (Entwicklung) wieder starten
   useEffect(() => {
     if (app.mode === "loading") void store.initApp();
+  }, [app.mode]);
+  // Abgleich zwischen Geräten (docs/sync.md): einmal, sobald echte Daten da sind. Nie mit Beispieldaten
+  // (Browser-Vorschau und iPad-Demo laufen im Modus "demo", weil es dort kein window.studi gibt).
+  useEffect(() => {
+    if (app.mode !== "desktop" || syncStarted || inIosDemo()) return;
+    syncStarted = true;
+    sync.start();
   }, [app.mode]);
 
   // Bis klar ist, ob Browser (Beispieldaten) oder Mac-App (echte Daten): leere Fläche statt Aufblitzen.

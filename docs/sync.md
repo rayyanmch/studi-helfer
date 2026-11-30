@@ -89,7 +89,8 @@ Backend-Dateien liegen im Datenordner (`~/Library/Application Support/Studi-Helf
 
 - `sync_hello(p_device text, p_name text, p_platform text, p_version text) → {plan, plan_until, devices:[{id,name,platform,app_version,last_seen}], server_time}`: Gerät eintragen/aktualisieren.
 - `sync_push(p_device text, p_records jsonb) → {applied, ignored}`. `p_records = [{collection,key,value,hlc}]`, höchstens 500 je Aufruf. Pro Nutzer serialisiert (`pg_advisory_xact_lock`), damit `seq` in Commit-Reihenfolge vergeben wird. Übernimmt nur, wenn `hlc` neuer ist als der gespeicherte. Bei `applied > 0` genau ein `realtime.send({device}, 'changed', 'sync:<uid>', private)`. Fehler: `clock_skew`, `too_large`, `quota`.
-- `sync_pull(p_since bigint default 0, p_limit int default 1000) → {records:[{collection,key,value,hlc,seq}], next, more, reset}`. `reset = true`, wenn `0 < p_since < horizon_seq` (Gerät war zu lange weg, siehe Neuabgleich).
+- `sync_pull(p_since bigint default 0, p_limit int default 1000, p_device text default null) → {records:[{collection,key,value,hlc,seq}], next, more, reset}`. `reset = true`, wenn `0 < p_since < horizon_seq` (Gerät war zu lange weg, siehe Neuabgleich). Mit `p_device` fehlen Zeilen, die zuletzt von diesem Gerät kamen (spart das Echo jedes Pushs). Der Client lässt `p_device` weg, wenn er nicht sicher weiß, was auf dem Server liegt: Cursor 0, Neuabgleich, Push ohne Antwort oder Push mit `ignored > 0`. `next` ist ein undurchsichtiger Cursor (ohne weitere Seite die aktuelle Position); Seiten enden auch bei ~4 MB.
+- Fehler (SQLSTATE / Text): `OR001 clock_skew`, `OR002 too_large`, `OR003 quota`, `OR004 invalid_*`, `OR005 not_signed_in`; anonyme Aufrufer `42501`.
 - `sync_forget_device(p_device text)`.
 - Aufräumen (pg_cron, täglich): Grabsteine älter als 180 Tage löschen, `horizon_seq` nachziehen.
 
@@ -113,7 +114,7 @@ Typen in `web/src/lib/desktop.ts` (`SyncBackendApi`, `SyncPatchOp`, `SyncFile`).
 
 - `stamps()`: Marke je Datei, `"<mtimeMs>:<size>"` oder `""`.
 - `read(file)`: ganze Datei (fehlt sie: leerer Standard wie in backend.js, z. B. `{done:{}}`).
-- `patch(file, ops)`: alle Änderungen einer Datei unter einer Sperre, dann einmal schreiben (tmp + rename). Erlaubte Wege je Datei:
+- `patch(file, ops)`: alle Änderungen einer Datei unter einer Sperre, dann einmal schreiben (tmp + rename). Antwort zusätzlich `effects` (`layout`/`calendars`/`deadlines`/`files`), damit das iPad ohne Ereignisse neu laden kann. `seen` übernimmt das Backend nur, wenn der Zeitpunkt größer ist. Erlaubte Wege je Datei:
   - `deadlines-done.json`: `done`
   - `custom-events.json`: `events` (Werte durch `cleanEvent`), `hidden`
   - `seen.json`: `seen`
@@ -139,7 +140,7 @@ Typen in `web/src/lib/desktop.ts` (`SyncBackendApi`, `SyncPatchOp`, `SyncFile`).
 
 **Fehler:** offline → Status „offline“, nichts geht verloren; Serverfehler → Wiederholen mit wachsender Pause (2 s … 5 min); `clock_skew` → Hinweis „Check the date and time on this device“; abgelaufene Anmeldung → Status „signed out“, Daten bleiben lokal.
 
-**Lernzettel-PDFs:** Neuer/aktualisierter Lernzettel mit lokaler PDF → `blobInfo` → falls Hash neu: signierte Upload-Adresse holen → `blobUpload` → Record mit `pdfSha`. Auf dem anderen Gerät wird die PDF erst beim Öffnen geladen (`fetchSheet(id)`); das iPad lädt die 5 neuesten vorab. Der Mac braucht sie nicht zwingend, weil er Lernzettel aus den Daten neu drucken kann.
+**Lernzettel-PDFs:** Beim Erstellen speichert der Mac `pdfSha`/`pdfSize` in `sheets.json`. Fehlt auf dem Mac die PDF eines Lernzettels von einem anderen Gerät, meldet `openSheet` erst `not_downloaded` (die Oberfläche lädt die gleiche PDF vom Konto) und druckt nur neu, wenn das nicht klappt. Neuer/aktualisierter Lernzettel mit lokaler PDF → `blobInfo` → falls Hash neu: signierte Upload-Adresse holen → `blobUpload` → Record mit `pdfSha`. Auf dem anderen Gerät wird die PDF erst beim Öffnen geladen (`fetchSheet(id)`); das iPad lädt die 5 neuesten vorab. Der Mac braucht sie nicht zwingend, weil er Lernzettel aus den Daten neu drucken kann.
 
 **Öffentliche API** (`import { sync, useSync } from "@/lib/sync"`):
 
@@ -188,7 +189,7 @@ Mit Konto zeigt das iPad Study mit allem, was vom Mac kommt: Karteikarten lernen
 ## Tests
 
 - Server: `supabase test db` (pgTAP in `supabase/tests/`), Funktionen mit `AI_MOCK=1`.
-- Abgleich: `node --test web/src/lib/sync/test/` mit simuliertem Server und mehreren Geräten (offline, Konflikte, Uhr falsch, Echo, erste Übernahme), dazu Integrationstest gegen das lokale Supabase.
+- Abgleich: `node --test "web/src/lib/sync/test/*.test.ts"` (mehr Zufallsläufe: `SYNC_FUZZ_SEEDS=1000`) mit simuliertem Server und mehreren Geräten (offline, Konflikte, Uhr falsch, Echo, erste Übernahme), dazu Integrationstest gegen das lokale Supabase.
 - Adapter: Paritätstest Node ↔ Python (`bash mobile/parity/run.sh`).
 
 ## Einrichten (echtes Projekt)

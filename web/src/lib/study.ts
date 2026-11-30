@@ -2,6 +2,8 @@
 
 // Lernbereich „Study“: Zusammenfassung pro Datei, Karteikästen (Leitner, je Modul und gemischt), Lernzettel als PDF.
 // In der Mac-App kommen die Daten aus desktop/lib/study.js (KI: lokales Claude Code, nur Demo).
+// iPad: window.studi.study nur zum Lernen (reviewOnly, ohne KI); Karten, Auswertungen und Lernzettel kommen
+// über das Ordo-Konto vom Mac (docs/sync.md, „Study auf dem iPad“).
 // Im Browser gibt es kleine Beispieldaten, damit man am Aussehen arbeiten kann.
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
@@ -11,6 +13,7 @@ import { isIos } from "./platform";
 import type { Course } from "./mock-data";
 import { type Week, weekLabel, weeksOf } from "./weeks";
 import { docTypeOf, isStudyDoc, isTaskDoc } from "./doctype";
+import { sync } from "./sync";
 
 export interface Analysis {
   id: string; // erste 16 Zeichen des Datei-Hashes
@@ -104,6 +107,7 @@ export function saveTone(t: SheetTone) {
   } catch {
     // egal
   }
+  kick();
 }
 
 /** Grobe Seitenzahl der gewählten Dateien (aus den Auswertungen, sonst geschätzt). */
@@ -184,7 +188,7 @@ export interface StudyStats {
 export const NEW_PER_DAY = 20;
 
 export interface StudyApi {
-  status(): Promise<{ available: boolean; provider: string; model: string }>;
+  status(): Promise<{ available: boolean; provider: string; model: string; reviewOnly?: boolean }>;
   get(paths: string[]): Promise<{
     files: Record<string, Analysis | null>;
     cards: Record<string, CardState>;
@@ -221,7 +225,8 @@ export interface StudyApi {
     pages?: number;
     fileInfo?: { path: string; type: string; week: number | null }[];
   }): Promise<Ok<{ sheet: Sheet }> | Fail>;
-  openSheet(id: string, reveal?: boolean): Promise<Ok<{ path: string }> | Fail>;
+  /** render: auf dem Mac neu drucken, wenn die PDF eines anderen Geräts nicht geladen werden kann. */
+  openSheet(id: string, reveal?: boolean, render?: boolean): Promise<Ok<{ path: string }> | Fail>;
   deleteSheet(id: string): Promise<Ok>;
   sheetState(): Promise<SheetRun>;
   exportAnki(name: string, cards: { q: string; a: string; tags: string }[]): Promise<Ok<{ path: string }> | Fail>;
@@ -287,8 +292,10 @@ export async function saveGlossary(moduleId: string, data: GlossaryData) {
   glossaryVersion += 1;
   for (const l of glossaryListeners) l();
   const a = api();
-  if (a) await a.saveGlossary(moduleId, data);
-  else
+  if (a) {
+    await a.saveGlossary(moduleId, data);
+    kick();
+  } else
     try {
       localStorage.setItem(`studi.glossary.${moduleId}`, JSON.stringify(data));
     } catch {
@@ -322,6 +329,8 @@ interface StudyState {
   sheetRun: SheetRun;
   unreadable: Record<string, boolean>; // Dateien ohne Text (Handschrift, Scans)
   weekTitles: Record<string, Record<string, string>>; // Modul → Wochen-Key → KI-Titel
+  reviewOnly: boolean; // nur lernen, nichts erstellen (iPad: KI läuft auf dem Mac)
+  fetchingSheet: string | null; // Lernzettel, dessen PDF gerade vom Konto geladen wird
 }
 
 export type StudyTarget =
@@ -347,6 +356,8 @@ let state: StudyState = {
   sheetRun: { running: false },
   unreadable: {},
   weekTitles: {},
+  reviewOnly: typeof window !== "undefined" && isIos(),
+  fetchingSheet: null,
 };
 const listeners = new Set<() => void>();
 function set(patch: Partial<StudyState>) {
@@ -372,11 +383,12 @@ function api(): StudyApi | null {
 }
 
 /**
- * Gibt es den Lernbereich? Im Browser ja (Beispieldaten), in der Mac-App ja. In der iPad-App noch nicht
- * (kein window.studi.study): Dann blendet die Oberfläche Study aus statt Beispielkarten zu zeigen.
+ * Gibt es den Lernbereich? Im Browser ja (Beispieldaten), in der Mac-App ja. In der iPad-App, sobald es
+ * window.studi.study gibt (nur Lernen). Im iPad-Demo gibt es kein window.studi, also auch kein Study
+ * (nicht zeigen, was die Demo nicht kann). Ältere iPad-Fassung ohne study: ausgeblendet.
  */
 export function studyAvailable(): boolean {
-  if (isIos()) return false; // auch im iPad-Demo nicht zeigen, was die iPad-App nicht kann
+  if (isIos()) return api() !== null;
   return !getDesktop() || api() !== null;
 }
 
@@ -419,6 +431,7 @@ export async function loadStudy(paths: string[]) {
   const [status, data, sheets] = await Promise.all([a.status(), a.get(lastPaths), a.sheets(null)]);
   set({
     available: status.available,
+    reviewOnly: isIos() || status.reviewOnly === true,
     files: { ...state.files, ...data.files },
     cards: { ...state.cards, ...data.cards },
     today: data.today,
@@ -441,6 +454,88 @@ async function refresh() {
     today: data.today,
     stats: data.stats,
     unreadable: { ...state.unreadable, ...data.unreadable },
+  });
+}
+
+// ------------------------------------------------------------------ Abgleich mit anderen Geräten (docs/sync.md)
+
+/** Arten, die Study-Daten betreffen; nach ihrem Eintreffen lädt der Lernbereich neu. */
+const SYNC_KINDS = new Set(["card", "analysis", "sheet", "glossary", "weektitle", "studylog"]);
+
+/** Nach einer Änderung, die abgeglichen werden soll, dem Abgleich Bescheid geben (bündelt selbst). */
+function kick() {
+  try {
+    sync.kick();
+  } catch {
+    // ohne Konto oder ohne Abgleich: nichts zu tun
+  }
+}
+
+/** Neu laden, was ein anderes Gerät geändert hat. Anders als refresh(): entfernte Kartenstände verschwinden auch hier. */
+async function reloadSynced(kinds: Set<string>) {
+  const a = api();
+  if (!a) return;
+  if ((kinds.has("card") || kinds.has("analysis") || kinds.has("studylog") || kinds.has("weektitle")) && lastPaths.length) {
+    const data = await a.get(lastPaths);
+    const cards = { ...state.cards };
+    for (const an of Object.values(data.files)) {
+      if (!an) continue;
+      an.cards.forEach((_, i) => {
+        const id = `${an.id}:${i}`;
+        if (data.cards[id]) cards[id] = data.cards[id];
+        else delete cards[id];
+      });
+    }
+    set({
+      files: { ...state.files, ...data.files },
+      cards,
+      today: data.today,
+      stats: data.stats,
+      unreadable: { ...state.unreadable, ...data.unreadable },
+      weekTitles: { ...state.weekTitles, ...data.weekTitles },
+    });
+  }
+  if (kinds.has("sheet")) set({ sheets: await a.sheets(null) });
+  if (kinds.has("glossary")) {
+    const ids = Object.keys(glossaryCache);
+    const lists = await Promise.all(ids.map((id) => a.glossary(id)));
+    ids.forEach((id, k) => {
+      const d = lists[k];
+      glossaryCache[id] = d && Array.isArray(d.custom) ? d : { custom: [], edits: {} };
+    });
+    if (ids.length) {
+      glossaryVersion += 1;
+      for (const l of glossaryListeners) l();
+    }
+  }
+}
+
+/** Einstellungen aus localStorage, die hier zwischengespeichert sind, nach dem Abgleich neu lesen. */
+function reloadPrefs(keys: string[] | null) {
+  const all = !keys || keys.length === 0;
+  const has = (k: string) => all || keys!.some((x) => x === k || x.startsWith(`${k}#`));
+  if (has(HIDDEN_KEY)) {
+    hiddenWeeks = null;
+    hiddenVersion += 1;
+    for (const l of hiddenListeners) l();
+  }
+  if (has(REVIEWED_KEY)) {
+    reviewed = null;
+    reviewedVersion += 1;
+    for (const l of reviewedListeners) l();
+  }
+  // studi.sheetTone und studi.sheetPrefs3 liest die Oberfläche jedes Mal frisch (savedTone, Baukasten beim Öffnen)
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("studi:synced", (e) => {
+    const list = (e as Event & { detail?: { collections?: string[] } }).detail?.collections;
+    const kinds = new Set((Array.isArray(list) ? list : [...SYNC_KINDS]).filter((k) => SYNC_KINDS.has(k)));
+    if (kinds.size) void reloadSynced(kinds);
+  });
+  window.addEventListener("studi:prefs", (e) => {
+    const keys = (e as Event & { detail?: { keys?: string[] } }).detail?.keys;
+    reloadPrefs(Array.isArray(keys) ? keys : null);
   });
 }
 
@@ -527,12 +622,14 @@ export async function review(cardId: string, knew: boolean, practice = false) {
   }
   const res = await a.review(cardId, knew, practice);
   if (res.ok) set({ cards: { ...state.cards, [cardId]: res.card }, stats: res.stats });
+  kick();
 }
 
 export async function suspendCard(cardId: string, suspended: boolean) {
   const cur = state.cards[cardId] ?? { box: 0, reviews: 0 };
   set({ cards: { ...state.cards, [cardId]: suspended ? { ...cur, suspended: true } : { ...cur, suspended: undefined } } });
   await api()?.suspend(cardId, suspended);
+  kick();
 }
 
 export async function resetCards(ids: string[]) {
@@ -540,6 +637,7 @@ export async function resetCards(ids: string[]) {
   for (const id of ids) delete next[id];
   set({ cards: next });
   await api()?.resetCards(ids);
+  kick();
 }
 
 export async function createSheet(opts: {
@@ -571,6 +669,7 @@ export async function createSheet(opts: {
   set({ sheetRun: { running: false } });
   if (!res.ok) return { error: res.message };
   set({ sheets: [res.sheet, ...state.sheets] });
+  kick(); // neuer Lernzettel samt PDF zum Konto
   return { sheet: res.sheet };
 }
 
@@ -620,15 +719,27 @@ export function sheetFor(sheets: Sheet[], courseId: string, weekKey: string | nu
 export async function openSheet(id: string, reveal = false): Promise<string | null> {
   const a = api();
   if (!a) return "PDFs work in the Mac app.";
-  const res = await a.openSheet(id, reveal);
+  let res = await a.openSheet(id, reveal);
+  // Lernzettel von einem anderen Gerät: PDF erst jetzt vom Konto laden, dann öffnen
+  if (!res.ok && (res.code as string) === "not_downloaded") {
+    if (state.fetchingSheet) return null; // lädt schon (doppelt getippt)
+    set({ fetchingSheet: id });
+    const got = await sync.fetchSheet(id).catch(() => null);
+    set({ fetchingSheet: null });
+    if (got?.ok) res = await a.openSheet(id, reveal);
+    else if (!isIos()) res = await a.openSheet(id, reveal, true); // Mac: aus den Daten neu drucken
+    else return got?.message || "Couldn’t download the study sheet. Check your connection and try again.";
+  }
   if (!res.ok) return res.message;
-  set({ sheets: state.sheets.map((s) => (s.id === id ? { ...s, pdf: res.path } : s)) });
+  const path = res.path;
+  set({ sheets: state.sheets.map((s) => (s.id === id ? { ...s, pdf: path } : s)) });
   return null;
 }
 
 export async function deleteSheet(id: string) {
   set({ sheets: state.sheets.filter((s) => s.id !== id) });
   await api()?.deleteSheet(id);
+  kick();
 }
 
 export async function exportAnki(name: string, cards: Card[]): Promise<string | null> {
@@ -765,6 +876,7 @@ export function setWeekHidden(courseId: string, key: string, hidden: boolean) {
   }
   hiddenVersion += 1;
   for (const l of hiddenListeners) l();
+  kick();
 }
 
 export function useHiddenWeeks(courseId: string | null): string[] {
@@ -815,6 +927,7 @@ export function setWeekReviewed(courseId: string, key: string, on: boolean) {
   }
   reviewedVersion += 1;
   for (const l of reviewedListeners) l();
+  kick();
 }
 /** Wochen eines Kurses, die als durchgearbeitet markiert sind. */
 export function useReviewedWeeks(courseId: string | null): string[] {

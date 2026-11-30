@@ -1,11 +1,12 @@
 "use client";
 
-// Einstellungen (⌘, oder Profilmenü): Sync-Zeitplan, Kalender (KLIPS-Stundenplan), Mac, Konto.
+// Einstellungen (⌘, oder Profilmenü): Ordo-Konto (Abgleich zwischen Geräten), Sync-Zeitplan, Kalender (KLIPS-Stundenplan), Mac, Uni-Konto.
 // iPad/iPhone: kein Zeitplan (iOS entscheidet, wann die App im Hintergrund holen darf), kein Start beim Login.
 
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, CalendarPlus, Check, ExternalLink, FolderOpen, Trash2, X } from "lucide-react";
 import { Button, Spinner, folderPlace } from "./ui";
+import { AccountSection } from "./AccountSection";
 import * as store from "@/lib/app-store";
 import { useApp } from "@/lib/app-store";
 import type { SyncEvery } from "@/lib/desktop";
@@ -61,6 +62,9 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
           </button>
         </header>
         <div className="flex flex-col gap-6 px-6 pb-6">
+          {/* Ordo-Konto: nur wenn der Abgleich beim Bauen eingerichtet wurde (sonst unsichtbar) */}
+          <AccountSection />
+
           <Section title="New files">
             {ios ? (
               <Row label="Check for new files in the background" hint={`Your ${device} decides when, usually a few times a day.`}>
@@ -124,7 +128,7 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
             </Row>
           </Section>
 
-          <Section title="Account">
+          <Section title="University">
             <Row label={app.user ? `Signed in as ${app.user}` : "Not signed in"} hint="University of Cologne">
               <div className="flex gap-2">
                 <Button
@@ -171,9 +175,10 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
               label="Your password"
               hint={`Saved only on this ${device}. Used only to sign in to ILIAS${mailAvailable() ? " (and your uni mail, if you connect it)" : ""}.`}
             />
-            <Row label="Your files" hint={`Saved in your Uni folder on this ${device}. Nothing is uploaded${studyAvailable() ? " unless you use Study" : ""}.`} />
+            <Row label="Your files" hint={`Saved in your Uni folder on this ${device}. Nothing is uploaded${studyAvailable() && !ios ? " unless you use Study" : ""}.`} />
             <Row label="Deadlines" hint={`Found with simple rules on your ${device}. Nothing is sent to an AI.`} />
-            {studyAvailable() && (
+            {/* iPad: Study nur zum Lernen, dort geht nichts an Claude */}
+            {studyAvailable() && !ios && (
               <Row
                 label="Study"
                 hint={`Only when you ask for a summary, study sheet or flashcards, the text of those files goes to Claude (Anthropic) through Claude Code on this ${device}. Your password never does.`}

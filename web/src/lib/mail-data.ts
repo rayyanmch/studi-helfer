@@ -334,6 +334,12 @@ export function initMail(demo: boolean) {
     pageHookSet = true;
     // Schließt das Fenster, während eine Mail auf „Undo“ wartet, geht sie lieber sofort raus als verloren
     window.addEventListener("pagehide", () => flushOutbox());
+    // Abgleich hat Snooze/Abmeldungen/Kalender-Haken von einem anderen Gerät übernommen (lib/sync): neu laden
+    window.addEventListener("studi:prefs", (e) => {
+      const keys = (e as CustomEvent<{ keys?: string[] }>).detail?.keys ?? [];
+      const mine = ["studi.snoozed", "studi.unsubscribed", "studi.ignoredEvents", "studi.calendars"];
+      if (mode === "desktop" && keys.some((k) => mine.includes(k))) set(persisted());
+    });
   }
   if (demo) {
     // iPad-Demo: nur, was die iPad-App kann (Uni-Mail, kein Google-Postfach, keine Google-Termine),

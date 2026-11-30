@@ -132,6 +132,16 @@ export function setDocType(fileId: string, type: DocType | null) {
   for (const l of listeners) l();
 }
 
+// Abgleich hat die Einstellung von einem anderen Gerät übernommen (lib/sync): neu laden
+if (typeof window !== "undefined") {
+  window.addEventListener("studi:prefs", (e) => {
+    if (!(e as CustomEvent<{ keys?: string[] }>).detail?.keys?.includes(KEY)) return;
+    overrides = null;
+    version += 1;
+    for (const l of listeners) l();
+  });
+}
+
 export const docTypeStore = {
   subscribe(l: () => void) {
     listeners.add(l);

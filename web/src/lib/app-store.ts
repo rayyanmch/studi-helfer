@@ -30,6 +30,7 @@ import { displayName } from "./names";
 import { isIos } from "./platform";
 import { inIosDemo } from "./ios-backend";
 import { reminderItems, scheduleIosReminders } from "./reminders";
+import { sync } from "./sync";
 
 export type Mode = "loading" | "demo" | "desktop";
 export type Problem = "none" | "offline" | "loginExpired" | "courseFailed";
@@ -435,6 +436,12 @@ export async function initApp() {
   desktop.onCommand((cmd) => {
     for (const l of commandListeners) l(cmd);
   });
+  // Abgleich hat Daten von einem anderen Gerät geschrieben (lib/sync): betroffene Daten neu laden
+  window.addEventListener("studi:synced", (e) => {
+    const changed = new Set((e as Event & { detail?: { collections?: string[] } }).detail?.collections ?? []);
+    if (["slot", "module", "calendar", "seen"].some((c) => changed.has(c))) void refresh();
+    else if (["done", "event", "hidden"].some((c) => changed.has(c))) void refreshDeadlines();
+  });
   await refresh();
   const sync = await desktop.getSyncState();
   onSyncState(sync);
@@ -540,6 +547,7 @@ export async function saveEvent(ev: CustomEvent): Promise<{ ok: boolean; message
   }
   applyCalendar({ customEvents: state.customEvents.map((e) => (e.id === ev.id ? res.event : e)) });
   planReminders();
+  sync.kick();
   return { ok: true };
 }
 
@@ -547,6 +555,7 @@ export async function deleteEvent(id: string) {
   applyCalendar({ customEvents: state.customEvents.filter((e) => e.id !== id) });
   planReminders();
   if (state.mode === "desktop") await api().deleteCustomEvent(id);
+  sync.kick();
 }
 
 /** Nur einen Tag eines wiederkehrenden eigenen Termins auslassen. */
@@ -564,6 +573,7 @@ export async function hideEvent(key: string, hidden = true) {
   applyCalendar({ hiddenEvents: [...set0] });
   planReminders();
   if (state.mode === "desktop") await api().setEventHidden(key, hidden);
+  sync.kick();
 }
 
 /** Module, die in der Kursübersicht erscheinen (ohne Sammelmodul „Other“). */
@@ -711,6 +721,7 @@ export async function startImport(videos: boolean): Promise<{ ok: boolean; messa
     })),
   });
   if (!saved.ok) return { ok: false, message: saved.message };
+  sync.kick();
   importing = state.courses.filter((c) => c.id !== OTHER_ID && c.id !== UNI_ID).length === 0;
   await refresh();
   const started = await d.startSync();
@@ -739,6 +750,7 @@ export async function toggleDone(id: string) {
   planReminders();
   const res = await api().setDeadlineDone(id, !isDone);
   if (!res.ok) await refreshDeadlines();
+  sync.kick();
 }
 
 /** Dateien als gesehen markieren (sofort in der Oberfläche, dann gespeichert). */
@@ -754,6 +766,7 @@ export async function markSeen(ids: string[]) {
   }));
   set({ courses, digests: buildDigests(courses, state.deadlines, state.done, state.today) });
   await api().markSeen(ids);
+  sync.kick();
 }
 
 export function openFile(path?: string, id?: string) {
@@ -776,6 +789,7 @@ export async function renameModule(id: string, name: string): Promise<{ ok: bool
   const clean = name.replace(/\s+/g, " ").trim();
   set({ courses: state.courses.map((c) => (c.id === id ? { ...c, name: clean || c.name, short: clean || c.short, renamed: Boolean(clean) } : c)) });
   const res = await api().renameModule(id, clean);
+  sync.kick();
   await refresh();
   return res.ok ? { ok: true } : { ok: false, message: res.message };
 }
@@ -784,6 +798,7 @@ export async function setModuleColor(id: string, color: CourseColor | null) {
   if (state.mode !== "desktop") return;
   set({ courses: state.courses.map((c) => (c.id === id ? { ...c, color: color ?? undefined } : c)) });
   await api().setModuleColor(id, color);
+  sync.kick();
 }
 
 /** Wahltermin als eigenen markieren: erscheint dann jede Woche im Kalender. */
@@ -794,6 +809,7 @@ export async function chooseSlot(moduleId: string, key: string, on: boolean) {
   });
   if (state.mode !== "desktop") return;
   await api().setSlotChoice(moduleId, key, on);
+  sync.kick();
   await Promise.all([refresh(), refreshDeadlines()]);
 }
 
@@ -821,6 +837,7 @@ export async function setLaunchAtLogin(on: boolean) {
 export async function addCalendar(url: string, name: string): Promise<{ ok: boolean; message?: string; count?: number }> {
   if (state.mode !== "desktop") return { ok: false, message: "Only in the Mac app." };
   const res = await api().addCalendar(url, name);
+  sync.kick();
   set({ calendars: await api().getCalendars() });
   await refreshDeadlines();
   return res.ok ? { ok: true, count: res.count } : { ok: false, message: res.message };
@@ -830,5 +847,6 @@ export async function removeCalendar(id: string) {
   if (state.mode !== "desktop") return;
   set({ calendars: state.calendars.filter((c) => c.id !== id) });
   await api().removeCalendar(id);
+  sync.kick();
   await refreshDeadlines();
 }

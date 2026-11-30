@@ -67,7 +67,7 @@ export function StudyPanel({ course }: { course: Course }) {
 
   return (
     <div className="mt-6 flex flex-col gap-6">
-      {study.available === false && <NoClaude />}
+      {study.available === false && !study.reviewOnly && <NoClaude />}
       {error && <ErrorNotice message={error} onClose={() => setError(null)} />}
 
       <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-surface p-4">
@@ -82,9 +82,11 @@ export function StudyPanel({ course }: { course: Course }) {
               : "Summarize files below to get flashcards. You learn them in Study."}
           </p>
         </div>
-        <Button onClick={() => openStudy({ screen: "new-sheet", moduleId: course.id })} disabled={study.available === false || files.length === 0}>
-          <NotebookPen size={14} aria-hidden /> New study sheet
-        </Button>
+        {!study.reviewOnly && (
+          <Button onClick={() => openStudy({ screen: "new-sheet", moduleId: course.id })} disabled={study.available === false || files.length === 0}>
+            <NotebookPen size={14} aria-hidden /> New study sheet
+          </Button>
+        )}
         <Button variant="primary" onClick={() => openStudy({ screen: "deck", moduleId: course.id })}>
           Open in Study <ArrowRight size={14} aria-hidden />
         </Button>
@@ -95,7 +97,7 @@ export function StudyPanel({ course }: { course: Course }) {
       <section aria-label="Summaries">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 className="flex-1 text-[15px] font-bold">Summaries</h2>
-          {missing.length > 0 && !study.job.running && (
+          {missing.length > 0 && !study.job.running && !study.reviewOnly && (
             <Button onClick={() => void startAnalyze(missing)} disabled={study.available === false}>
               <FileText size={14} aria-hidden /> Summarize {missing.length === files.length ? "all" : "the other"} {missing.length}
             </Button>
@@ -246,6 +248,7 @@ export function Review({
   courseOfCard,
   onClose,
   onMore,
+  onRemaining,
 }: {
   cards: Card[];
   practice: boolean;
@@ -254,6 +257,7 @@ export function Review({
   courseOfCard?: (c: Card) => string | null; // Kursname (gemischter Kasten)
   onClose: () => void;
   onMore?: () => void; // weitere Karten in diesem Kasten
+  onRemaining?: (left: Card[]) => void; // noch offene Karten, nach jeder Karte („Weiter, wo du warst“ auf anderen Geräten)
 }) {
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(false);
@@ -269,6 +273,15 @@ export function Review({
   const steps = card?.steps ?? [];
   const knew = results.filter((r) => r === "knew").length;
   const again = results.filter((r) => r === "again").length;
+
+  // Offene Karten melden (Start, nach jeder Karte, am Ende leer)
+  const remaining = useRef(onRemaining);
+  useEffect(() => {
+    remaining.current = onRemaining;
+  });
+  useEffect(() => {
+    remaining.current?.(cards.slice(i));
+  }, [cards, i]);
 
   const advance = (dir: Outcome) => {
     if (!card) return;
@@ -753,6 +766,7 @@ export function SummaryRow({
   const isHelp = analysis?.kind === "help";
   const ids = analysis ? analysis.cards.map((_, i) => `${analysis.id}:${i}`) : [];
   const learned = ids.filter((id) => (study.cards[id]?.box ?? 0) >= 3).length;
+  const readOnly = study.reviewOnly; // iPad: zusammenfassen und Lernhilfen nur auf dem Mac
 
   return (
     <li className="border-b border-line-soft last:border-0">
@@ -782,7 +796,7 @@ export function SummaryRow({
           <span className="text-[12px] text-muted" title="This file has no text (handwritten notes or scanned pages). Claude can’t read it yet.">
             Handwritten or scanned
           </span>
-        ) : !isStudyDoc(type) ? null : (
+        ) : !isStudyDoc(type) || readOnly ? null : (
           <Button variant="plain" className="h-7 text-[12px]" onClick={onSummarize} disabled={disabled} title={task ? "Hints, methods and where to read up for each task. No solutions." : undefined}>
             {task ? "Get help" : "Summarize"}
           </Button>
@@ -849,7 +863,7 @@ export function SummaryRow({
       )}
       {open && analysis && !isHelp && (
         <div className="px-3 pb-4 pl-[50px] text-[14px] leading-relaxed">
-          {task && (
+          {task && !readOnly && (
             <p className="mb-3 rounded-[8px] bg-sunken/60 px-3 py-2 text-[13px]">
               This is an exercise sheet. A study help with hints for each task is more useful than a summary.{" "}
               <button onClick={onSummarize} className="font-semibold hover:underline" style={{ color: tone(color, "ink") }}>

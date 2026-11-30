@@ -2,7 +2,7 @@
 -- sync_pull (Seiten, Byte-Grenze, reset am Horizont), Aufräumen, Kontingent.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(63);
+select plan(66);
 
 -- Hilfsfunktionen (nur in dieser Sitzung)
 create function pg_temp.login(p uuid) returns void language plpgsql as $$
@@ -46,12 +46,12 @@ select ok(not has_table_privilege('authenticated', 'public.profiles', 'update')
 select ok(not has_table_privilege('authenticated', 'public.sync_settings', 'select'),
           'sync_settings hidden from users');
 select ok(not has_function_privilege('anon', 'public.sync_push(text, jsonb)', 'execute')
-          and not has_function_privilege('anon', 'public.sync_pull(bigint, integer)', 'execute')
+          and not has_function_privilege('anon', 'public.sync_pull(bigint, integer, text)', 'execute')
           and not has_function_privilege('anon', 'public.sync_hello(text, text, text, text)', 'execute')
           and not has_function_privilege('anon', 'public.sync_forget_device(text)', 'execute'),
           'anon cannot call sync RPCs');
 select ok(has_function_privilege('authenticated', 'public.sync_push(text, jsonb)', 'execute')
-          and has_function_privilege('authenticated', 'public.sync_pull(bigint, integer)', 'execute'),
+          and has_function_privilege('authenticated', 'public.sync_pull(bigint, integer, text)', 'execute'),
           'authenticated can call sync RPCs');
 select ok(not has_function_privilege('authenticated', 'private.sync_cleanup(integer)', 'execute')
           and not has_function_privilege('authenticated', 'public.ai_begin(uuid, integer, bigint)', 'execute')
@@ -98,6 +98,14 @@ select is(public.sync_push('deva00000001', jsonb_build_array(pg_temp.rec('done',
 select ok((select value is null from public.records where key = 'k1'), 'tombstone stored as SQL null');
 select is((select r -> 'value' from jsonb_array_elements(public.sync_pull(0) -> 'records') r where r ->> 'key' = 'k1'),
           'null'::jsonb, 'pull returns tombstone with value null');
+
+-- Eigenes Echo auslassen (p_device): k1 kam zuletzt von deva…
+select ok(not exists (select 1 from jsonb_array_elements(public.sync_pull(0, 1000, 'deva00000001') -> 'records') r where r ->> 'key' = 'k1'),
+          'pull with own device skips rows last written by that device');
+select ok(exists (select 1 from jsonb_array_elements(public.sync_pull(0, 1000, 'devb00000002') -> 'records') r where r ->> 'key' = 'k1'),
+          'other device still gets the row');
+select ok((public.sync_pull(0, 1000, 'deva00000001') ->> 'next')::bigint >= (select max(seq) from public.records),
+          'cursor moves past own rows');
 
 -- Doppelte Schlüssel in einem Paket
 select is(public.sync_push('deva00000001', jsonb_build_array(

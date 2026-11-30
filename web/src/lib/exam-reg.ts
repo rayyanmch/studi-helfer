@@ -43,6 +43,15 @@ function subscribe(l: () => void) {
   };
 }
 
+// Abgleich hat die Liste von einem anderen Gerät übernommen (lib/sync): neu laden
+if (typeof window !== "undefined") {
+  window.addEventListener("studi:prefs", (e) => {
+    if (!(e as CustomEvent<{ keys?: string[] }>).detail?.keys?.includes(KEY)) return;
+    cache = null;
+    for (const l of listeners) l();
+  });
+}
+
 /** Ids der Klausurtermine, für die man sich als angemeldet markiert hat. */
 export function useExamRegistered(): string[] {
   return useSyncExternalStore(subscribe, read, () => EMPTY);

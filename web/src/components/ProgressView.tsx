@@ -743,7 +743,8 @@ function StudyActions({ module: m, week: w, compact = false, onAction }: { modul
         </Button>
       ) : (
         docs.length > 0 &&
-        !compact && (
+        !compact &&
+        !study.reviewOnly && (
           <Button
             variant="plain"
             className="h-8"

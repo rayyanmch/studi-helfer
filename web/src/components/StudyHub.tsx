@@ -3,6 +3,7 @@
 // Study-Tab (Seitenleiste „Study“): Karteikästen je Modul und ein gemischter Kasten für alles,
 // gezielt einzelne Vorlesungen oder Themen lernen, Lernzettel als PDF mit wählbaren Bausteinen.
 // Daten aus @/lib/study (Mac-App: desktop/lib/study.js), Abfrage und Zusammenfassungen aus StudyView.tsx.
+// iPad (study.reviewOnly): nur lernen und öffnen, Erstellen bleibt auf dem Mac; Daten kommen über das Ordo-Konto.
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -15,12 +16,14 @@ import {
   Flame,
   FolderOpen,
   GraduationCap,
+  Laptop,
   Layers,
   MoreHorizontal,
   NotebookPen,
   Shuffle,
   Sigma,
   Trash2,
+  X,
 } from "lucide-react";
 import { Button, Spinner, Swatch, colorOf, inDays, shortOf, tone } from "./ui";
 import { CountUp, useCountUp, useSlidingThumb } from "./motion";
@@ -88,6 +91,9 @@ import {
   sheetFor,
 } from "@/lib/study";
 import { type Week, ROLE_LABEL, lectureWeek, semesterStart, weekLabel, weeksOf } from "@/lib/weeks";
+import { isIos, isIpad } from "@/lib/platform";
+import { sync, useResume, useSync } from "@/lib/sync";
+import { openAccountSettings } from "./AccountSection";
 
 /** Anzahl fälliger Karten für die Seitenleiste (lädt den Lernstand einmal beim Start). */
 export function useStudyDue() {
@@ -143,8 +149,18 @@ export function StudyHub() {
     setScreen({ kind: "review", cards: ordered.slice(0, size), rest: ordered.slice(size), practice: opts.practice, title: opts.title, back: opts.back });
   };
 
+  // „Weiter, wo du warst“: Runde eines anderen Geräts hier fortsetzen (gleiche Karten-Ids auf allen Geräten)
+  const continueRound = (r: ResumeRound) => {
+    const byCard = new Map(cards.map((c) => [c.id, c]));
+    const pool = r.cardIds.map((id) => byCard.get(id)).filter((c): c is Card => Boolean(c) && active(c!));
+    const back: Screen = r.moduleId && byId.has(r.moduleId) ? { kind: "deck", moduleId: r.moduleId } : { kind: "home" };
+    if (!pool.length) return setScreen(back); // Karten noch nicht da (Abgleich läuft): wenigstens den Kasten öffnen
+    setScreen({ kind: "review", cards: pool, rest: [], practice: r.practice, title: r.title, back });
+  };
+
   if (screen.kind === "review") {
     const mixed = new Set(screen.cards.map((c) => c.moduleId)).size > 1;
+    const modules = [...new Set(screen.cards.map((c) => c.moduleId ?? ""))];
     return (
       <div className="pt-2">
         <Review
@@ -154,7 +170,26 @@ export function StudyHub() {
           title={screen.title}
           colorOfCard={colorOfCard}
           courseOfCard={mixed ? (c) => (c.moduleId ? byId.get(c.moduleId)?.name ?? null : null) : undefined}
-          onClose={() => setScreen(screen.back)}
+          onRemaining={(left) =>
+            sync.setResume(
+              left.length
+                ? ({
+                    v: 1,
+                    kind: "review",
+                    from: thisDevice(),
+                    title: screen.title,
+                    moduleId: modules.length === 1 && modules[0] ? modules[0] : null,
+                    practice: screen.practice,
+                    left: left.length,
+                    cardIds: left.slice(0, 200).map((c) => c.id),
+                  } satisfies ResumeRound)
+                : null,
+            )
+          }
+          onClose={() => {
+            sync.setResume(null); // bewusst beendet: nichts zum Fortsetzen anbieten
+            setScreen(screen.back);
+          }}
           onMore={
             screen.rest.length
               ? () => setScreen({ ...screen, cards: screen.rest.slice(0, screen.cards.length), rest: screen.rest.slice(screen.cards.length) })
@@ -167,8 +202,14 @@ export function StudyHub() {
 
   return (
     <div className="stagger flex flex-col gap-6">
-      {study.available === false && <NoClaude />}
+      <ResumeBar onContinue={continueRound} />
+      {study.available === false && !study.reviewOnly && <NoClaude />}
       {error && <ErrorNotice message={error} onClose={() => setError(null)} />}
+      {study.fetchingSheet && (
+        <p role="status" className="flex items-center gap-2 text-[13px] text-muted">
+          <Spinner size={12} /> Downloading the study sheet…
+        </p>
+      )}
       {screen.kind === "home" && (
         <Home
           courses={courses}
@@ -225,6 +266,8 @@ export function StudyHub() {
 /** Sprungziel → Ansicht. „week“ startet gleich die Karten dieser Woche (heute fällige, sonst alle zum Üben). */
 function screenFor(t: StudyTarget, courses: Course[], study: ReturnType<typeof useStudy>): Screen {
   if (t.screen === "deck") return { kind: "deck", moduleId: t.moduleId };
+  // iPad: Lernzettel entstehen auf dem Mac, deshalb statt des Baukastens den Kurs (bzw. die Übersicht)
+  if (t.screen === "new-sheet" && study.reviewOnly) return t.moduleId ? { kind: "deck", moduleId: t.moduleId } : { kind: "home" };
   if (t.screen === "new-sheet") return { kind: "new-sheet", moduleId: t.moduleId, weeks: t.weeks };
   const course = courses.find((c) => c.id === t.moduleId);
   if (!course) return { kind: "home" };
@@ -250,6 +293,109 @@ function screenFor(t: StudyTarget, courses: Course[], study: ReturnType<typeof u
 /** Neue Karten ans Ende, damit Wiederholungen zuerst drankommen. */
 function newLast(cards: Card[]) {
   return [...cards.filter((c) => !isNew(c)), ...cards.filter(isNew)];
+}
+
+// --- Weiter, wo du warst (sync.setResume / useResume) ----------------------------------
+
+/** Offene Karteikarten-Runde, wie sie ein Gerät für die anderen ablegt. */
+interface ResumeRound {
+  v: 1;
+  kind: "review";
+  from: "mac" | "ipad" | "iphone";
+  title: string; // „BWL · Week 5“
+  moduleId: string | null; // null = mehrere Kurse gemischt
+  practice: boolean;
+  left: number;
+  cardIds: string[]; // noch offene Karten dieser Runde
+}
+
+function isResumeRound(x: unknown): x is ResumeRound {
+  const r = x as Partial<ResumeRound> | null;
+  return Boolean(r && r.v === 1 && r.kind === "review" && typeof r.title === "string" && Array.isArray(r.cardIds) && typeof r.left === "number");
+}
+
+function thisDevice(): ResumeRound["from"] {
+  return isIos() ? (isIpad() ? "ipad" : "iphone") : "mac";
+}
+
+let dismissedResumeAt = 0; // bleibt beim Tab-Wechsel weg, kommt bei einer neuen Runde wieder
+
+/** Schlichte Zeile oben: Runde eines anderen Geräts (letzte 2 h) hier fortsetzen. */
+function ResumeBar({ onContinue }: { onContinue: (r: ResumeRound) => void }) {
+  const resume = useResume();
+  const [dismissed, setDismissed] = useState(dismissedResumeAt);
+  if (!resume || resume.at === dismissed || !isResumeRound(resume.screen)) return null;
+  const r = resume.screen;
+  if (!r.left) return null;
+  const from = r.from === "ipad" ? "your iPad" : r.from === "iphone" ? "your iPhone" : "your Mac";
+  return (
+    <section aria-label="Continue where you left off" className="flex items-center gap-3 rounded-[12px] bg-surface py-2 pl-4 pr-2">
+      <p className="min-w-0 flex-1 truncate text-[13px]">
+        <span className="text-muted">Continue from {from}: </span>
+        <strong className="font-semibold">{r.title}</strong>
+        <span className="text-muted">
+          {" "}
+          · {r.left} {r.left === 1 ? "card" : "cards"} left
+        </span>
+      </p>
+      <Button
+        variant="primary"
+        className="pointer-coarse:h-11"
+        onClick={() => {
+          dismissedResumeAt = resume.at;
+          setDismissed(resume.at);
+          onContinue(r);
+        }}
+      >
+        Continue
+      </Button>
+      <button
+        onClick={() => {
+          dismissedResumeAt = resume.at;
+          setDismissed(resume.at);
+        }}
+        aria-label="Dismiss"
+        className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover hover:text-text pointer-coarse:size-11"
+      >
+        <X size={15} aria-hidden />
+      </button>
+    </section>
+  );
+}
+
+/** iPad: ruhige Zeile, woher die Karten kommen. */
+function MadeOnMac() {
+  return (
+    <p className="flex items-center gap-2 text-[13px] text-muted">
+      <Laptop size={14} className="shrink-0" aria-hidden /> Made on your Mac. New cards and sheets appear here automatically.
+    </p>
+  );
+}
+
+/** iPad ohne Karten und Lernzettel: wohin es geht (mit Konto: abwarten, ohne: anmelden). */
+function ReviewOnlyEmpty() {
+  const account = useSync();
+  const signedIn = account.configured && account.signedIn;
+  return (
+    <section className="flex flex-col items-center rounded-[14px] bg-surface px-6 py-10 text-center">
+      <span className="grid size-11 place-items-center rounded-full bg-sunken text-muted">
+        <Laptop size={20} aria-hidden />
+      </span>
+      <h2 className="mt-3 text-[17px] font-bold">{signedIn ? "Nothing here yet" : "Your flashcards come from your Mac"}</h2>
+      <p className="mt-1 max-w-[420px] text-[13px] text-muted">
+        {signedIn
+          ? "Made on your Mac. New cards and sheets appear here automatically."
+          : account.configured
+            ? "Make them in Ordo on your Mac, then sign in with the same account on both."
+            : "Make them in Ordo on your Mac."}
+      </p>
+      {!signedIn && account.configured && (
+        <Button variant="primary" className="mt-5 h-10 px-4 pointer-coarse:h-11" onClick={openAccountSettings}>
+          Open Settings
+        </Button>
+      )}
+    </section>
+  );
 }
 
 function examIn(courseId: string, deadlines: { courseId: string; kind: string; date: string }[], today: string) {
@@ -283,6 +429,19 @@ function Home({
   const due = set.all;
   const dueBy = courses.map((c) => ({ c, n: due.filter((x) => x.moduleId === c.id).length })).filter((x) => x.n > 0);
   const anyCards = cards.length > 0;
+  const reviewOnly = study.reviewOnly;
+
+  // iPad ohne Daten: nur der leere Zustand, keine Erstellen-Wege
+  if (reviewOnly && !anyCards && !study.sheets.length)
+    return (
+      <>
+        <header>
+          <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em]">Study</h1>
+          <p className="mt-1 text-muted">Flashcards and study sheets from your course files</p>
+        </header>
+        <ReviewOnlyEmpty />
+      </>
+    );
 
   return (
     <>
@@ -300,14 +459,15 @@ function Home({
         </p>
       </header>
 
+      {reviewOnly && <MadeOnMac />}
       <Progress color="blue" />
       <SheetRunning />
 
       <TodayHero courses={courses} cards={cards} due={due} dueBy={dueBy} onReviewAll={onReviewAll} />
 
-      {!anyCards && <HowItWorks />}
+      {!anyCards && !reviewOnly && <HowItWorks />}
 
-      {anyCards && <ThisWeekSheets courses={courses} onError={onError} />}
+      {anyCards && !reviewOnly && <ThisWeekSheets courses={courses} onError={onError} />}
 
       <CatchUp courses={courses} onDeck={onDeck} />
 
@@ -337,7 +497,7 @@ function Home({
                 today={study.today}
                 colors={[colorOf(c)]}
                 exam={examIn(c.id, app.deadlines, app.today)}
-                files={studyFiles(c).length}
+                files={reviewOnly ? undefined : studyFiles(c).length}
                 tag={deckTag(c)}
                 onOpen={() => onDeck(c.id)}
               />
@@ -427,13 +587,15 @@ function TodayHero({
           })}
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[17px] font-bold">{due.length ? "Your review for today" : anyCards ? "All caught up" : "Get your first cards"}</h2>
+          <h2 className="text-[17px] font-bold">{due.length ? "Your review for today" : anyCards ? "All caught up" : study.reviewOnly ? "No cards yet" : "Get your first cards"}</h2>
           <p className="mt-0.5 text-[13px] text-muted">
             {due.length
               ? `All courses mixed. Up to ${NEW_PER_DAY} new cards a day, so it never piles up.`
               : anyCards
                 ? "Nothing is due. Come back tomorrow, or practice anyway."
-                : "Pick a course below. Claude reads your slides once and turns them into a summary and flashcards."}
+                : study.reviewOnly
+                  ? "Cards you make on your Mac appear here automatically."
+                  : "Pick a course below. Claude reads your slides once and turns them into a summary and flashcards."}
           </p>
           {dueBy.length > 0 && (
             <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
@@ -834,7 +996,9 @@ function MixedDeck({ courses, cards, onBack, onStart }: { courses: Course[]; car
       {cards.length === 0 ? (
         <div className="rounded-[12px] bg-surface px-5 py-6">
           <h2 className="text-[15px] font-bold">No cards yet</h2>
-          <p className="mt-1 text-[13px] text-muted">Open a course and let Claude summarize its files. Their cards show up here mixed.</p>
+          <p className="mt-1 text-[13px] text-muted">
+            {study.reviewOnly ? "Cards you make on your Mac show up here mixed." : "Open a course and let Claude summarize its files. Their cards show up here mixed."}
+          </p>
           <Button className="mt-4" onClick={onBack}>
             <ChevronLeft size={14} aria-hidden /> Back to the courses
           </Button>
@@ -939,22 +1103,24 @@ function CourseDeck({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            className="h-9 px-3.5"
-            disabled={study.available === false || !docs.length}
-            onClick={() => onNewSheet(course.id, weeks.filter((w) => w.current).map((w) => w.key))}
-            title="Make a study sheet (PDF) from the weeks you choose"
-          >
-            <NotebookPen size={14} aria-hidden /> Study sheet
-          </Button>
-          <Button variant="primary" className="h-9 px-4" disabled={!todays.length} onClick={() => onStart(todays, { practice: false, size: 20, title: `${course.name} · today` })}>
+          {!study.reviewOnly && (
+            <Button
+              className="h-9 px-3.5"
+              disabled={study.available === false || !docs.length}
+              onClick={() => onNewSheet(course.id, weeks.filter((w) => w.current).map((w) => w.key))}
+              title="Make a study sheet (PDF) from the weeks you choose"
+            >
+              <NotebookPen size={14} aria-hidden /> Study sheet
+            </Button>
+          )}
+          <Button variant="primary" className="h-9 px-4 pointer-coarse:h-11" disabled={!todays.length} onClick={() => onStart(todays, { practice: false, size: 20, title: `${course.name} · today` })}>
             {todays.length ? `Learn today · ${todays.length}` : deckCards.length ? "All done for today" : "Learn today"}
           </Button>
           <Menu
             label={`More for ${course.name}`}
             items={[
               { label: "Practice all cards", disabled: !deckCards.some(active), onClick: () => onStart(deckCards.filter(active), { practice: true, size: 20, title: `${course.name} · practice` }) },
-              { label: "New study sheet…", disabled: study.available === false, onClick: () => onNewSheet(course.id) },
+              ...(study.reviewOnly ? [] : [{ label: "New study sheet…", disabled: study.available === false, onClick: () => onNewSheet(course.id) }]),
               {
                 label: "Export cards for Anki",
                 disabled: !deckCards.length,
@@ -976,7 +1142,7 @@ function CourseDeck({
         </div>
       </header>
 
-      {withoutFormulas.length > 0 && !study.job.running && (
+      {withoutFormulas.length > 0 && !study.job.running && !study.reviewOnly && (
         <div className="flex flex-wrap items-center gap-3 rounded-[12px] bg-surface px-4 py-3 text-[13px]">
           <Sigma size={16} className="shrink-0" style={{ color: tone(color, "ink") }} aria-hidden />
           <span className="min-w-0 flex-1">
@@ -991,7 +1157,13 @@ function CourseDeck({
 
       <Progress color={color} />
 
-      {courseCards.length === 0 && docs.length > 0 && (
+      {courseCards.length === 0 && docs.length > 0 && study.reviewOnly && (
+        <div className="rounded-[12px] bg-surface px-5 py-6">
+          <h2 className="text-[15px] font-bold">No cards in this course yet</h2>
+          <p className="mt-1 text-[13px] text-muted">Made on your Mac. New cards and sheets appear here automatically.</p>
+        </div>
+      )}
+      {courseCards.length === 0 && docs.length > 0 && !study.reviewOnly && (
         <div className="rounded-[12px] bg-surface px-5 py-6">
           <h2 className="text-[15px] font-bold">No cards in this course yet</h2>
           <p className="mt-1 text-[13px] text-muted">
@@ -1032,7 +1204,7 @@ function CourseDeck({
       <section aria-label="Weeks" className={`stagger flex flex-col gap-2.5 ${view === "weeks" ? "" : "hidden"}`}>
         <div className="flex items-baseline gap-2">
           <h2 className="flex-1 text-[17px] font-bold sr-only">By week</h2>
-          {missing.length > 0 && courseCards.length > 0 && !study.job.running && (
+          {missing.length > 0 && courseCards.length > 0 && !study.job.running && !study.reviewOnly && (
             <button onClick={() => void summarize(missing)} disabled={study.available === false} className="text-[13px] font-semibold hover:underline" style={{ color: tone(color, "ink") }}>
               Prepare the other {missing.length} files
             </button>
@@ -1193,7 +1365,7 @@ function WeekCard({
           <Button className="h-8" onClick={() => (todays.length ? onLearn(todays, false) : onLearn(act, true))} title={todays.length ? "Today’s cards of this week" : "Nothing due, practice anyway"}>
             {todays.length ? `Learn · ${todays.length}` : "Practice"}
           </Button>
-        ) : missing.length > 0 ? (
+        ) : missing.length > 0 && !study.reviewOnly ? (
           <Button className="h-8" onClick={() => onSummarize(missing)} disabled={study.available === false || study.job.running}>
             Prepare
           </Button>
@@ -1202,8 +1374,12 @@ function WeekCard({
           label={`More for ${weekLabel(week, false)}`}
           items={[
             { label: "Practice all cards of this week", disabled: !act.length, onClick: () => onLearn(act, true) },
-            { label: "Custom study sheet for this week…", hint: "Choose parts, length and style", disabled: study.available === false || !docs.length, onClick: onSheet },
-            { label: missing.length ? `Prepare ${missing.length} missing ${missing.length === 1 ? "file" : "files"}` : "All files prepared", disabled: !missing.length || study.job.running, onClick: () => onSummarize(missing) },
+            ...(study.reviewOnly
+              ? []
+              : [
+                  { label: "Custom study sheet for this week…", hint: "Choose parts, length and style", disabled: study.available === false || !docs.length, onClick: onSheet },
+                  { label: missing.length ? `Prepare ${missing.length} missing ${missing.length === 1 ? "file" : "files"}` : "All files prepared", disabled: !missing.length || study.job.running, onClick: () => onSummarize(missing) },
+                ]),
             "sep",
             hidden
               ? { label: "Show this week again", onClick: () => setWeekHidden(course.id, week.key, false) }
@@ -1242,9 +1418,10 @@ function WeekSheetButton({ course, week }: { course: Course; week: Week }) {
   const existing = sheetFor(study.sheets, course.id, week.key);
   const docs = week.files.filter((x) => STUDY_FILE.test(x.file.name) && isStudyDoc(x.type));
   if (week.kind !== "week" || !docs.length) return null;
+  if (study.reviewOnly && !existing) return null; // iPad: nur öffnen, erstellen auf dem Mac
   return existing ? (
-    <Button className="h-8" variant="plain" onClick={() => void openSheet(existing.id)} aria-label={`Open “${sheetTitle(existing.title)}”`}>
-      <FileText size={13} aria-hidden /> Sheet
+    <Button className="h-8" variant="plain" onClick={() => void openSheet(existing.id)} disabled={study.fetchingSheet === existing.id} aria-label={`Open “${sheetTitle(existing.title)}”`}>
+      {study.fetchingSheet === existing.id ? <Spinner size={12} /> : <FileText size={13} aria-hidden />} Sheet
     </Button>
   ) : (
     <Button
@@ -1277,7 +1454,7 @@ function CourseSheets({ course, weeks, math, onError }: { course: Course; weeks:
         <button onClick={() => void open(exam.id)} className="inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-semibold" style={{ background: tone(color), color: "var(--on-solid)" }}>
           <GraduationCap size={14} aria-hidden /> Exam cheat sheet
         </button>
-      ) : (
+      ) : study.reviewOnly ? null : (
         <button
           disabled={study.available === false || study.sheetRun.running || !examWeeks.length}
           onClick={async () => {
@@ -1591,13 +1768,18 @@ function SheetRunning() {
 function Sheets({ courses, onNew, onError }: { courses: Course[]; onNew: () => void; onError: (m: string | null) => void }) {
   const study = useStudy();
   const byId = new Map(courses.map((c) => [c.id, c]));
+  // iPad: Lernzettel kommen vom Mac; ohne welche gibt es hier nichts zu tun
+  if (study.reviewOnly && study.sheets.length === 0) return null;
+  const reveal = isIos() ? "Show in Files" : "Show in Finder";
   return (
     <section aria-label="Study sheets">
       <div className="mb-2 flex items-center gap-2">
         <h2 className="flex-1 text-[17px] font-bold">Study sheets</h2>
-        <Button onClick={onNew} disabled={study.available === false || study.sheetRun.running || courses.length === 0}>
-          <NotebookPen size={14} aria-hidden /> New sheet
-        </Button>
+        {!study.reviewOnly && (
+          <Button onClick={onNew} disabled={study.available === false || study.sheetRun.running || courses.length === 0}>
+            <NotebookPen size={14} aria-hidden /> New sheet
+          </Button>
+        )}
       </div>
       {study.sheets.length === 0 ? (
         <button onClick={onNew} disabled={study.available === false} className="w-full rounded-[12px] border border-dashed border-line px-5 py-6 text-left hover:bg-hover">
@@ -1639,20 +1821,28 @@ function Sheets({ courses, onNew, onError }: { courses: Course[]; onNew: () => v
                     const msg = await openSheet(s.id);
                     if (msg) onError(msg);
                   }}
+                  disabled={study.fetchingSheet === s.id}
+                  className="pointer-coarse:h-11"
                 >
-                  Open
+                  {study.fetchingSheet === s.id ? (
+                    <>
+                      <Spinner size={12} /> Downloading…
+                    </>
+                  ) : (
+                    "Open"
+                  )}
                 </Button>
                 <button
                   onClick={() => void openSheet(s.id, true)}
-                  className="rounded p-1.5 text-muted hover:bg-hover hover:text-text"
-                  aria-label="Show in Finder"
-                  title="Show in Finder"
+                  className="rounded p-1.5 text-muted hover:bg-hover hover:text-text pointer-coarse:p-3"
+                  aria-label={reveal}
+                  title={reveal}
                 >
                   <FolderOpen size={15} aria-hidden />
                 </button>
                 <button
                   onClick={() => void deleteSheet(s.id)}
-                  className="rounded p-1.5 text-muted opacity-60 hover:bg-hover hover:text-text group-hover:opacity-100"
+                  className="rounded p-1.5 text-muted opacity-60 hover:bg-hover hover:text-text group-hover:opacity-100 pointer-coarse:p-3 pointer-coarse:opacity-100"
                   aria-label="Delete study sheet"
                   title="Delete (the PDF goes to the Trash)"
                 >

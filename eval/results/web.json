@@ -1,8 +1,8 @@
 {
- "when": "2026-11-25",
+ "when": "2026-11-30",
  "summary": {
   "errors": 0,
-  "tp": 412,
+  "tp": 413,
   "fp": 0,
   "fn": 0,
   "passed": 42,
@@ -15,7 +15,7 @@
     0
    ],
    "solutions": [
-    15,
+    16,
     0,
     0
    ],
@@ -40,7 +40,7 @@
     0
    ]
   },
-  "seconds": 1.43
+  "seconds": 1.51
  },
  "cases": {
   "real/doctype/BWL": {
