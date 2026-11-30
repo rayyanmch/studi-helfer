@@ -59,6 +59,13 @@ _METHODS: dict[str, tuple[str, str]] = {
     "getCalendars": ("deadlines", "get_calendars"),
     "addCalendar": ("deadlines", "add_calendar"),
     "removeCalendar": ("deadlines", "remove_calendar"),
+    # mail.py (window.studi.unimail)
+    "unimail.status": ("mail", "status"),
+    "unimail.connect": ("mail", "connect"),
+    "unimail.disconnect": ("mail", "disconnect"),
+    "unimail.mails": ("mail", "mails"),
+    "unimail.modify": ("mail", "modify"),
+    "unimail.send": ("mail", "send"),
     # Selbsttest der Brücke
     "ping": ("", "ping"),
 }

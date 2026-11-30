@@ -41,6 +41,7 @@ SCRIPT_NAME = "Install Python"
 
 SOURCES = ["OrdoPython.m", "OrdoCorePlugin.swift", "OrdoViewController.swift", "OrdoBackground.swift"]
 HEADERS = ["OrdoPython.h", "App-Bridging-Header.h"]
+RESOURCES = ["PrivacyInfo.xcprivacy"]
 
 # Läuft bei jedem Build. PROJECT_DIR = mobile/ios/App, Helfer liegt in services/ilias-sync.
 INSTALL_SCRIPT = r"""set -e
@@ -65,6 +66,8 @@ def main() -> None:
     for name in SOURCES:
         if (APP_DIR / "App" / name).exists():
             project.add_file(name, parent=group, tree="<group>", target_name=TARGET, force=False)
+    for name in RESOURCES:  # landet über „Copy Bundle Resources“ im App-Paket
+        project.add_file(name, parent=group, tree="<group>", target_name=TARGET, force=False)
     for name in HEADERS:  # nur im Projekt sichtbar, kein Build-Schritt
         project.add_file(name, parent=group, tree="<group>", force=False,
                          file_options=FileOptions(create_build_files=False))

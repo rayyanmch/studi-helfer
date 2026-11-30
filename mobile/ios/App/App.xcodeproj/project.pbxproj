@@ -17,6 +17,7 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		52CF4FAE8A1C45B4547A1683 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 63EB44BB894129B5D15866BB /* PrivacyInfo.xcprivacy */; };
 		5B794DCE896971123B233293 /* Python.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = B5624BBA94AE13D1D01EBC47 /* Python.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		95BA48CC91C2D529D4A811DD /* OrdoCorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32134D568BB76096FFCA81E6 /* OrdoCorePlugin.swift */; };
@@ -40,6 +41,7 @@
 
 /* Begin PBXFileReference section */
 		070B48D19AF23866F04EF233 /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
+		256A4917BBC30B5F4B2005DA /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		32134D568BB76096FFCA81E6 /* OrdoCorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrdoCorePlugin.swift; path = OrdoCorePlugin.swift; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
@@ -51,6 +53,7 @@
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		5543431B9A9DF912EF514E56 /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
+		63EB44BB894129B5D15866BB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7E414CE0896B2C2D99182FED /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
 		81DC4B649153D9E989C506D2 /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
@@ -61,6 +64,7 @@
 		E0024D4990498EBE766F8B1A /* OrdoPython.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OrdoPython.m; path = OrdoPython.m; sourceTree = "<group>"; };
 		E5E441149E6297C6494CC973 /* OrdoBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrdoBackground.swift; path = OrdoBackground.swift; sourceTree = "<group>"; };
 		E61F464095E4C571AA6568A1 /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
+		EC3B4A95ADC3E9338983CEE8 /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -116,6 +120,9 @@
 				E5E441149E6297C6494CC973 /* OrdoBackground.swift */,
 				5543431B9A9DF912EF514E56 /* OrdoPython.h */,
 				E61F464095E4C571AA6568A1 /* App-Bridging-Header.h */,
+				63EB44BB894129B5D15866BB /* PrivacyInfo.xcprivacy */,
+				EC3B4A95ADC3E9338983CEE8 /* OrdoPython.h */,
+				256A4917BBC30B5F4B2005DA /* App-Bridging-Header.h */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -193,6 +200,7 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				52CF4FAE8A1C45B4547A1683 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
