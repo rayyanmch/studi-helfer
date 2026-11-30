@@ -7,7 +7,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // Python früh starten (ca. 1 s), damit der erste Aufruf der Oberfläche nicht wartet
+        DispatchQueue.global(qos: .userInitiated).async { _ = OrdoPython.start() }
+        OrdoBackground.register()
         return true
     }
 

@@ -11,3 +11,7 @@ capacitor-cordova-ios-plugins
 # Generated Config files
 App/App/capacitor.config.json
 App/App/config.xml
+
+# Python für iOS (mobile/scripts/python-deps.sh)
+App/Python.xcframework
+App/python/

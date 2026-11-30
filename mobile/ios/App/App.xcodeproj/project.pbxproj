@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		059F46D39C7D63BAACCBA311 /* OrdoViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46E40A7B864CDF521DB6929 /* OrdoViewController.swift */; };
+		18104B30BDDD76387A32DC64 /* Python.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = B5624BBA94AE13D1D01EBC47 /* Python.xcframework */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -15,11 +17,31 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		5B794DCE896971123B233293 /* Python.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = B5624BBA94AE13D1D01EBC47 /* Python.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		95BA48CC91C2D529D4A811DD /* OrdoCorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32134D568BB76096FFCA81E6 /* OrdoCorePlugin.swift */; };
+		A55A4DD29693161D6159DAC3 /* OrdoPython.m in Sources */ = {isa = PBXBuildFile; fileRef = E0024D4990498EBE766F8B1A /* OrdoPython.m */; };
+		CB6F4B08BA39E3EA2E86F419 /* OrdoBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E441149E6297C6494CC973 /* OrdoBackground.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		1D48409D8B7FEB2C40C71002 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				5B794DCE896971123B233293 /* Python.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		070B48D19AF23866F04EF233 /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		32134D568BB76096FFCA81E6 /* OrdoCorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrdoCorePlugin.swift; path = OrdoCorePlugin.swift; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -28,8 +50,17 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		5543431B9A9DF912EF514E56 /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
+		7E414CE0896B2C2D99182FED /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
+		81DC4B649153D9E989C506D2 /* OrdoPython.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrdoPython.h; path = OrdoPython.h; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		B5624BBA94AE13D1D01EBC47 /* Python.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = Python.xcframework; path = Python.xcframework; sourceTree = SOURCE_ROOT; };
+		BD9D4B5EA222F81667B95A60 /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
+		D46E40A7B864CDF521DB6929 /* OrdoViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrdoViewController.swift; path = OrdoViewController.swift; sourceTree = "<group>"; };
+		E0024D4990498EBE766F8B1A /* OrdoPython.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OrdoPython.m; path = OrdoPython.m; sourceTree = "<group>"; };
+		E5E441149E6297C6494CC973 /* OrdoBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrdoBackground.swift; path = OrdoBackground.swift; sourceTree = "<group>"; };
+		E61F464095E4C571AA6568A1 /* App-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "App-Bridging-Header.h"; path = "App-Bridging-Header.h"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -38,6 +69,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				18104B30BDDD76387A32DC64 /* Python.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -50,6 +82,7 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				B5624BBA94AE13D1D01EBC47 /* Python.xcframework */,
 			);
 			sourceTree = "<group>";
 		};
@@ -73,6 +106,16 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				E0024D4990498EBE766F8B1A /* OrdoPython.m */,
+				32134D568BB76096FFCA81E6 /* OrdoCorePlugin.swift */,
+				D46E40A7B864CDF521DB6929 /* OrdoViewController.swift */,
+				7E414CE0896B2C2D99182FED /* OrdoPython.h */,
+				070B48D19AF23866F04EF233 /* App-Bridging-Header.h */,
+				81DC4B649153D9E989C506D2 /* OrdoPython.h */,
+				BD9D4B5EA222F81667B95A60 /* App-Bridging-Header.h */,
+				E5E441149E6297C6494CC973 /* OrdoBackground.swift */,
+				5543431B9A9DF912EF514E56 /* OrdoPython.h */,
+				E61F464095E4C571AA6568A1 /* App-Bridging-Header.h */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -87,6 +130,8 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				094F45C8904E3D9654920139 /* Install Python */,
+				1D48409D8B7FEB2C40C71002 /* Embed Frameworks */,
 			);
 			buildRules = (
 			);
@@ -153,6 +198,25 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		094F45C8904E3D9654920139 /* Install Python */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Install Python";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nHELPER=\"$PROJECT_DIR/../../../services/ilias-sync/studi_sync\"\nPACKAGES=\"$PROJECT_DIR/python/app_packages.$PLATFORM_NAME\"\nif [ ! -d \"$PROJECT_DIR/Python.xcframework\" ] || [ ! -d \"$PACKAGES\" ]; then\n  echo \"error: Python fehlt. Zuerst: bash mobile/scripts/python-deps.sh\"\n  exit 1\nfi\nmkdir -p \"$CODESIGNING_FOLDER_PATH/ordo_app\" \"$CODESIGNING_FOLDER_PATH/app_packages\"\nrsync -a --delete --exclude __pycache__ --exclude '*.pyc' \"$HELPER\" \"$CODESIGNING_FOLDER_PATH/ordo_app/\"\nrsync -a --delete --exclude __pycache__ \"$PACKAGES/\" \"$CODESIGNING_FOLDER_PATH/app_packages/\"\nsource \"$PROJECT_DIR/Python.xcframework/build/utils.sh\"\ninstall_python Python.xcframework ordo_app app_packages\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		504EC3001FED79650016851F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -160,6 +224,10 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				A55A4DD29693161D6159DAC3 /* OrdoPython.m in Sources */,
+				95BA48CC91C2D529D4A811DD /* OrdoCorePlugin.swift in Sources */,
+				059F46D39C7D63BAACCBA311 /* OrdoViewController.swift in Sources */,
+				CB6F4B08BA39E3EA2E86F419 /* OrdoBackground.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -301,17 +369,20 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+					"$(inherited) @executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = de.studihelfer.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -323,16 +394,19 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+					"$(inherited) @executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.studihelfer.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
