@@ -17,6 +17,8 @@ Aufteilung:
   deadlines.py  getDeadlines (zusammenführen), eigene Termine, Ausblenden, Wahltermine, Kalender, Erledigt
   session.py    getStatus, login, logout, startSync, cancelSync, getSyncState, getRuns, refreshDeadlines,
                 Benachrichtigungen; Abruf in diesem Prozess statt als Unterprozess (iOS)
+  syncfiles.py  Abgleich zwischen Geräten (window.studi.sync, docs/sync.md): Datendateien, Lernzettel-PDFs
+  study.py      Lernbereich ohne KI (window.studi.study): Karten lernen, Lernzettel öffnen, Glossar
 """
 
 from __future__ import annotations
@@ -68,6 +70,29 @@ _METHODS: dict[str, tuple[str, str]] = {
     "unimail.mails": ("mail", "mails"),
     "unimail.modify": ("mail", "modify"),
     "unimail.send": ("mail", "send"),
+    # syncfiles.py (window.studi.sync, docs/sync.md)
+    "sync.stamps": ("syncfiles", "stamps"),
+    "sync.read": ("syncfiles", "read"),
+    "sync.patch": ("syncfiles", "patch"),
+    "sync.blobInfo": ("syncfiles", "blob_info"),
+    "sync.blobUpload": ("syncfiles", "blob_upload"),
+    "sync.blobDownload": ("syncfiles", "blob_download"),
+    # study.py (window.studi.study, ohne KI)
+    "study.status": ("study", "status"),
+    "study.get": ("study", "get"),
+    "study.review": ("study", "review"),
+    "study.suspend": ("study", "suspend"),
+    "study.resetCards": ("study", "reset_cards"),
+    "study.sheets": ("study", "list_sheets"),
+    "study.openSheet": ("study", "open_sheet"),
+    "study.deleteSheet": ("study", "delete_sheet"),
+    "study.sheetState": ("study", "sheet_state"),
+    "study.glossary": ("study", "glossary"),
+    "study.saveGlossary": ("study", "save_glossary"),
+    "study.weekTitles": ("study", "week_titles"),
+    "study.cancel": ("study", "cancel"),
+    "study.analyze": ("study", "analyze"),
+    "study.createSheet": ("study", "create_sheet"),
     # Selbsttest der Brücke
     "ping": ("", "ping"),
     # Wie watchDeadlineFiles in main.js: Oberfläche lädt Fristen neu, wenn sich diese Dateien ändern
@@ -113,6 +138,8 @@ _WRITES = {
     "login", "logout", "saveSetup", "renameModule", "setModuleColor", "markSeen", "setDeadlineDone",
     "setSlotChoice", "saveCustomEvent", "deleteCustomEvent", "setEventHidden", "addCalendar", "removeCalendar",
     "setNotifications", "setSchedule", "refreshRules", "unimail.connect", "unimail.disconnect",
+    # sync.blobUpload/blobDownload nicht: das Netz läuft ohne Sperre, nur das Eintragen in sheets.json sperrt selbst
+    "sync.patch", "study.review", "study.suspend", "study.resetCards", "study.deleteSheet", "study.saveGlossary",
 }
 _WRITE_LOCK = threading.RLock()
 _started = False

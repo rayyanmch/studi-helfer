@@ -21,11 +21,14 @@ PARITY_PY=/usr/local/bin/python3.14 bash mobile/parity/run.sh   # Python-Seite m
 
 Zeitstempel aus `Date.now()` werden vor dem Vergleich zu `<NOW_MS>` / `<NOW_S>`, die Pfade der Klone zu `<ROOT>`. Sonst muss alles exakt gleich sein, auch Reihenfolge der Schlüssel und int/float.
 
+- **Abgleich + Study** (`sync_parity.py`, läuft danach automatisch): `window.studi.sync` (desktop/lib/sync-files.js ↔ appapi/syncfiles.py) und Study ohne KI (desktop/lib/study.js ↔ appapi/study.py) auf **ausgedachten** Daten in einem Temp-Ordner: Marken, Lesen, `patch` auf allen Wegen (Säubern, abgelehnte Wege, Aufräumen, Folgen wie Ordner-Umzug und Kalender holen), Lernzettel-PDFs hoch-/herunterladen über einen lokalen Webserver, Karten lernen, Statistik mit anderen Geräten, Glossar, Lernzettel. Verglichen werden Rückgaben, alle Abgleich-Dateien (über die Marke auch bytegleich), `study/hashes.json` und der Uni-Ordner. Kalender holen ist im Test ersetzt, nichts geht ins Netz.
+
 ## Dateien
 
 - `run.sh` startet `parity.py` mit der venv aus `services/ilias-sync`.
 - `parity.py`: Kopien anlegen, Eingaben und Szenarien bauen, vergleichen, Zusammenfassung.
 - `node_dump.js` / `py_dump.py`: die beiden Seiten. Was in `main.js` steht (listCourses, saveSetup, addCalendar), ist in `node_dump.js` nachgebaut, weil `main.js` Electron braucht. `py_dump.py` geht über `appapi.call()` wie die native Schicht.
+- `sync_parity.py` / `sync_node.js` / `sync_py.py`: Abgleich + Study wie oben (gleicher Aufbau: Schritte als `[Methode, Argumente]`).
 - `gen_collation.js` erzeugt die Sortiertabellen in `appapi/jscompat.py` aus ICU. Nur nötig, wenn „rein/collation“ nach einem Node-Update abweicht.
 - `session_test.py` gehört zu `appapi/session.py` (Anmeldung, Abruf), eigener Aufruf siehe dort.
 

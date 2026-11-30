@@ -1025,6 +1025,8 @@ module.exports = {
   saveCustomEvent,
   deleteCustomEvent,
   setEventHidden,
+  cleanEvent, // auch für den Abgleich (sync-files.js)
+  COLORS,
   getDoneDeadlines,
   setDeadlineDone,
   refreshShapes,

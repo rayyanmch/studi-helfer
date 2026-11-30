@@ -12,4 +12,8 @@ if [ ! -x "$PY" ]; then
   exit 2
 fi
 command -v node >/dev/null || { echo "node fehlt" >&2; exit 2; }
-exec "$PY" "$HERE/parity.py" "$@"
+# Erst der Haupttest, dann Abgleich + Study (sync_parity.py, nur ausgedachte Daten); beide laufen immer
+set +e
+"$PY" "$HERE/parity.py" "$@"; main=$?
+"$PY" "$HERE/sync_parity.py"; sync=$?
+[ "$main" -eq 0 ] && [ "$sync" -eq 0 ]

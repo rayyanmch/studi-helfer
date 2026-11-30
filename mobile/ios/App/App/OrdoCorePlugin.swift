@@ -8,7 +8,12 @@
 //   openUrl({ url })             Safari
 //   thumb({ url, size })         → { dataUrl }  verkleinertes Mensa-Foto (Original hat ~4700 px)
 //   info()                       → { platform, idiom, documents, version, build }
+//   secureGet({ key })           → { value }   Anmeldung beim Ordo-Konto (iOS-Schlüsselbund, eigener Dienst)
+//   secureSet({ key, value })    → { ok }
+//   secureRemove({ key })        → { ok }
+//   appleSignIn({ nonce })       → { ok, idToken, authorizationCode, email?, fullName? }  Sign in with Apple
 
+import AuthenticationServices
 import Capacitor
 import CryptoKit
 import ImageIO
@@ -17,7 +22,8 @@ import UIKit
 import UniformTypeIdentifiers
 
 @objc(OrdoCorePlugin)
-public class OrdoCorePlugin: CAPPlugin, CAPBridgedPlugin, QLPreviewControllerDataSource {
+public class OrdoCorePlugin: CAPPlugin, CAPBridgedPlugin, QLPreviewControllerDataSource,
+    ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     public let identifier = "OrdoCorePlugin"
     public let jsName = "OrdoCore"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -28,6 +34,10 @@ public class OrdoCorePlugin: CAPPlugin, CAPBridgedPlugin, QLPreviewControllerDat
         CAPPluginMethod(name: "openUrl", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "thumb", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "info", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "secureGet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "secureSet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "secureRemove", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "appleSignIn", returnType: CAPPluginReturnPromise),
     ]
 
     /// Python-Aufrufe dürfen gleichzeitig laufen (Login dauert Sekunden, getSyncState muss trotzdem antworten).
@@ -190,6 +200,154 @@ public class OrdoCorePlugin: CAPPlugin, CAPBridgedPlugin, QLPreviewControllerDat
                 "version": bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
                 "build": bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",
             ])
+        }
+    }
+
+    // MARK: Sicherer Speicher (Ordo-Konto)
+
+    /// Eigener Dienst, getrennt vom Uni-Passwort („Studi-Helfer ILIAS“ in OrdoPython.m).
+    private static let accountService = "de.studihelfer.app.account"
+
+    private func accountQuery(_ key: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.accountService,
+            kSecAttrAccount as String: key,
+        ]
+    }
+
+    private func accountKey(_ call: CAPPluginCall) -> String? {
+        guard let key = call.getString("key"), !key.isEmpty, key.count <= 200 else { return nil }
+        return key
+    }
+
+    @objc func secureGet(_ call: CAPPluginCall) {
+        guard let key = accountKey(call) else {
+            call.resolve(["value": NSNull()])
+            return
+        }
+        var query = accountQuery(key)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &out)
+        if status == errSecSuccess, let data = out as? Data, let text = String(data: data, encoding: .utf8) {
+            call.resolve(["value": text])
+        } else {
+            if status != errSecItemNotFound { NSLog("[ordo] secureGet: \(status)") }
+            call.resolve(["value": NSNull()])
+        }
+    }
+
+    @objc func secureSet(_ call: CAPPluginCall) {
+        guard let key = accountKey(call), let value = call.getString("value"), value.utf8.count <= 1_048_576 else {
+            call.resolve(["ok": false, "code": "invalid", "message": "Invalid value."])
+            return
+        }
+        let data = Data(value.utf8)
+        let query = accountQuery(key)
+        let update: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        var status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            status = SecItemAdd(query.merging(update) { _, new in new } as CFDictionary, nil)
+        }
+        if status == errSecSuccess {
+            call.resolve(["ok": true])
+        } else {
+            NSLog("[ordo] secureSet: \(status)")
+            call.resolve(["ok": false, "code": "keychain", "message": "Your sign-in couldn't be saved on this iPad."])
+        }
+    }
+
+    @objc func secureRemove(_ call: CAPPluginCall) {
+        guard let key = accountKey(call) else {
+            call.resolve(["ok": true])
+            return
+        }
+        let status = SecItemDelete(accountQuery(key) as CFDictionary)
+        if status == errSecSuccess || status == errSecItemNotFound {
+            call.resolve(["ok": true])
+        } else {
+            NSLog("[ordo] secureRemove: \(status)")
+            call.resolve(["ok": false, "code": "keychain", "message": "Your sign-in couldn't be removed from this iPad."])
+        }
+    }
+
+    // MARK: Sign in with Apple
+
+    /// Laufende Anfrage (Apple meldet sich über den Delegate). Nur eine gleichzeitig.
+    private var appleCall: CAPPluginCall?
+    private var appleController: ASAuthorizationController?
+
+    /// nonce = Rohwert. Apple bekommt den SHA-256 davon, Supabase (signInWithIdToken) den Rohwert.
+    /// Braucht die Fähigkeit „Sign in with Apple“ (kommt mit dem Apple-Konto, mobile/APPSTORE.md); ohne sie meldet
+    /// Apple einen Fehler, der hier als "unsupported" zurückgeht.
+    @objc func appleSignIn(_ call: CAPPluginCall) {
+        guard let nonce = call.getString("nonce"), !nonce.isEmpty else {
+            call.resolve(["ok": false, "code": "invalid", "message": "Sign in with Apple needs a nonce."])
+            return
+        }
+        DispatchQueue.main.async {
+            if let pending = self.appleCall {
+                pending.resolve(["ok": false, "code": "cancelled", "message": "Sign in with Apple was started again."])
+            }
+            let request = ASAuthorizationAppleIDProvider().createRequest()
+            request.requestedScopes = [.email, .fullName]
+            request.nonce = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = self
+            controller.presentationContextProvider = self
+            self.appleCall = call
+            self.appleController = controller
+            controller.performRequests()
+        }
+    }
+
+    public func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        bridge?.webView?.window ?? bridge?.viewController?.view.window ?? ASPresentationAnchor()
+    }
+
+    private func finishApple(_ result: [String: Any]) {
+        appleCall?.resolve(result)
+        appleCall = nil
+        appleController = nil
+    }
+
+    public func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let tokenData = credential.identityToken, let idToken = String(data: tokenData, encoding: .utf8) else {
+            finishApple(["ok": false, "code": "internal", "message": "Apple didn't send a sign-in token. Please try again."])
+            return
+        }
+        var result: [String: Any] = [
+            "ok": true,
+            "idToken": idToken,
+            "authorizationCode": credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) } ?? "",
+        ]
+        // E-Mail und Name gibt Apple nur bei der ersten Anmeldung
+        if let email = credential.email { result["email"] = email }
+        if let name = credential.fullName {
+            let text = PersonNameComponentsFormatter.localizedString(from: name, style: .default)
+            if !text.isEmpty { result["fullName"] = text }
+        }
+        finishApple(result)
+    }
+
+    public func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        let code = (error as? ASAuthorizationError)?.code
+        switch code {
+        case .canceled?:
+            finishApple(["ok": false, "code": "cancelled", "message": "Sign in with Apple was cancelled."])
+        case .unknown?, .notHandled?:
+            // So meldet sich Apple u. a., wenn die Fähigkeit „Sign in with Apple“ fehlt
+            NSLog("[ordo] appleSignIn: \(error)")
+            finishApple(["ok": false, "code": "unsupported", "message": "Sign in with Apple isn't available in this version yet. Use your email instead."])
+        default:
+            NSLog("[ordo] appleSignIn: \(error)")
+            finishApple(["ok": false, "code": "internal", "message": "Sign in with Apple didn't work. Please try again."])
         }
     }
 }

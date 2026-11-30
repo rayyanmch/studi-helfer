@@ -58,6 +58,18 @@ function today(offsetDays = 0) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/**
+ * Abfragen je Tag (field = "days" oder "newDays"): dieses Gerät plus die anderen Geräte aus dem Abgleich
+ * (log.remote = { gerät: { days, newDays } }, docs/sync.md „studylog“). Summe, damit nichts doppelt oder verloren geht.
+ */
+function logDays(log, field) {
+  const out = { ...((log && log[field]) || {}) };
+  for (const dev of Object.values((log && log.remote) || {})) {
+    for (const [day, n] of Object.entries((dev && dev[field]) || {})) if (Number.isFinite(n)) out[day] = (out[day] || 0) + n;
+  }
+  return out;
+}
+
 function allowedPath(p) {
   return typeof p === "string" && SUPPORTED.test(p) && backend.insideTarget(p) && fs.existsSync(p);
 }
@@ -80,6 +92,30 @@ function hashOf(p, hashes) {
   const hash = crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
   hashes[p] = { size: st.size, mtime: st.mtimeMs, hash };
   return hash;
+}
+
+/**
+ * PDFs liegen in ~/Uni/Study sheets/ (Spotlight findet sie), ohne Zielordner in den App-Daten.
+ * Auch für den Abgleich (sync-files.js): Download eines Lernzettels vom anderen Gerät landet am selben Ort.
+ */
+function pdfPathFor(sheet, moduleName) {
+  const cfg = backend.loadConfig();
+  const dir = cfg.targetDir ? path.join(cfg.targetDir, "Study sheets") : path.join(DIR, "pdf");
+  const clean = (x) => String(x || "").replace(/\s*:\s*/g, " – ").replace(/[/\\*?"<>|\n\r]/g, "-").replace(/\s+/g, " ").trim();
+  // Einseiter und Klausur-Spickzettel im Namen kenntlich machen (sonst „… (2).pdf“ neben dem langen Lernzettel derselben Woche)
+  const tag = /spickzettel|cheat ?sheet|one-?pager|einseiter|lernhilfe|lernzettel|study (sheet|guide)/i.test(sheet.title || "")
+    ? ""
+    : sheet.kind === "exam"
+      ? " – Exam cheat sheet"
+      : sheet.length === "short"
+        ? " – One-pager"
+        : sheet.length === "study"
+          ? " – Study sheet"
+          : "";
+  const base = clean(`${moduleName ? `${moduleName} – ` : ""}${sheet.title}${tag}`).slice(0, 120) || "Study sheet";
+  let file = path.join(dir, `${base}.pdf`);
+  for (let n = 2; fs.existsSync(file) && n < 100; n++) file = path.join(dir, `${base} (${n}).pdf`);
+  return file;
 }
 
 // ------------------------------------------------------------------ Claude Code finden und aufrufen
@@ -443,16 +479,17 @@ function createStudy({ packaged, broadcast, ...deps }) {
 
   // ---------------------------------------------------------------- Karteikarten
 
-  /** Wie viel heute gelernt wurde und wie viele Tage am Stück (für die Übersicht). */
+  /** Wie viel heute gelernt wurde und wie viele Tage am Stück (für die Übersicht). Zählt andere Geräte mit (log.remote). */
   function stats() {
-    const days = readJson(LOG, { days: {} }).days || {};
+    const log = readJson(LOG, { days: {} });
+    const days = logDays(log, "days");
     let streak = 0;
     let d = days[today()] ? 0 : -1; // heute noch nichts gelernt: Serie zählt bis gestern
     while (days[today(d)]) {
       streak += 1;
       d -= 1;
     }
-    const fresh = readJson(LOG, { newDays: {} }).newDays || {};
+    const fresh = logDays(log, "newDays");
     const week = Array.from({ length: 7 }, (_, k) => days[today(k - 6)] || 0); // letzte 7 Tage, heute zuletzt
     return { today: days[today()] || 0, streak, newToday: fresh[today()] || 0, week };
   }
@@ -507,27 +544,6 @@ function createStudy({ packaged, broadcast, ...deps }) {
 
   function listSheets(moduleId) {
     return readJson(SHEETS, { sheets: [] }).sheets.filter((s) => !moduleId || s.moduleId === moduleId);
-  }
-
-  /** PDFs liegen in ~/Uni/Study sheets/ (Spotlight findet sie), ohne Zielordner in den App-Daten. */
-  function pdfPathFor(sheet, moduleName) {
-    const cfg = backend.loadConfig();
-    const dir = cfg.targetDir ? path.join(cfg.targetDir, "Study sheets") : path.join(DIR, "pdf");
-    const clean = (x) => String(x || "").replace(/\s*:\s*/g, " – ").replace(/[/\\*?"<>|\n\r]/g, "-").replace(/\s+/g, " ").trim();
-    // Einseiter und Klausur-Spickzettel im Namen kenntlich machen (sonst „… (2).pdf“ neben dem langen Lernzettel derselben Woche)
-    const tag = /spickzettel|cheat ?sheet|one-?pager|einseiter|lernhilfe|lernzettel|study (sheet|guide)/i.test(sheet.title || "")
-      ? ""
-      : sheet.kind === "exam"
-        ? " – Exam cheat sheet"
-        : sheet.length === "short"
-          ? " – One-pager"
-          : sheet.length === "study"
-            ? " – Study sheet"
-            : "";
-    const base = clean(`${moduleName ? `${moduleName} – ` : ""}${sheet.title}${tag}`).slice(0, 120) || "Study sheet";
-    let file = path.join(dir, `${base}.pdf`);
-    for (let n = 2; fs.existsSync(file) && n < 100; n++) file = path.join(dir, `${base} (${n}).pdf`);
-    return file;
   }
 
   let sheetRunning = null;
@@ -860,4 +876,4 @@ function register(handle, { packaged, windows, dialog, BrowserWindow, shell }) {
   });
 }
 
-module.exports = { register, ankiText, createStudy };
+module.exports = { register, ankiText, createStudy, pdfPathFor, logDays };

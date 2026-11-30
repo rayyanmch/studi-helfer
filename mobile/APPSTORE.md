@@ -507,6 +507,7 @@ Ehrliche Liste, ungefähr nach Dringlichkeit.
 - [x] **Datenschutz-Manifest:** Kategorie Speicherplatz (E174.1) ergänzt.
 - [x] **Exportkontrolle:** `ITSAppUsesNonExemptEncryption` ist entfernt; beim Hochladen die Fragen in App Store Connect beantworten (Abschnitt 9).
 - [x] App-Symbol ohne Alphakanal, Startbild (`mobile/scripts/make-icons.swift`).
+- [ ] **Sign in with Apple** (Ordo-Konto, docs/sync.md): Der native Teil ist gebaut (`OrdoCore.appleSignIn` in `OrdoCorePlugin.swift`, gibt `idToken` für Supabase `signInWithIdToken` zurück), die Fähigkeit fehlt aber noch, bis das Apple-Konto da ist. Ohne sie meldet Apple einen Fehler, die App zeigt dann „Use your email instead“. Schritte: (1) developer.apple.com › Identifiers › `de.studihelfer.app` › Capability „Sign in with Apple“ an; (2) in Xcode Ziel „App“ › Signing & Capabilities › „+ Capability“ › „Sign in with Apple“ (legt `App.entitlements` mit `com.apple.developer.applesignin` an); (3) Services-ID und Schlüssel für Supabase anlegen, Apple-Anbieter in Supabase Auth einschalten (docs/sync.md, „Einrichten“ Punkt 6); (4) beim Bauen `NEXT_PUBLIC_APPLE_SIGNIN=1` setzen, erst dann zeigt die Oberfläche den Knopf. Guideline 4.8 betrifft nur Anmeldungen über Drittanbieter (Google, Facebook …); mit eigenem Konto per E-Mail-Code ist Sign in with Apple freiwillig.
 
 **Website und Texte**
 - [ ] Website mit eigener Domain veröffentlichen (`[DOMAIN]`), Hoster mit Auftragsverarbeitungsvertrag.

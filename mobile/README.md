@@ -21,7 +21,8 @@ studi_sync.appapi (Python)   Python-Fassung der Mac-Schnittstelle: Login, Abruf 
 - Daten: `Library/Application Support/Studi-Helfer` (gleiche Dateien wie auf dem Mac), Uni-Dateien in `Documents/Uni`. Der Ordner ist in der Dateien-App unter „Auf meinem iPad › Ordo“ zu sehen und nicht im iCloud-Backup (lässt sich neu laden).
 - Uni-Passwort nur im iOS-Schlüsselbund (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`).
 - Abruf: beim Öffnen der App, wenn der letzte älter ist als der gewählte Abstand (täglich: 6 h), und im Hintergrund, wenn iOS es erlaubt (`OrdoBackground.swift`, BGAppRefresh + BGProcessing). Neue Dateien im Hintergrund → Mitteilung. Erinnerungen vor Abgaben/Klausuren plant die Oberfläche als lokale Mitteilungen (`web/src/lib/reminders.ts`).
-- Nicht auf dem iPad: Lernbereich „Study“ (braucht KI-Server), Google-Konto, VPN-Assistent, Selbstlerneinheiten als PDF, Update-Knopf (kommt über den App Store).
+- Study auf dem iPad nur zum Lernen (`studi_sync/appapi/study.py`): Karten, Lernzettel und Glossar kommen per Ordo-Konto vom Mac (docs/sync.md); Erstellen braucht KI und bleibt auf dem Mac.
+- Nicht auf dem iPad: Google-Konto, VPN-Assistent, Selbstlerneinheiten als PDF, Update-Knopf (kommt über den App Store).
 
 ## Einrichten (einmal)
 

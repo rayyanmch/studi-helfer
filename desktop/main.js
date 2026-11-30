@@ -21,6 +21,8 @@ const mailtools = require("./lib/mailtools");
 const vpn = require("./lib/vpn");
 const places = require("./lib/places");
 const study = require("./lib/study");
+const syncFiles = require("./lib/sync-files");
+const secureStore = require("./lib/secure-store");
 const { createMensa } = require("./lib/mensa");
 const { createReminders, todayCount } = require("./lib/reminders");
 const { createLearnmods } = require("./lib/learnmods");
@@ -435,6 +437,16 @@ vpn.register(handle, packaged);
 places.register(handle);
 // Lernbereich: Zusammenfassungen, Lernzettel, Karteikarten über Claude Code (lib/study.js)
 study.register(handle, { packaged, windows: () => windows, dialog, BrowserWindow, shell });
+// Abgleich zwischen Geräten: Datendateien und Lernzettel-PDFs für window.studi.sync (lib/sync-files.js, docs/sync.md)
+syncFiles.register(handle, {
+  notify: syncApplied,
+  refreshCalendars: async () => {
+    await backend.runHelper(packaged(), ["calendars"], { timeoutMs: 120_000 });
+    for (const win of windows) win.webContents.send("studi:deadlinesChanged");
+  },
+});
+// Anmeldung beim Ordo-Konto, verschlüsselt im Datenordner (lib/secure-store.js)
+secureStore.register(handle);
 
 // ------------------------------------------------------------------ Sync-Stand an die Fenster schicken
 
@@ -569,6 +581,18 @@ function withBadge(fn) {
     setTimeout(updateBadge, 0);
     return r;
   };
+}
+
+/**
+ * Änderungen vom anderen Gerät angewendet: Fenster laden Fristen bzw. Dateien neu, die Dock-Zahl folgt (abgehakt oder
+ * ausgeblendet auf dem iPad). Als function-Deklaration, weil syncFiles.register(...) weiter oben sie beim Laden braucht.
+ */
+function syncApplied(effects) {
+  for (const win of windows) {
+    if (effects.includes("deadlines")) win.webContents.send("studi:deadlinesChanged");
+    if (effects.includes("files")) win.webContents.send("studi:filesChanged");
+  }
+  if (effects.includes("deadlines")) setTimeout(updateBadge, 0);
 }
 
 const reminders = createReminders({

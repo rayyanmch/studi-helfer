@@ -104,6 +104,21 @@ contextBridge.exposeInMainWorld("studi", {
       return () => ipcRenderer.removeListener("studi:study:state", listener);
     },
   },
+  // Abgleich zwischen Geräten (desktop/lib/sync-files.js, Vertrag docs/sync.md)
+  sync: {
+    stamps: call("studi:sync:stamps"),
+    read: call("studi:sync:read"),
+    patch: call("studi:sync:patch"),
+    blobInfo: call("studi:sync:blobInfo"),
+    blobUpload: call("studi:sync:blobUpload"),
+    blobDownload: call("studi:sync:blobDownload"),
+  },
+  // Anmeldung beim Ordo-Konto (desktop/lib/secure-store.js, safeStorage-verschlüsselt)
+  secure: {
+    get: call("studi:secure:get"),
+    set: call("studi:secure:set"),
+    remove: call("studi:secure:remove"),
+  },
   // Newsletter abbestellen (desktop/lib/mailtools.js)
   mailtools: {
     unsubscribe: call("studi:mail:unsubscribe"),
