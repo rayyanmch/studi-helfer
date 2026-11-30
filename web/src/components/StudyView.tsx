@@ -733,7 +733,8 @@ export const TYPE_LABEL: Record<CardType, string> = {
 };
 
 export function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="ml-1 rounded bg-hover px-1 font-sans text-[11px] font-medium opacity-70">{children}</kbd>;
+  // Tastenkürzel nur mit Maus/Trackpad zeigen (iPad mit Finger: keine Tasten)
+  return <kbd className="ml-1 rounded bg-hover px-1 font-sans text-[11px] font-medium opacity-70 pointer-coarse:hidden">{children}</kbd>;
 }
 
 // --- Zusammenfassung pro Datei --------------------------------------------------
