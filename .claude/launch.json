@@ -33,7 +33,7 @@
         "--bind",
         "127.0.0.1",
         "--directory",
-        "web/out"
+        "web/.next-export"
       ],
       "port": 3300
     }

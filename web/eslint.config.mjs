@@ -10,6 +10,7 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    ".next-export/**", // iPad-Export (ORDO_EXPORT=1)
     "build/**",
     "next-env.d.ts",
   ]),

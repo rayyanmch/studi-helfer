@@ -9,7 +9,8 @@ const nextConfig: NextConfig = {
   // den desktop/ mitliefert und lokal startet. Ändert nichts an "next dev".
   output: exportBuild ? "export" : "standalone",
   // Beim Export nur .tsx als Seiten: Die KI-Route (api/…/route.ts) braucht einen Server und fällt dann weg.
-  ...(exportBuild ? { pageExtensions: ["tsx"] } : {}),
+  // Eigener Build-Ordner: Teilt sich der Export den Cache in .next mit dem Mac-Build, kam veraltetes CSS heraus.
+  ...(exportBuild ? { pageExtensions: ["tsx"], distDir: ".next-export" } : {}),
   // Das runde „N“ unten links verdeckt in der Mac-App den Sync-Status. Fehler zeigt Next trotzdem an.
   devIndicators: false,
   // Beides braucht einen Server (PPR); der Export läuft ohne, die App nutzt kein "use cache".

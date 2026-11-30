@@ -190,6 +190,8 @@ body {
   cursor: default;
   user-select: none;
   -webkit-font-smoothing: antialiased;
+  /* iPad/iPhone: nicht unter Statusleiste und Home-Balken zeichnen (Mac: alles 0) */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 button,

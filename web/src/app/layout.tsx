@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Instrument_Sans } from "next/font/google";
 import "katex/dist/katex.min.css"; // Formeln in Karteikarten und Zusammenfassungen (Mathe-Modus)
 import "./globals.css";
@@ -13,6 +13,14 @@ const instrument = Instrument_Sans({
 export const metadata: Metadata = {
   title: "Ordo",
   description: "All your university files in one place",
+};
+
+// iPad/iPhone: Seite reicht bis unter Statusleiste und Home-Balken, globals.css hält den Inhalt davon frei
+// (env(safe-area-inset-*)). Auf dem Mac sind die Abstände 0.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
