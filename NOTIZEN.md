@@ -7,6 +7,8 @@ Gemeinsames Gedächtnis für alle KI-Agenten und Menschen im Projekt. Wird über
 
 Wer gerade woran arbeitet (Person, Aufgabe, betroffene Dateien). Eintragen beim Start, löschen wenn fertig.
 
+- 2026-11-30, Rayyans Agent: **Konto + Abgleich zwischen Geräten (Supabase)**. Neu: `supabase/` (Tabellen, RLS, Funktionen), `web/src/lib/sync/` (Abgleich), `docs/sync.md`, kleine Adapter in `desktop/lib/` und `studi_sync/appapi/`, Konto-Abschnitt in `Settings.tsx`. Bitte bis dahin nicht an `web/src/lib/supabase/`, `Settings.tsx` (Abschnitt Account) und `desktop/preload.js` bauen.
+
 
 
 
