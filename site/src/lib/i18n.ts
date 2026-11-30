@@ -86,7 +86,33 @@ const en = {
     lead: "Sign in with your uni account, tap your courses, done. Ordo keeps itself up to date.",
     note: "For Macs with Apple silicon. Works with ILIAS and Moodle.",
   },
-  footer: { made: "Made by two students in Cologne.", privacy: "Privacy", imprint: "Imprint", contact: "Contact" },
+  footer: {
+    made: "Made by two students in Cologne.",
+    legalLabel: "Legal",
+    privacy: "Privacy",
+    imprint: "Imprint",
+    contact: "Contact",
+  },
+  // Rechtstexte: Seiten-Titel und Adressen. Der Text selbst steht in den Seiten (app/(en)/privacy, app/(en)/imprint),
+  // damit ihn jemand am Stück prüfen kann.
+  legal: {
+    updated: "Last updated",
+    privacy: {
+      href: "/privacy",
+      alternate: "/de/datenschutz",
+      title: "Privacy policy",
+      meta: "Ordo: privacy policy",
+      description: "How Ordo handles your data: what stays on your device and which services the app connects to.",
+    },
+    imprint: {
+      href: "/imprint",
+      alternate: "/de/impressum",
+      title: "Imprint",
+      meta: "Ordo: imprint",
+      description: "Legal notice for Ordo and this website.",
+    },
+    contactAnchor: "contact",
+  },
 };
 
 export type Dict = typeof en;
@@ -174,7 +200,31 @@ const de: Dict = {
     lead: "Mit dem Uni-Konto anmelden, Kurse antippen, fertig. Ordo hält sich selbst aktuell.",
     note: "Für Macs mit Apple Silicon. Funktioniert mit ILIAS und Moodle.",
   },
-  footer: { made: "Gemacht von zwei Studierenden in Köln.", privacy: "Datenschutz", imprint: "Impressum", contact: "Kontakt" },
+  footer: {
+    made: "Gemacht von zwei Studierenden in Köln.",
+    legalLabel: "Rechtliches",
+    privacy: "Datenschutz",
+    imprint: "Impressum",
+    contact: "Kontakt",
+  },
+  legal: {
+    updated: "Stand",
+    privacy: {
+      href: "/de/datenschutz",
+      alternate: "/privacy",
+      title: "Datenschutzerklärung",
+      meta: "Ordo: Datenschutzerklärung",
+      description: "Wie Ordo mit deinen Daten umgeht: was auf deinem Gerät bleibt und mit welchen Diensten sich die App verbindet.",
+    },
+    imprint: {
+      href: "/de/impressum",
+      alternate: "/imprint",
+      title: "Impressum",
+      meta: "Ordo: Impressum",
+      description: "Impressum von Ordo und dieser Website.",
+    },
+    contactAnchor: "kontakt",
+  },
 };
 
 export const dict: Record<Lang, Dict> = { en, de };

@@ -1,0 +1,298 @@
+/*
+ * ENTWURF – vor Veröffentlichung prüfen (lassen) und alle Platzhalter ersetzen:
+ *   [NAME], [ANSCHRIFT], [E-MAIL], [HOSTER], [ANZAHL], [DATUM]
+ * Sorgfältiger Entwurf, keine Rechtsberatung. Vor dem Veröffentlichen von einer fachkundigen Person
+ * (Datenschutz/IT-Recht) prüfen lassen. Prüfliste und offene Punkte: mobile/APPSTORE.md.
+ * Die englische Fassung (app/(en)/privacy/page.tsx) inhaltlich gleich halten.
+ * Bei neuen Funktionen der App, die Daten an andere Dienste schicken, hier ergänzen.
+ */
+import type { Metadata } from "next";
+import { LegalPage, Service } from "@/components/Legal";
+import { dict } from "@/lib/i18n";
+
+const t = dict.de.legal.privacy;
+export const metadata: Metadata = { title: t.meta, description: t.description };
+
+export default function Page() {
+  return (
+    <LegalPage lang="de" kind="privacy" updated="[DATUM]">
+      <p>
+        Ordo ist eine App für Studierende der Universität zu Köln, für iPad und Mac. Hier steht, welche Daten dabei
+        wo verarbeitet werden. Ordo ist ein unabhängiges Projekt und kein Angebot der Universität zu Köln.
+      </p>
+
+      <ul className="summary">
+        <li>
+          Ordo hat keinen eigenen Server und kein Nutzerkonto bei uns. Wir erhalten von der App keine Daten über dich.
+        </li>
+        <li>
+          Dein Uni-Passwort liegt nur im Schlüsselbund deines Geräts und wird nur an die Universität zu Köln geschickt
+          (ILIAS und, wenn du es verbindest, das Uni-Postfach).
+        </li>
+        <li>
+          Dateien, Fristen, Stundenplan, eigene Termine und Mails bleiben auf deinem Gerät. Fristen und Stundenplan
+          erkennt Ordo mit festen Regeln auf dem Gerät, ohne KI.
+        </li>
+        <li>Keine Werbung, kein Tracking, keine Analyse-Werkzeuge. Die Website setzt keine Cookies.</li>
+        <li>
+          Für einzelne Funktionen verbindet sich die App direkt mit den unten genannten Diensten, etwa für den
+          Speiseplan, das Wetter und die Karte.
+        </li>
+      </ul>
+
+      <h2>1. Verantwortlicher</h2>
+      <p>Verantwortlich im Sinne der Datenschutz-Grundverordnung (DSGVO) für diese Website und die App Ordo:</p>
+      <address>
+        [NAME]
+        <br />
+        [ANSCHRIFT]
+        <br />
+        E-Mail: [E-MAIL]
+      </address>
+      <p>Einen Datenschutzbeauftragten haben wir nicht benannt, weil wir dazu nicht verpflichtet sind.</p>
+
+      <h2>2. Die App Ordo</h2>
+      <p>
+        Ordo gibt es für iPad und Mac. Was hier steht, gilt für beide Fassungen. Abschnitt 2.4 nennt, was nur die
+        Mac-Fassung tut.
+      </p>
+
+      <h3>2.1 Was auf deinem Gerät bleibt</h3>
+      <p>Folgende Daten speichert Ordo nur auf deinem Gerät:</p>
+      <ul>
+        <li>deine Uni-Kennung und dein Passwort, im Schlüsselbund von iPadOS bzw. macOS,</li>
+        <li>
+          die Dateien deiner Kurse im Ordner „Uni“ (auf dem iPad in der Dateien-App unter „Auf meinem iPad › Ordo“, auf
+          dem Mac im gewählten Ordner, anfangs „Uni“ in deinem Benutzerordner),
+        </li>
+        <li>deine Kurse, Fristen, deinen Stundenplan, eigene Termine, Erledigt-Markierungen und Einstellungen,</li>
+        <li>die Mails deines Uni-Postfachs, wenn du es verbindest (als Zwischenspeicher).</li>
+      </ul>
+      <p>Diese Daten werden nicht an uns übertragen, und wir haben keinen Zugriff darauf.</p>
+      <p>
+        Fristen, Klausurtermine und Stundenplan liest Ordo mit festen Regeln aus deinem ILIAS-Kalender und deinen
+        Kursdateien, direkt auf dem Gerät. Ebenso prüft Ordo deine Mails mit festen Regeln auf Hinweise wie abgesagte
+        oder verlegte Termine. Dabei wird nichts an eine KI oder an uns geschickt.
+      </p>
+      <p>
+        Erinnerungen vor Abgaben und Klausuren plant Ordo als Mitteilungen auf deinem Gerät ein. Einen Push-Server gibt
+        es dafür nicht. Ob Ordo Mitteilungen zeigen darf, entscheidest du in den Einstellungen deines Geräts.
+      </p>
+
+      <h3>2.2 Verbindungen der App</h3>
+      <p>
+        Für ihre Funktionen ruft die App Daten direkt bei den folgenden Diensten ab. Dabei erhält der jeweilige Anbieter
+        technisch bedingt deine IP-Adresse und übliche Verbindungsdaten, etwa Zeitpunkt, angefragte Adresse und eine
+        Kennung von App oder System. Wir erhalten diese Daten nicht. Für die Verarbeitung beim Anbieter ist dieser
+        selbst verantwortlich; es gilt seine Datenschutzerklärung. Die Verbindungen sind verschlüsselt (HTTPS bzw.
+        TLS); nur bei Kalender-Abos hängt das von dem Link ab, den du einträgst.
+      </p>
+
+      <Service name="ILIAS der Universität zu Köln" host="www.ilias.uni-koeln.de">
+        <p>
+          Zweck: Anmeldung mit deiner Uni-Kennung, Liste deiner Kurse, Herunterladen deiner Kursdateien und Termine aus
+          deinem ILIAS-Kalender. Übertragen werden deine Kennung, dein Passwort und dieselben Anfragen, die auch dein
+          Browser bei ILIAS stellen würde. Die Abo-Adresse deines ILIAS-Kalenders liest Ordo bei jedem Abruf neu und
+          speichert sie nicht. Wenn du es eingeschaltet hast, sucht Ordo auch im Hintergrund nach neuen Dateien; auf
+          dem iPad bestimmt iPadOS, wann. Anbieter: Universität zu Köln.
+        </p>
+      </Service>
+
+      <Service name="Uni-Postfach, nur wenn du es verbindest" host="imap.uni-koeln.de, smtp-auth.uni-koeln.de">
+        <p>
+          Zweck: Mails lesen, beantworten und schreiben. Ordo meldet sich mit derselben Uni-Kennung und demselben
+          Passwort an, lädt deine Mails und verschickt die Mails, die du schreibst. Anbieter: Universität zu Köln (IT
+          Center, früher RRZK).
+        </p>
+      </Service>
+
+      <Service name="Kalender-Abos, nur wenn du einen Link einträgst">
+        <p>
+          Zweck: Termine aus Kalendern, die du selbst per Link hinzufügst, etwa aus KLIPS oder Google Kalender. Ordo
+          ruft dafür die eingetragene Adresse ab. Anbieter: der Dienst, von dem der Link stammt.
+        </p>
+      </Service>
+
+      <Service name="Speiseplan: CloudMensa" host="app.cloudmensa.io">
+        <p>
+          Zweck: Speiseplan und Fotos der Mensen des Kölner Studierendenwerks, das seinen Speiseplan über CloudMensa
+          veröffentlicht. Übertragen wird nur die Anfrage nach dem Speiseplan (Mensa und Zeitraum), keine Angaben über
+          dich. Deine Vorlieben, etwa vegan, bleiben auf dem Gerät.
+        </p>
+      </Service>
+
+      <Service name="Wetter: Open-Meteo" host="api.open-meteo.com">
+        <p>
+          Zweck: Wettervorhersage für Köln. Übertragen werden die festen Koordinaten der Universität, nicht dein
+          Standort.
+        </p>
+      </Service>
+
+      <Service name="Karte und Orte: OpenStreetMap" host="tile.openstreetmap.org, overpass-api.de, overpass.kumi.systems">
+        <p>
+          Zweck: Karte und Lernorte (Bibliotheken, Mensen) rund um die Uni. Die Kartenbilder kommen von der
+          OpenStreetMap Foundation, die Ortsdaten von Overpass-Servern. Übertragen werden der Kartenausschnitt bzw. das
+          Gebiet um die Uni. Ordo fragt deinen Standort nicht ab.
+        </p>
+      </Service>
+
+      <Service name="Apple">
+        <p>
+          Ordo bekommst du über den App Store; dafür ist Apple verantwortlich. Tippst du auf „Route“, öffnet Ordo Apple
+          Karten mit dem Ziel, Webseiten wie „Open in ILIAS“ öffnen sich in deinem Browser; dort gelten deren
+          Datenschutzbestimmungen.
+        </p>
+        <p>
+          Hast du in den Einstellungen deines Geräts erlaubt, Analysedaten mit App-Entwicklern zu teilen, stellt Apple
+          uns Absturzberichte und zusammengefasste Nutzungszahlen ohne Namen bereit. Nimmst du über TestFlight an einem
+          Test teil, sehen wir die Angaben, mit denen du eingeladen wurdest (Name, E-Mail-Adresse), sowie
+          Absturzberichte und Rückmeldungen, die du selbst schickst.
+        </p>
+      </Service>
+
+      <h3>2.3 Speicherdauer</h3>
+      <p>Die Daten auf deinem Gerät bleiben dort, bis du sie löschst:</p>
+      <ul>
+        <li>
+          Meldest du dich in Ordo ab, löscht Ordo dein Passwort aus dem Schlüsselbund und beendet den automatischen
+          Abruf. Heruntergeladene Dateien bleiben in deinem Ordner, bis du sie löschst.
+        </li>
+        <li>
+          Löschst du die App auf dem iPad, entfernt iPadOS ihre Daten einschließlich des Ordo-Ordners. Einträge im
+          Schlüsselbund kann iPadOS auf dem Gerät behalten; melde dich deshalb vorher ab, wenn du sicher gehen willst.
+        </li>
+        <li>
+          Auf dem Mac liegen die Daten der App unter „Library/Application Support/Studi-Helfer“ in deinem
+          Benutzerordner und die Dateien in deinem Uni-Ordner. Du kannst beides jederzeit löschen.
+        </li>
+      </ul>
+      <p>Bei uns wird aus der App nichts gespeichert.</p>
+
+      <h3>2.4 Nur in der Mac-Fassung</h3>
+      <Service name="Updates über GitHub" host="github.com">
+        <p>
+          Die Mac-App fragt regelmäßig bei GitHub (GitHub, Inc., USA) nach, ob es eine neue Fassung gibt, und lädt sie
+          von dort. Dabei erhält GitHub deine IP-Adresse und Verbindungsdaten.
+        </p>
+      </Service>
+      <Service name="Google-Konto, nur wenn du es verbindest">
+        <p>
+          Verbindest du ein Google-Konto, ruft die App deinen Google Kalender und dein Gmail-Postfach direkt über die
+          Schnittstellen von Google ab, verändert Mails auf deinen Wunsch (z. B. archivieren) und verschickt Mails, die
+          du schreibst. Die Anmeldung läuft in deinem Browser, der Zugangsschlüssel liegt verschlüsselt auf deinem Mac.
+          Mails und Termine bleiben auf deinem Mac. Du kannst die Verbindung in der App trennen und den Zugriff in
+          deinem Google-Konto widerrufen. Es gilt die Datenschutzerklärung von Google.
+        </p>
+      </Service>
+      <Service name="Lernbereich „Study“ (derzeit nur in der Mac-Fassung)">
+        <p>
+          Nur wenn du ausdrücklich eine Zusammenfassung, einen Lernzettel, Karteikarten oder eine Lernhilfe anforderst,
+          schickt Ordo den Text der dafür gewählten Dateien an Claude von Anthropic (Anthropic, PBC, USA). Das geschieht
+          über das Programm Claude Code auf deinem Mac und dein eigenes Claude-Konto; es gelten die Bedingungen und die
+          Datenschutzerklärung von Anthropic. Dein Passwort wird dabei nie übertragen. Die Ergebnisse speichert Ordo auf
+          deinem Mac. Auf dem iPad gibt es den Lernbereich derzeit nicht.
+        </p>
+      </Service>
+      <Service name="Uni-VPN">
+        <p>
+          Der VPN-Assistent steuert nur das VPN-Programm auf deinem Mac (z. B. Cisco Secure Client). Die Anmeldung bei
+          der Uni machst du selbst in deinem Browser. Ordo schickt dabei nichts an uns.
+        </p>
+      </Service>
+
+      <h3>2.5 Rechtsgrundlagen</h3>
+      <p>
+        Soweit beim Betrieb der App personenbezogene Daten in unserer Verantwortung verarbeitet werden, dient das dazu,
+        dir die Funktionen bereitzustellen, die du aufrufst (Art. 6 Abs. 1 lit. b DSGVO). Den Text von Dateien schickt
+        die Mac-Fassung nur auf deine ausdrückliche Anforderung an Anthropic (Art. 6 Abs. 1 lit. a DSGVO); du kannst
+        jederzeit darauf verzichten. Das Speichern von Informationen auf deinem Gerät und der Zugriff darauf sind für
+        die von dir gewünschten Funktionen unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
+      </p>
+      <p>
+        Du bist nicht verpflichtet, uns oder der App Daten zu geben. Ohne Uni-Kennung kann Ordo allerdings keine
+        Dateien und Fristen aus ILIAS abrufen.
+      </p>
+
+      <h2>3. Diese Website</h2>
+
+      <h3>3.1 Hosting</h3>
+      <p>
+        Diese Website liegt bei [HOSTER]. Beim Aufruf verarbeitet der Anbieter technisch notwendige Daten in
+        Server-Protokollen: IP-Adresse, Datum und Uhrzeit, aufgerufene Seite, übertragene Datenmenge, die zuvor
+        besuchte Seite sowie Browser und Betriebssystem. Das dient dazu, die Seite auszuliefern und vor Missbrauch zu
+        schützen; Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren, funktionierenden Website (Art. 6
+        Abs. 1 lit. f DSGVO). Die Protokolle werden nach [ANZAHL] Tagen gelöscht. Mit dem Anbieter besteht ein Vertrag
+        zur Auftragsverarbeitung (Art. 28 DSGVO).
+      </p>
+
+      <h3>3.2 Keine Cookies, kein Tracking</h3>
+      <p>
+        Die Website setzt keine Cookies, nutzt keine Analyse- oder Werbedienste und bindet keine Inhalte anderer
+        Anbieter ein. Schrift und Bilder kommen vom selben Server wie die Seite.
+      </p>
+
+      <h3>3.3 Gemerkte Sprache</h3>
+      <p>
+        Wählst du über den Sprachlink eine Sprache oder schließt du den Hinweis auf die deutsche Fassung, merkt sich
+        dein Browser das im lokalen Speicher (Eintrag „ordo.lang“). Der Eintrag verlässt deinen Browser nicht, und du
+        kannst ihn in den Einstellungen deines Browsers löschen. Die Spracheinstellung deines Browsers liest die
+        Website nur lokal, um den Hinweis anzuzeigen. Rechtsgrundlage: § 25 Abs. 2 Nr. 2 TDDDG.
+      </p>
+
+      <h3>3.4 Download über GitHub</h3>
+      <p>
+        Der Knopf zum Herunterladen der Mac-App führt zu GitHub (GitHub, Inc., USA). Beim Herunterladen verarbeitet
+        GitHub deine IP-Adresse und Verbindungsdaten; es gilt die Datenschutzerklärung von GitHub.
+      </p>
+
+      <h3>3.5 Kontakt per E-Mail</h3>
+      <p>
+        Schreibst du uns, nutzen wir deine Angaben nur, um dir zu antworten. Wir löschen die Nachricht, wenn die Sache
+        erledigt ist und keine gesetzliche Pflicht zur Aufbewahrung besteht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b
+        DSGVO bei Fragen zur App, sonst unser berechtigtes Interesse, Anfragen zu beantworten (Art. 6 Abs. 1 lit. f
+        DSGVO).
+      </p>
+
+      <h2>4. Empfänger und Übermittlung in Drittländer</h2>
+      <p>
+        Wir geben keine personenbezogenen Daten weiter und verkaufen keine. Die in den Abschnitten 2 und 3 genannten
+        Anbieter erhalten Daten direkt von deinem Gerät, wenn du die jeweilige Funktion nutzt. Einige von ihnen sitzen
+        außerhalb der EU, etwa im Vereinigten Königreich (OpenStreetMap Foundation) oder in den USA (GitHub, Google,
+        Anthropic). Für das Vereinigte Königreich gibt es einen Angemessenheitsbeschluss der EU-Kommission; für die USA
+        gilt ein solcher Beschluss nur für Unternehmen, die nach dem EU-US Data Privacy Framework zertifiziert sind.
+      </p>
+
+      <h2>5. Deine Rechte</h2>
+      <p>
+        Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der
+        Verarbeitung (Art. 18) und Datenübertragbarkeit (Art. 20). Verarbeitungen auf Grundlage berechtigter Interessen
+        kannst du widersprechen (Art. 21). Eine Einwilligung kannst du jederzeit mit Wirkung für die Zukunft widerrufen
+        (Art. 7 Abs. 3).
+      </p>
+      <p>
+        Die Daten der App liegen nur auf deinem Gerät; dort kannst du sie selbst ansehen und löschen. Für Daten bei den
+        Anbietern aus Abschnitt 2 wende dich bitte an diese. Für alles andere schreib uns an [E-MAIL].
+      </p>
+      <p>
+        Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO), zum Beispiel bei der
+        für uns zuständigen:
+      </p>
+      <address>
+        Landesbeauftragte für Datenschutz und Informationsfreiheit Nordrhein-Westfalen
+        <br />
+        Postfach 20 04 44, 40102 Düsseldorf
+        <br />
+        <a href="mailto:poststelle@ldi.nrw.de">poststelle@ldi.nrw.de</a>, <a href="https://www.ldi.nrw.de">www.ldi.nrw.de</a>
+      </address>
+
+      <h2>6. Keine automatisierten Entscheidungen</h2>
+      <p>Es gibt keine automatisierte Entscheidungsfindung und kein Profiling im Sinne von Art. 22 DSGVO.</p>
+
+      <h2>7. Änderungen</h2>
+      <p>
+        Wir passen diese Erklärung an, wenn sich die App, die Website oder die Rechtslage ändert. Es gilt die hier
+        veröffentlichte Fassung.
+      </p>
+    </LegalPage>
+  );
+}

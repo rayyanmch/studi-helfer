@@ -54,23 +54,25 @@ export function Download({ lang }: { lang: Lang }) {
   );
 }
 
-export function Footer({ lang }: { lang: Lang }) {
+/** `alternate`: dieselbe Seite in der anderen Sprache (Rechtstexte), sonst führt der Sprachlink zur Startseite. */
+export function Footer({ lang, alternate }: { lang: Lang; alternate?: string }) {
   const t = dict[lang].footer;
+  const legal = dict[lang].legal;
   return (
     <footer className="mx-auto max-w-[1160px] px-6 sm:px-8">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-7 pb-10 text-sm text-muted">
         <span>{t.made}</span>
-        <nav aria-label="Legal" className="ml-auto flex flex-wrap gap-6">
-          <Link href="#" className="text-muted hover:text-ink">
+        <nav aria-label={t.legalLabel} className="ml-auto flex flex-wrap gap-6">
+          <Link href={legal.privacy.href} className="text-muted hover:text-ink">
             {t.privacy}
           </Link>
-          <Link href="#" className="text-muted hover:text-ink">
+          <Link href={legal.imprint.href} className="text-muted hover:text-ink">
             {t.imprint}
           </Link>
-          <Link href="#" className="text-muted hover:text-ink">
+          <Link href={`${legal.imprint.href}#${legal.contactAnchor}`} className="text-muted hover:text-ink">
             {t.contact}
           </Link>
-          <LangLink lang={lang} />
+          <LangLink lang={lang} href={alternate} />
         </nav>
       </div>
     </footer>

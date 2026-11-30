@@ -292,3 +292,75 @@ body {
     animation: none;
   }
 }
+
+/* Rechtstexte (Datenschutz, Impressum): schlichter Fließtext, gleiche Haarlinien wie die Startseite */
+.legal {
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.legal > :first-child {
+  margin-top: 0;
+}
+.legal h2 {
+  margin: 64px 0 0;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.legal h3 {
+  margin: 36px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.legal p,
+.legal ul,
+.legal address {
+  margin: 12px 0 0;
+  text-wrap: pretty;
+}
+.legal address {
+  font-style: normal;
+}
+.legal ul {
+  padding-left: 1.25em;
+  list-style: disc; /* Tailwind setzt Listen sonst auf „none“ */
+}
+.legal li + li {
+  margin-top: 6px;
+}
+.legal li::marker {
+  color: var(--faint);
+}
+.legal a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.legal a:hover {
+  text-decoration-color: currentColor;
+}
+.legal .host {
+  margin-top: 2px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.legal .summary {
+  margin-top: 28px;
+  padding: 22px 24px 22px 44px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--ring);
+}
+.legal .summary li + li {
+  margin-top: 8px;
+}

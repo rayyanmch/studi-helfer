@@ -7,20 +7,23 @@ import { X } from "lucide-react";
 import { useReducedMotion } from "@/lib/hooks";
 import { dict, LANG_KEY, rememberLang, type Lang } from "@/lib/i18n";
 
-/** Link zur anderen Sprache; merkt sich die Wahl, damit der Hinweis nicht mehr kommt. */
+/** Link zur anderen Sprache; merkt sich die Wahl, damit der Hinweis nicht mehr kommt.
+ *  `href`: dieselbe Seite in der anderen Sprache (z. B. /privacy ↔ /de/datenschutz), sonst deren Startseite. */
 export function LangLink({
   lang,
+  href,
   className = "text-muted hover:text-ink",
   children,
 }: {
   lang: Lang;
+  href?: string;
   className?: string;
   children?: ReactNode;
 }) {
   const other = dict[lang].nav.other;
   return (
     <Link
-      href={other.href}
+      href={href ?? other.href}
       hrefLang={other.lang}
       lang={other.lang}
       prefetch={false}
