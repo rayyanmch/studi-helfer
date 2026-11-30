@@ -6,6 +6,7 @@
   Fristen nur auf dem Gerät. Gründe für Systemfunktionen, die die App (inkl. eingebettetem Python) nutzt:
   - Dateizeitstempel: Änderungsdatum der eigenen Uni-Dateien (neue/geänderte Dateien, Themenwochen)
   - Systemlaufzeit: Zeitmessung für die Restzeit beim Abruf (time.monotonic)
+  - Speicherplatz: Python prüft vor dem Schreiben von Dateien, ob genug frei ist (statfs)
   - UserDefaults: Einstellungen der App selbst (Capacitor, WebView-Speicher)
 -->
 <plist version="1.0">
@@ -32,6 +33,14 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>35F9.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>E174.1</string>
 			</array>
 		</dict>
 		<dict>

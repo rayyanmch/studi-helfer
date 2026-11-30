@@ -12,6 +12,7 @@ import type { SyncEvery } from "@/lib/desktop";
 import { mailAvailable } from "@/lib/google";
 import { deviceWord, isIos } from "@/lib/platform";
 import { studyAvailable } from "@/lib/study";
+import { PRIVACY_URL } from "@/lib/links";
 
 const EVERY: [SyncEvery, string][] = [
   ["30m", "Every 30 minutes"],
@@ -183,6 +184,25 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
             {mailAvailable() && (
               <Row label="Mail and classes" hint={`To spot cancelled or moved classes, your mails are checked with simple rules on this ${device}. Nothing is sent to an AI.`} />
             )}
+            {PRIVACY_URL && (
+              <Row label="Privacy policy" hint="The full version, with your rights and who to contact.">
+                <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded font-semibold text-[var(--focus)] hover:underline">
+                  Open
+                </a>
+              </Row>
+            )}
+          </Section>
+
+          {/* Pflicht-Quellenangaben (OpenStreetMap: ODbL, Open-Meteo: CC BY 4.0) und Open-Source-Bausteine */}
+          <Section title="Acknowledgements">
+            <Row
+              label="Data"
+              hint="Map data © OpenStreetMap contributors (ODbL). Weather data by Open-Meteo.com (CC BY 4.0). Mensa menus from the Kölner Studierendenwerk."
+            />
+            <Row
+              label="Open-source software"
+              hint={`Ordo is built with ${isIos() ? "Capacitor, Python (PSF License), PFERD, aiohttp, requests, urllib3, Beautiful Soup, pypdf, rich, Pygments, keyring, certifi" : "Electron, Python (PSF License), PFERD, requests, Beautiful Soup, pypdf, Mermaid, pdf.js"}, React, Next.js, Lucide, KaTeX and the Instrument Sans font. Thanks to everyone who makes them.`}
+            />
           </Section>
         </div>
       </div>

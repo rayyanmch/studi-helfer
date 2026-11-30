@@ -11,6 +11,7 @@ import { getGoogle, getMailTools, getUniMail } from "./google";
 import { guessCourse, stamp } from "./mail-tools";
 import { getDesktop } from "./desktop";
 import { isIos } from "./platform";
+import { TODAY as MOCK_TODAY } from "./mock-data";
 
 export type MailAccountId = "gmail" | "uni";
 export type MailFolder = "inbox" | "sent" | "drafts" | "archive";
@@ -122,44 +123,44 @@ function msg(m: Partial<MailMessage> & Pick<MailMessage, "id" | "accountId" | "s
 const MESSAGES: MailMessage[] = [
   msg({
     id: "u1", accountId: "uni", courseId: "mathe", unread: true, date: "2026-11-20T09:12",
-    fromName: "Prof. Lindner", fromAddress: "lindner@uni-koeln.de",
+    fromName: "Prof. Lindner", fromAddress: "lindner@uni.example",
     subject: "Sheet 7 moved to Tuesday",
     attachments: ["Sheet 7.pdf"],
     body: "Hello everyone,\n\ndue to the holiday on Monday, the deadline for Sheet 7 moves to Tuesday, November 24, at 10:00.\n\nTask 3 needs theorem 4.2 from the lecture notes. Please read it again before you start.\n\nBest regards\nProf. Lindner",
   }),
   msg({
     id: "u0", accountId: "uni", courseId: "mathe", unread: true, date: "2026-11-21T07:40",
-    fromName: "Prof. Lindner", fromAddress: "lindner@uni-koeln.de",
+    fromName: "Prof. Lindner", fromAddress: "lindner@uni.example",
     subject: "Keine Vorlesung am Dienstag",
     body: "Liebe Studierende,\n\ndie Vorlesung am Dienstag, 24.11., entfällt leider wegen einer Dienstreise. Den Stoff (Kapitel 5) holen wir am Donnerstag nach.\n\nViele Grüße\nProf. Lindner",
   }),
   msg({
     id: "u2", accountId: "uni", courseId: "softwaretechnik", unread: true, date: "2026-11-19T18:05",
-    fromName: "ILIAS", fromAddress: "no-reply@ilias.uni-koeln.de",
+    fromName: "ILIAS", fromAddress: "no-reply@ilias.uni.example",
     subject: "New file in Software Engineering",
     body: "Hello,\n\nthere is a new file in your course Software Engineering:\n\n03 Design Patterns.pdf\n\nYou are receiving this message because you are a member of the course.",
   }),
   msg({
     id: "u3", accountId: "uni", courseId: "softwaretechnik", unread: true, date: "2026-11-19T17:20",
-    fromName: "Tutor Jonas", fromAddress: "jonas.keller@smail.uni-koeln.de",
+    fromName: "Tutor Jonas", fromAddress: "jonas.keller@smail.uni.example",
     subject: "Tutorial room changed to 1.21",
     body: "Hi all,\n\nwe moved to a bigger room: 1.21, same time as always.\n\nOur next tutorial is on Friday, November 27 at 14:00 in room 1.21. See you there!\nJonas",
   }),
   msg({
     id: "u4", accountId: "uni", courseId: "datenbanken", unread: true, date: "2026-11-18T11:30",
-    fromName: "Dr. Krüger", fromAddress: "krueger@uni-koeln.de",
+    fromName: "Dr. Krüger", fromAddress: "krueger@uni.example",
     subject: "Exam registration",
     body: "Dear students,\n\nregistration for the Databases exam closes on November 26. Please register in KLIPS in time. Late registrations cannot be accepted.\n\nBest regards\nDr. Krüger",
   }),
   msg({
     id: "u5", accountId: "uni", courseId: "bwl", date: "2026-11-17T14:02",
-    fromName: "Prof. Brandt", fromAddress: "brandt@uni-koeln.de",
+    fromName: "Prof. Brandt", fromAddress: "brandt@uni.example",
     subject: "Case study feedback",
     body: "Hello,\n\noverall a solid analysis. The cost calculation in part 2 needs more detail, please have a look at chapter 5 again.\n\nBest regards\nProf. Brandt",
   }),
   msg({
     id: "u6", accountId: "uni", date: "2026-11-12T09:00",
-    fromName: "Student Office", fromAddress: "studierendenservice@uni-koeln.de",
+    fromName: "Student Office", fromAddress: "student-office@uni.example",
     subject: "Reminder: semester fee",
     body: "Dear student,\n\nthis is a reminder that the semester fee for the summer term is due by January 15. You can see the amount in your student portal.\n\nStudent Office",
   }),
@@ -309,6 +310,20 @@ function set(next: Partial<MailState>) {
 }
 
 /** Browser: Beispieldaten laden. Mac-App: Google-Konto abfragen (Mails und Termine, falls verbunden). */
+/** Ganze Wochen von mock.TODAY bis heute (gleiche Rechnung wie currentDemo in app-store.ts). */
+function demoWeeks(): number {
+  const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+  const now = new Date();
+  return Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - day(MOCK_TODAY)) / (7 * 86_400_000));
+}
+
+/** "2026-11-20T09:12" um ganze Wochen verschieben (Uhrzeit bleibt). */
+function shiftWeeks(date: string, weeks: number): string {
+  if (!weeks || !/^\d{4}-\d{2}-\d{2}/.test(date)) return date;
+  const d = new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) + weeks * 7 * 86_400_000);
+  return d.toISOString().slice(0, 10) + date.slice(10);
+}
+
 export function initMail(demo: boolean) {
   const target = demo ? "demo" : "desktop";
   if (mode === target && state !== EMPTY) return;
@@ -321,12 +336,14 @@ export function initMail(demo: boolean) {
     window.addEventListener("pagehide", () => flushOutbox());
   }
   if (demo) {
-    // iPad-Demo: nur, was die iPad-App kann (Uni-Mail, kein Google-Postfach, keine Google-Termine)
+    // iPad-Demo: nur, was die iPad-App kann (Uni-Mail, kein Google-Postfach, keine Google-Termine),
+    // und Mails in die aktuelle Woche gerückt wie die Fristen (currentDemo in app-store.ts)
     const ipad = isIos();
+    const weeks = ipad ? demoWeeks() : 0;
     state = {
       ...EMPTY,
       accounts: ACCOUNTS.filter((a) => !ipad || a.kind !== "google").map((a) => ({ ...a })),
-      messages: MESSAGES.filter((m) => !ipad || m.accountId === "uni").map((m) => ({ ...m })),
+      messages: MESSAGES.filter((m) => !ipad || m.accountId === "uni").map((m) => ({ ...m, date: shiftWeeks(m.date, weeks) })),
       events: ipad ? [] : EVENTS,
       ...persisted(),
     };
