@@ -196,6 +196,7 @@ export function UpdateMenuItem({ className, onDone }: { className: string; onDon
       {state.current && (
         <p className="px-2.5 pb-1 text-[12px] text-muted tabular-nums" title={state.current.message}>
           Version {versionLabel(state.current)}
+          {state.channel === "beta" ? " · Beta" : ""}
         </p>
       )}
     </>

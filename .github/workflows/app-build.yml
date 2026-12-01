@@ -1,6 +1,7 @@
-# Baut bei jedem Push auf main die Mac-App und legt sie ins Release „latest“.
+# Baut bei jedem Push auf main die Mac-App und legt sie ins Release „latest“ (Kanal „Beta“ in der App).
+# Apps im Kanal „Stable“ (Standard) bekommen sie erst, wenn release-stable.yml sie nach „stable“ kopiert.
 # Der Update-Knopf in der App (desktop/lib/updater.js) holt sie von dort.
-# Erstinstallation: https://github.com/rayyanmch/studi-helfer/releases/tag/latest → Ordo-arm64.dmg
+# Testversion: https://github.com/rayyanmch/studi-helfer/releases/tag/latest → Ordo-arm64.dmg
 name: Mac-App bauen
 
 on:
@@ -87,7 +88,7 @@ jobs:
           gh release upload latest latest.json --clobber
           # Bis 21.11. hießen die Dateien Studi-Helfer-arm64.*; ältere Apps lesen den Namen aus latest.json, die alten Dateien können weg.
           for old in Studi-Helfer-arm64.zip Studi-Helfer-arm64.dmg; do gh release delete-asset latest "$old" -y >/dev/null 2>&1 || true; done
-          gh release edit latest --notes "Stand: $(git log -1 --format='%h %s') ($(git log -1 --format=%cI))
+          gh release edit latest --notes "Testversion (Beta), wird bei jedem Push auf main neu gebaut. Stand: $(git log -1 --format='%h %s') ($(git log -1 --format=%cI))
 
-          Erstinstallation: Ordo-arm64.dmg laden, App in „Programme“ ziehen, beim ersten Öffnen Rechtsklick → Öffnen.
-          Danach aktualisiert sich die App über „Check for updates“ im Menü oben links."
+          Für alle anderen: Release „stable“. Wer diese Testversion installiert, stellt in Settings → Updates auf „Beta“,
+          sonst wartet die App auf die nächste freigegebene Fassung."

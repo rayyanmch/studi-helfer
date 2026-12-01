@@ -1,0 +1,85 @@
+# Gibt eine Testversion für alle frei: kopiert App, dmg und latest.json aus dem Release „latest“ (Beta,
+# jeder Push auf main) in das Release „stable“. Apps im Kanal „Stable“ (Standard) holen sich nur diese Fassung,
+# der Download-Knopf der Website zeigt auf die dmg in „stable“.
+#
+# Auslösen: GitHub → Actions → „Stabile Fassung freigeben“ → Run workflow, oder vom Agenten:
+#   gh workflow run release-stable.yml                    # aktuelle Testversion freigeben
+#   gh workflow run release-stable.yml -f sha=<commit>    # nur, wenn die Testversion noch genau dieser Commit ist
+name: Stabile Fassung freigeben
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit (Anfang reicht). Leer = aktuelle Testversion aus „latest“."
+        required: false
+        default: ""
+
+# Eigene Gruppe: In „app-build“ würde ein wartender Build diesen Lauf (oder dieser den Build) verdrängen.
+concurrency:
+  group: release-stable
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      WANT: ${{ inputs.sha }}
+    steps:
+      - name: Warten, bis kein Build mehr hochlädt
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 50); do
+            running=$(gh run list --workflow app-build.yml --status in_progress --json databaseId --jq length)
+            [ "$running" = "0" ] && exit 0
+            echo "Ein Build läuft noch, warte ($i/50) …"
+            sleep 30
+          done
+          echo "::error::Ein Build läuft seit über 25 Minuten. Später noch einmal freigeben."
+          exit 1
+
+      - name: Testversion laden und prüfen
+        run: |
+          set -euo pipefail
+          mkdir dl
+          gh release download latest -D dl -p latest.json -p Ordo-arm64.zip -p Ordo-arm64.dmg
+          sha=$(jq -r .sha dl/latest.json)
+          echo "Testversion: $sha ($(jq -r .message dl/latest.json))"
+          if [ -n "$WANT" ] && [[ "$sha" != "$WANT"* ]]; then
+            echo "::error::Die Testversion ist inzwischen ${sha:0:7}, nicht $WANT. Nichts freigegeben."
+            exit 1
+          fi
+          # Die zip muss genau die Fassung aus latest.json enthalten (nicht halb hochgeladen, nicht schon neuer).
+          inner=$(unzip -p dl/Ordo-arm64.zip 'Ordo.app/Contents/Resources/build-info.json' | jq -r .sha)
+          if [ "$inner" != "$sha" ]; then
+            echo "::error::Die zip enthält ${inner:0:7}, latest.json zeigt ${sha:0:7}. In ein paar Minuten noch einmal versuchen."
+            exit 1
+          fi
+          size=$(stat -c %s dl/Ordo-arm64.zip)
+          [ "$(jq -r .size dl/latest.json)" = "$size" ] || { echo "::error::Größe der zip passt nicht zu latest.json."; exit 1; }
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+
+      - name: Release „stable“ aktualisieren
+        run: |
+          set -euo pipefail
+          cd dl
+          when=$(jq -r .committedAt latest.json)
+          msg=$(jq -r .message latest.json)
+          if ! gh release view stable >/dev/null 2>&1; then
+            gh release create stable --target "$SHA" --latest --title "Ordo" --notes "Wird freigegeben über „Stabile Fassung freigeben“."
+          fi
+          # Erst die App, dann latest.json: So zeigt latest.json nie auf eine Datei, die es noch nicht gibt.
+          gh release upload stable Ordo-arm64.zip Ordo-arm64.dmg --clobber
+          gh release upload stable latest.json --clobber
+          gh release edit stable --latest --notes "Stand: ${SHA:0:7} ${msg} (${when})
+
+          Installieren: Ordo-arm64.dmg laden, App in „Programme“ ziehen und öffnen. Weil die App noch nicht signiert ist,
+          einmal Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“. Danach aktualisiert sich die App selbst."
+          echo "Freigegeben: ${SHA:0:7} ${msg}"

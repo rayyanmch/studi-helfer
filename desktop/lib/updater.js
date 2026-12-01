@@ -1,8 +1,11 @@
-// Update-Knopf für Tester (Rayyan, Mika): holt die neueste Fassung der App von GitHub.
+// Update-Knopf: holt die neueste Fassung der App von GitHub, je nach Kanal.
 //
-// GitHub Actions (.github/workflows/app-build.yml) baut bei jedem Push auf main die App und legt sie in das
-// Release „latest“: Ordo-arm64.zip (das .app) und latest.json (Commit, Zeit, Nachricht).
+// Zwei Kanäle (Wahl in Settings, gespeichert in <App-Daten>/update-channel.json, Standard „stable“):
+//   stable → Release „stable“: nur Fassungen, die Rayyan freigibt (.github/workflows/release-stable.yml)
+//   beta   → Release „latest“: GitHub Actions (app-build.yml) baut bei jedem Push auf main neu (Rayyan, Mika)
+// Beide Releases haben dieselben Dateien: Ordo-arm64.zip (das .app) und latest.json (Commit, Zeit, Nachricht).
 // Die App kennt ihren eigenen Stand aus Resources/build-info.json (schreibt scripts/after-pack.js).
+// Nie zurück auf eine ältere Fassung: Wer von Beta auf Stable wechselt, bleibt, bis Stable neuer ist (`ahead`).
 //
 // Ablauf beim Update: zip herunterladen (mit Fortschritt und Restzeit) → neben das laufende .app entpacken →
 // Stand prüfen → kleines Skript tauscht das .app aus, sobald die App beendet ist, und öffnet sie wieder.
@@ -17,7 +20,10 @@ const { pipeline } = require("node:stream/promises");
 const { Readable, Transform } = require("node:stream");
 
 const REPO = "rayyanmch/studi-helfer";
-const RELEASE = `https://github.com/${REPO}/releases/download/latest`;
+/** Kanal → Release auf GitHub. „latest“ bleibt der Name für Beta, weil ältere Apps genau dort nachsehen. */
+const RELEASE_TAG = { stable: "stable", beta: "latest" };
+const DEFAULT_CHANNEL = "stable";
+const releaseUrl = (channel) => `https://github.com/${REPO}/releases/download/${RELEASE_TAG[channel] ?? RELEASE_TAG[DEFAULT_CHANNEL]}`;
 const AUTO_CHECK_MS = 60 * 60 * 1000; // stündlich nachsehen, solange die App läuft
 // latest.json zuerst über unseren Server (Supabase-Funktion „latest“, docs/telemetry.md): der zählt nur laufende Apps je
 // Stunde, Plattform, Kanal und Version, ohne Kennung oder IP. Leer = wie bisher nur GitHub. Bei Fehler oder nach 5 s
@@ -29,8 +35,10 @@ const PROXY_TIMEOUT_MS = 5_000;
  * @typedef {{ sha: string, committedAt: string, message: string }} BuildInfo
  * @typedef {{
  *   status: "dev" | "idle" | "checking" | "current" | "available" | "downloading" | "installing" | "error",
+ *   channel: "stable" | "beta",
  *   current: BuildInfo | null,
  *   latest: (BuildInfo & { zip: string, size: number }) | null,
+ *   ahead: boolean,
  *   progress: { received: number, total: number, etaSeconds: number | null } | null,
  *   checkedAt: number | null,
  *   message: string | null,
@@ -41,8 +49,10 @@ const PROXY_TIMEOUT_MS = 5_000;
 /** @type {UpdateState} */
 let state = {
   status: "idle",
+  channel: DEFAULT_CHANNEL,
   current: null,
   latest: null,
+  ahead: false, // installierte Fassung ist neuer als die des Kanals (z. B. Beta installiert, Kanal Stable)
   progress: null,
   checkedAt: null,
   message: null,
@@ -79,6 +89,19 @@ function log(msg) {
 }
 
 const PENDING = () => path.join(path.dirname(path.dirname(logFile())), "update-pending.json");
+const CHANNEL_FILE = () => path.join(path.dirname(path.dirname(logFile())), "update-channel.json");
+
+/** Gewählter Kanal; ORDO_UPDATE_CHANNEL nur zum Testen. */
+function readChannel() {
+  const env = process.env.ORDO_UPDATE_CHANNEL;
+  if (env && RELEASE_TAG[env]) return env;
+  try {
+    const { channel } = JSON.parse(fs.readFileSync(CHANNEL_FILE(), "utf8"));
+    return RELEASE_TAG[channel] ? channel : DEFAULT_CHANNEL;
+  } catch {
+    return DEFAULT_CHANNEL;
+  }
+}
 
 function setState(patch) {
   state = { ...state, ...patch };
@@ -114,7 +137,7 @@ async function fetchLatestViaProxy() {
   try {
     const url = new URL(base);
     url.searchParams.set("platform", "mac");
-    url.searchParams.set("channel", "latest");
+    url.searchParams.set("channel", state.channel);
     url.searchParams.set("version", state.current?.sha?.slice(0, 7) || "dev");
     const res = await fetch(url, { signal: AbortSignal.timeout(PROXY_TIMEOUT_MS), headers: { "cache-control": "no-cache" } });
     if (!res.ok) throw new Error(`answered ${res.status}`);
@@ -131,10 +154,12 @@ async function fetchLatestViaProxy() {
 async function fetchLatest({ direct = false } = {}) {
   const viaProxy = direct ? null : await fetchLatestViaProxy();
   if (viaProxy && typeof viaProxy.zip === "string" && /^[\w.-]+\.zip$/.test(viaProxy.zip)) return viaProxy;
-  const res = await fetch(`${RELEASE}/latest.json?t=${Date.now()}`, {
+  const res = await fetch(`${releaseUrl(state.channel)}/latest.json?t=${Date.now()}`, {
     signal: AbortSignal.timeout(15_000),
     headers: { "cache-control": "no-cache" },
   });
+  // Noch keine freigegebene Fassung: dann gibt es für Stable schlicht nichts Neueres.
+  if (res.status === 404 && state.channel === "stable") return null;
   if (res.status === 404) throw new Error("No build on GitHub yet.");
   if (!res.ok) throw new Error(`GitHub answered ${res.status}.`);
   const latest = await res.json();
@@ -165,10 +190,11 @@ async function check({ manual = true } = {}) {
     setState({ status: "checking", manual, message: null });
     try {
       const latest = await fetchLatest();
-      const newer = isNewer(latest, state.current);
+      const newer = latest ? isNewer(latest, state.current) : false;
       setState({
         status: newer ? "available" : "current",
         latest,
+        ahead: Boolean(latest && state.current && latest.sha !== state.current.sha && !newer),
         checkedAt: Date.now(),
       });
     } catch (e) {
@@ -232,12 +258,12 @@ async function fetchBuild(tmp, staging) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const latest = await fetchLatest({ direct: true });
-      if (!isNewer(latest, state.current)) return { upToDate: true };
+      if (!latest || !isNewer(latest, state.current)) return { upToDate: true };
       setState({ latest, status: "downloading", progress: { received: 0, total: latest.size || 0, etaSeconds: null } });
       log(`Versuch ${attempt}: lade ${latest.sha.slice(0, 7)} (${latest.size} Bytes)`);
       const zip = path.join(tmp, latest.zip);
       fs.rmSync(zip, { force: true });
-      await download(`${RELEASE}/${latest.zip}?t=${Date.now()}`, zip, latest.size);
+      await download(`${releaseUrl(state.channel)}/${latest.zip}?t=${Date.now()}`, zip, latest.size);
 
       setState({ status: "installing", progress: null });
       fs.rmSync(staging, { recursive: true, force: true });
@@ -356,6 +382,23 @@ rm -rf "$STAGING"
   }
 }
 
+/** Kanal wechseln, merken und sofort im neuen Kanal nachsehen. */
+async function setChannel(channel) {
+  if (!RELEASE_TAG[channel]) return state;
+  if (state.status === "downloading" || state.status === "installing") return state;
+  try {
+    fs.mkdirSync(path.dirname(CHANNEL_FILE()), { recursive: true });
+    fs.writeFileSync(CHANNEL_FILE(), JSON.stringify({ channel }));
+  } catch (e) {
+    log(`Kanal nicht gespeichert: ${e.message}`);
+  }
+  log(`Kanal: ${channel}`);
+  setState({ channel, latest: null, ahead: false, message: null, status: state.status === "dev" ? "dev" : "idle" });
+  if (state.status === "dev") return state;
+  await busy; // eine laufende Prüfung im alten Kanal zu Ende laufen lassen, dann neu
+  return check({ manual: false });
+}
+
 /**
  * IPC-Kanäle anmelden und automatisch nachsehen.
  * @param {(channel: string, fn: (...args: any[]) => any) => void} handle main.js-Helfer (prüft den Absender)
@@ -364,6 +407,7 @@ rm -rf "$STAGING"
 function register(handle, windows) {
   getWindows = () => [...windows()];
   state.current = app.isPackaged ? readBuildInfo() : null;
+  state.channel = readChannel();
   if (!app.isPackaged) state.status = "dev";
   try {
     const pending = JSON.parse(fs.readFileSync(PENDING(), "utf8"));
@@ -380,6 +424,7 @@ function register(handle, windows) {
   handle("studi:getUpdateState", () => state);
   handle("studi:checkForUpdate", () => check({ manual: true }));
   handle("studi:installUpdate", () => install());
+  handle("studi:setUpdateChannel", (channel) => setChannel(channel));
   if (app.isPackaged) {
     setTimeout(() => check({ manual: false }), 15_000).unref();
     setInterval(() => {
@@ -388,4 +433,4 @@ function register(handle, windows) {
   }
 }
 
-module.exports = { register, check, install };
+module.exports = { register, check, install, setChannel };

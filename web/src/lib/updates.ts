@@ -12,11 +12,18 @@ export interface BuildInfo {
   message: string; // erste Zeile der Commit-Nachricht (deutsch)
 }
 
+/** stable = nur freigegebene Fassungen (Standard), beta = jeder Push auf main */
+export type UpdateChannel = "stable" | "beta";
+
 export interface UpdateState {
   /** dev = Entwicklung (npm start), dort kommt der neue Stand per git */
   status: "dev" | "idle" | "checking" | "current" | "available" | "downloading" | "installing" | "error";
+  /** fehlt in Fassungen vor dem Kanal (dort gab es nur Beta) */
+  channel?: UpdateChannel;
   current: BuildInfo | null;
   latest: (BuildInfo & { zip: string; size: number }) | null;
+  /** installierte Fassung ist neuer als die des Kanals (Beta installiert, Kanal Stable): kein Update, bis Stable aufholt */
+  ahead?: boolean;
   progress: { received: number; total: number; etaSeconds: number | null } | null;
   checkedAt: number | null;
   /** Fehlertext (englisch), auch bei "available", wenn der Download abbrach */
@@ -30,6 +37,8 @@ export interface UpdateApi {
   check(): Promise<UpdateState>;
   /** Lädt, tauscht das .app aus und startet die App neu. */
   install(): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  /** Kanal wechseln und sofort nachsehen; fehlt in Fassungen vor dem Kanal */
+  setChannel?(channel: UpdateChannel): Promise<UpdateState>;
   onState(callback: (state: UpdateState) => void): () => void;
 }
 

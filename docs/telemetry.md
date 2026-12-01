@@ -26,7 +26,7 @@ Ansichten in `stats`: laufende Apps pro Stunde/Tag, Versionen der letzten 7 Tage
 
 ### Funktionen (Edge Functions, ohne Anmeldung, CORS wie die anderen)
 
-- `GET /functions/v1/latest?platform=mac&channel=latest&version=<commit>` → liefert `latest.json` des GitHub-Release „latest“ unverändert (Zwischenspeicher 5 min). Zählt dabei nur `(Stunde, Plattform, Kanal, Version)` hoch. Keine IP, kein User-Agent, keine Kennung gespeichert. GitHub nicht erreichbar → 502, die App fällt auf GitHub direkt zurück.
+- `GET /functions/v1/latest?platform=mac&channel=stable|beta&version=<commit>` → liefert `latest.json` des passenden GitHub-Release unverändert (Zwischenspeicher 5 min je Release): `stable` → Release „stable“ (freigegebene Fassungen, Standard in der App), sonst → Release „latest“ (Beta; Apps vor dem Kanal schicken `latest`). Zählt dabei nur `(Stunde, Plattform, Kanal, Version)` hoch. Keine IP, kein User-Agent, keine Kennung gespeichert. GitHub nicht erreichbar → 502, die App fällt auf GitHub direkt zurück.
 - `POST /functions/v1/events` mit `{ installId, app: { version, platform: "mac"|"ipad", os, uni }, events: [{ kind, at, props }] }` → `{ ok: true, accepted }`. Prüft und verwirft alles außerhalb der Listen unten (unbekannte Art → Ereignis weg, unbekannte Eigenschaft → Eigenschaft weg). Grenzen: 100 Ereignisse je Aufruf, 2000 je Kennung und Tag (`429 rate_limited`), `at` höchstens 7 Tage alt und nicht in der Zukunft (+10 min). `installId` = UUID v4.
 - `DELETE /functions/v1/events` mit `{ installId }` → `{ ok: true, deleted }`: löscht Kennung, Ereignisse (Tagessummen bleiben, sie enthalten keine Kennung).
 

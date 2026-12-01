@@ -15,6 +15,7 @@ import { deviceWord, isIos } from "@/lib/platform";
 import { studyAvailable } from "@/lib/study";
 import { PRIVACY_URL } from "@/lib/links";
 import { setConsent, telemetrySupported, useTelemetryConsent } from "@/lib/telemetry";
+import { getUpdater, useUpdate, type UpdateChannel } from "@/lib/updates";
 
 const EVERY: [SyncEvery, string][] = [
   ["30m", "Every 30 minutes"],
@@ -123,6 +124,7 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
                 <Toggle on={app.launchAtLogin} onChange={(on) => void store.setLaunchAtLogin(on)} disabled={!desktop} />
               </Row>
             )}
+            {!ios && <UpdateChannelRow />}
             <Row label="Folder" hint={`Your files are in ${folderPlace(app.targetDir)}.`}>
               <Button onClick={() => store.revealFile(app.targetPath ?? undefined)} disabled={!desktop}>
                 <FolderOpen size={14} aria-hidden /> {ios ? "Show in Files" : "Show in Finder"}
@@ -253,6 +255,35 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
       </span>
       {children}
     </div>
+  );
+}
+
+/** Update-Kanal (nur fertige Mac-App): Stable = freigegebene Fassungen, Beta = jeder Push auf main. */
+function UpdateChannelRow() {
+  const update = useUpdate();
+  const updater = getUpdater();
+  if (!update || update.status === "dev" || !updater?.setChannel) return null;
+  const channel: UpdateChannel = update.channel ?? "beta";
+  const busy = update.status === "downloading" || update.status === "installing";
+  const hint =
+    channel === "beta"
+      ? "Every change right away. Can have bugs."
+      : update.ahead
+        ? "You’re on a newer test version until the next release."
+        : "Only versions we’ve released.";
+  return (
+    <Row label="Updates" hint={hint}>
+      <select
+        value={channel}
+        onChange={(e) => void updater.setChannel?.(e.target.value as UpdateChannel)}
+        disabled={busy}
+        aria-label="Update channel"
+        className="h-8 rounded-lg bg-surface px-2 shadow-[inset_0_0_0_1px_var(--line)] outline-none"
+      >
+        <option value="stable">Stable</option>
+        <option value="beta">Beta</option>
+      </select>
+    </Row>
   );
 }
 

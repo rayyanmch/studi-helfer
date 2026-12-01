@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld("studi", {
     getState: call("studi:getUpdateState"),
     check: call("studi:checkForUpdate"),
     install: call("studi:installUpdate"),
+    setChannel: call("studi:setUpdateChannel"),
     onState(callback) {
       const listener = (_event, state) => callback(state);
       ipcRenderer.on("studi:updateState", listener);
