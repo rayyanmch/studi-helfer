@@ -213,7 +213,7 @@ async function callProvider(provider, model, req, timeoutMs) {
       { role: 'user', content: `${req.input}\n\n---\n${req.prompt}` },
     ],
     response_format: { type: 'json_schema', json_schema: { name: 'study_aids', schema: req.schema, ...(p.strict ? { strict: true } : {}) } },
-    max_tokens: 16000,
+    max_tokens: 32000, // Denk-Token zählen bei denkenden Modellen mit
   };
   const res = await fetch(`${p.base}/chat/completions`, {
     method: 'POST',
@@ -226,7 +226,10 @@ async function callProvider(provider, model, req, timeoutMs) {
   const j = JSON.parse(text);
   const choice = j.choices?.[0];
   let data;
-  try { data = JSON.parse(choice?.message?.content ?? ''); } catch {
+  // Denkende Modelle (z. B. Mistral Large 4) liefern content als Liste [{type:'thinking'}, {type:'text'}]: nur den Text nehmen
+  const raw = choice?.message?.content;
+  const content = Array.isArray(raw) ? raw.filter((x) => x?.type === 'text').map((x) => x.text ?? '').join('') : raw;
+  try { data = JSON.parse(content ?? ''); } catch {
     const e = new Error(`${provider}: answer is not valid JSON (finish_reason ${choice?.finish_reason})`); e.failure_class = 'format';
     e.model = `${provider}:${j.model}`; e.usage = { input_tokens: j.usage?.prompt_tokens ?? 0, output_tokens: j.usage?.completion_tokens ?? 0 }; throw e;
   }
