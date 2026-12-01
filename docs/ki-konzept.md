@@ -124,6 +124,14 @@ Seit dem 02.12. gemessen: Haiku 5.5 „xhigh“ schreibt Klausur-Spickzettel bes
 - **Klausurmodus** gibt vor allem mehr „bis morgen früh“ statt mehr „sofort“: Der extremste Klausurmonat kostet dann ~2,90 € statt ~5,30 € (`pricing.mjs --haiku-night`).
 - Spickzettel über ~95 000 Token Material (große Kurse) laufen nachts mit Sonnet im Batch, weil Haiku über 100 000 Token das Fünffache kostet; alternativ das Material auf die prüfungsrelevanten Wochen kürzen.
 
+### OpenAI gpt-6.1-terra für „sofort“ (Test 02.12., über die API)
+
+terra zählt deutsches Material mit ~45 % weniger Token als Claude und denkt kaum. Ergebnisse gegen Sonnet 5.5 (high), faire Regel:
+- **Einseiter:** 20 Siege : 19 Niederlagen, Fehler **2:12** → gleichwertig, viel genauer; **2,4 ct$ statt 9 ct$** sofort, 32 s.
+- **Klausur-Spickzettel:** 4 : 6, Fehler **0:5** → nicht unterscheidbar (5 Kurse); **7 ct$ statt 37 ct$**, 55 s.
+- **Lernzettel:** erzeugt (3,7 ct$ statt 17 ct$, 61 s), Bewertung offen (Nutzungslimit).
+Damit ist terra der stärkste Kandidat für „sofort“ (ein Viertel bis Fünftel der Sonnet-Kosten bei gleicher Wartezeit). Nachteil: zweiter Anbieter (Vertrag, Datenschutzerklärung, EU-Verarbeitung nur über OpenAI-Vertrieb, +10 %). Offen: Lernzettel bewerten, Spickzettel an mehr Kursen.
+
 ## 6. Wartezeiten
 
 | Was | Wie lange | Wartet der Studi? |
