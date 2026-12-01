@@ -77,6 +77,14 @@
     "ovh:Qwen3.5-397B-A17B": {
       "in": 0.71,
       "out": 4.25
+    },
+    "mistral:mistral-medium-2604": {
+      "in": 1.5,
+      "out": 7.5
+    },
+    "mistral:mistral-medium-3-5": {
+      "in": 1.5,
+      "out": 7.5
     }
   },
   "harness_paths": [
