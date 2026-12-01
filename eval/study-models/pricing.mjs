@@ -246,7 +246,7 @@ function twoTier(pBasis, pPlus) {
   return { avg: avgRev - avgCost, avgRev, avgCost, per, worst, worstLecture, basisWorst };
 }
 console.log('\nZwei Abos (Basis / Plus), Rest je Abonnent und Semester; Wechsel nach CHOICE:');
-for (const [b, p] of [[2.99, 6.99], [2.99, 7.99], [3.99, 7.99], [3.49, 7.49], [1.99, 6.99]]) {
+for (const [b, p] of [[2.99, 6.99], [2.99, 7.99], [2.99, 8.99], [3.99, 7.99], [3.49, 7.49]]) {
   const r = twoTier(b, p);
   console.log(`  Basis ${b.toFixed(2)} € / Plus ${p.toFixed(2)} €: Schnitt ${r.avgRev.toFixed(2)} − ${r.avgCost.toFixed(2)} = ${r.avg.toFixed(2)} € | ${Object.entries(r.per).map(([k, v]) => `${k} ${v >= 0 ? '+' : ''}${v.toFixed(2)}`).join(' | ')} | schlimmster Monat Plus ${r.worst.toFixed(2)} € (Vorlesung ${r.worstLecture.toFixed(2)} €), Basis schlimmstens ${r.basisWorst.toFixed(2)} €`);
 }
