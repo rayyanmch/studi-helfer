@@ -22,8 +22,8 @@ Kein großer Betrag auf einmal; billige KI im kleinen, teure im großen Abo. Dur
 | Übungsblatt-Hilfen | ✓ | ✓ |
 | Wann fertig | im Hintergrund (meist < 1 h) | dazu „Jetzt auswerten“ sofort |
 | Wochen-Einseiter je Modul | – | ✓ automatisch (bis 6 Module, solange gelesen) |
-| Lernzettel, Klausur-Spickzettel | – | ✓ 8 sofort im Monat, danach „bis morgen früh“, höchstens 20 |
-| Klausurmodus (4 Wochen vor den Klausuren) | – | 16 sofort, höchstens 30 |
+| Lernzettel, Klausur-Spickzettel | – | ✓ 8 sofort (Sonnet) im Monat, dazu „bis morgen früh“ (Haiku, ein Fünftel der Kosten), höchstens 30 |
+| Klausurmodus (4 Wochen vor den Klausuren) | – | mehr „bis morgen früh“ (z. B. 40); sofort bleibt bei 8–12 |
 | KI-Kosten für uns (fleißig / schlimmster Fall) | ~0,8 € / ~1,1 € im Monat | ~1,9 € / ~5,3 € im Monat |
 | Netto für uns | 2,14 € | 6,43 € |
 
@@ -37,7 +37,7 @@ ILIAS-Abruf, Fristen, Kalender, Stundenplan, Mail, Mensa, Places und Abgleich ko
 
 **Andere Preise** (Rest je Semester): 2,99/6,99 € → 10,98 € (teuerster Klausurmonat −0,31 €); 2,99/7,99 € → 12,17 € (+0,41 €); 3,99/7,99 € → 14,94 €. 2,99 € hält die Einstiegshürde niedrig; 8,99 € liegt unter Quizlet Plus (9,99 €) und StudySmarter Premium.
 
-**Woher der schlimmste Fall von ~5,30 € im Monat kommt:** ein extremer Nutzer im Klausurmonat, der 10 Lernzettel und 10 Klausur-Spickzettel macht (16 sofort, 4 nachts). Davon Spickzettel 3,30 €, Lernzettel 1,73 €, neue Dateien nur 0,26 €. Ein Klausur-Spickzettel liest das ganze Material aller Wochen (~75 000 Token) und Sonnet schreibt ~25 000 Token → ~40 ct$ (≈ 0,37 €) je Stück; er ist die teuerste Einzelaktion. Früher lag der Höchstwert niedriger (~3,50 €), weil die Credits Blätter auf ~1,40 € im Monat deckelten; Plus erlaubt ohne Zähler mehr. Ein normaler Plus-Monat kostet ~1,90 € (Klausurmonat ~2,80 €). Wer die Spitze senken will: Klausurmodus 12 sofort / höchstens 20 (→ 4,74 €) oder ohne Klausurmodus (→ 4,18 €); oder Spickzettel standardmäßig „bis morgen früh“ (halber Preis).
+**Woher der schlimmste Fall von ~5,30 € im Monat kommt:** ein extremer Nutzer im Klausurmonat, der 10 Lernzettel und 10 Klausur-Spickzettel macht (16 sofort, 4 nachts). Davon Spickzettel 3,30 €, Lernzettel 1,73 €, neue Dateien nur 0,26 €. Ein Klausur-Spickzettel liest das ganze Material aller Wochen (~75 000 Token) und Sonnet schreibt ~25 000 Token → ~40 ct$ (≈ 0,37 €) je Stück; er ist die teuerste Einzelaktion. Früher lag der Höchstwert niedriger (~3,50 €), weil die Credits Blätter auf ~1,40 € im Monat deckelten; Plus erlaubt ohne Zähler mehr. Ein normaler Plus-Monat kostet ~1,90 € (Klausurmonat ~2,80 €). **Neu (02.12.):** „Bis morgen früh“ läuft mit Haiku „xhigh“ (Spickzettel 10:0 gegen Sonnet, ein Fünftel bis Zehntel der Kosten). Gibt der Klausurmodus 8 sofort und den Rest „bis morgen früh“, kostet der extremste Klausurmonat ~2,90 € statt ~5,30 € (Rest bei 8,99 €: +3,50 €).
 
 **Optional:** Testphase Plus 1 Woche gratis (Apple-Einführungsangebot, kostet je Tester ~0,60 €); Jahresabo mit monatlicher Zahlung (Apple, seit 2026) mit kleinem Rabatt, damit niemand in der Pause kündigt.
 

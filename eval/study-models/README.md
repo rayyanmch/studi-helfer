@@ -67,3 +67,7 @@ node eval/study-models/costs.mjs
 - Claude Code muss angemeldet sein (`claude auth login`); läuft die Anmeldung ab, schlagen Kandidat und Richter mit `no_ai` fehl.
 - Claude Code liest lange Eingaben ein zweites Mal aus dem Cache (Antwortformat); `costs.mjs` zieht das ab, `decide.mjs` zeigt die Claude-Code-Abrechnung.
 - Lücke: Der Richter sieht bei Übungsblättern die Vorlesungsliste nicht, die das Modell für „Read up“ bekommt.
+
+## Faire Auswertung (seit 02.12.)
+
+`node eval/study-models/fairness.mjs` liest alle Läufe beider Dateisätze und Blatt-Tests in beiden Reihenfolgen und zeigt die Siegquote unter den entschiedenen Urteilen (mit 95-%-Bereich) und das Fehlerverhältnis. Gleichwertig = gewinnt mindestens die Hälfte und macht höchstens ~15 % mehr Fehler. Grund: Der Richter sagt fast nie „gleich“, deshalb landen gleich gute Fassungen bei ~50 % „gleich gut oder besser“ (die frühere 70-%-Regel verlangte „deutlich besser“). Blatt-Tests: `sheet-eval.mjs` mit `--flow .claude/hillclimb/sheet-models` (Einseiter), `exam-full` (Klausur-Spickzettel), `study-sheets` (Lernzettel); `--flow` und Ordner immer als zwei Argumente angeben (zsh teilt `$VAR` nicht auf).

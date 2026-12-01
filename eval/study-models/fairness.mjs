@@ -38,6 +38,6 @@ line('  Mistral Large 4 – alle', fileVerdicts(['study-models'], 'v7', () => tr
 console.log('\nWochen-Einseiter gegen Sonnet 5.5 (high):');
 for (const [v, name] of [['v2', 'Haiku high'], ['v4', 'Haiku xhigh'], ['v3', 'Sonnet aus Auswertungen'], ['v5', 'Sonnet medium'], ['v6', 'Sonnet low']]) line(`  ${name}`, sheetVerdicts('sheet-models', v));
 console.log('\nKlausur-Spickzettel gegen Sonnet 5.5 (high, voller Text):');
-for (const [v, name] of [['v2', 'Sonnet aus Auswertungen'], ['v3', 'Sonnet medium'], ['v4', 'Sonnet low']]) line(`  ${name}`, sheetVerdicts('exam-full', v));
+for (const [v, name] of [['v2', 'Sonnet aus Auswertungen'], ['v3', 'Sonnet medium'], ['v4', 'Sonnet low'], ['v5', 'Haiku xhigh']]) line(`  ${name}`, sheetVerdicts('exam-full', v));
 console.log('\nLernzettel gegen Sonnet 5.5 (high):');
-for (const [v, name] of [['v1', 'Sonnet medium'], ['v2', 'Sonnet low']]) line(`  ${name}`, sheetVerdicts('study-sheets', v));
+for (const [v, name] of [['v1', 'Sonnet medium'], ['v2', 'Sonnet low'], ['v3', 'Haiku xhigh']]) line(`  ${name}`, sheetVerdicts('study-sheets', v));

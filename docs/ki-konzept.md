@@ -5,7 +5,7 @@ Stand 2026-12-02. Grundlage: Blindtests mit echten Dateien aus Rayyans Semester 
 ## Kurzfassung
 
 1. **Niemand wartet auf das meiste.** Neue Dateien und Wochen-Einseiter laufen als Batch-Auftrag (halber Preis, laut Anthropic meist unter 1 h). Nur „Jetzt auswerten“, Lernzettel und Spickzettel laufen sofort mit Sonnet (25 s bis gut 2 min). Aufträge statt direkter Anfragen sind ohnehin nötig, weil Supabase nach 150/400 s abbricht.
-2. **Feste Regeln statt 20/80-Mischung.** Übungsblätter → Haiku 5.5 „xhigh“ (~0,8 ct$), sonstiger Lernstoff → Haiku 5.5 „max“ (~1,6 ct$), Wochen-Einseiter → Haiku 5.5 „xhigh“ (~1,5 ct$), Lernzettel und Spickzettel → Sonnet 5.5 mit vollem Text. Jede Regel steht beim Auftrag (`route`), also so leicht nachzuverfolgen wie ein einziges Modell.
+2. **Feste Regeln statt 20/80-Mischung.** Übungsblätter → Haiku 5.5 „xhigh“ (~0,8 ct$), sonstiger Lernstoff → Haiku 5.5 „max“ (~1,6 ct$), Wochen-Einseiter → Haiku 5.5 „xhigh“ (~1,5 ct$). Lernzettel und Spickzettel auf zwei Wegen: **„sofort“** mit Sonnet 5.5 (1–2 min) oder **„bis morgen früh“** mit Haiku 5.5 „xhigh“ im Batch (ein Fünftel bis Zehntel der Kosten). Jede Regel steht beim Auftrag (`route`), also so leicht nachzuverfolgen wie ein einziges Modell.
 3. **Belege.** Haiku „max“ ist über 40 echte Dateien (2 Sätze) und beide Richter-Reihenfolgen in **85 %** gleich gut oder besser als Sonnet, ohne Softwaretechnik in **95 %**, mit weniger Fehlern. Am zweiten Satz (20 neue Dateien) 38 von 40 Urteilen. Übungsblätter mit „xhigh“: 18/20, halb so viele Fehler wie Sonnet. Einseiter mit Haiku „xhigh“: 26 Siege zu 13 Niederlagen bei gleich vielen Fehlern (faire Regel, Abschnitt 4).
 4. **Kosten (KI je Studi und Monat):** fleißig heute 6,27 € → mit Batch 3,66 € → **mit den Regeln 2,17 €**; mäßig 1,47 €.
 5. **Preis:** siehe `docs/abo-modelle.md` (Entwurf: Basis 2,99 €, Plus 8,99 €; ~14 € Rest je Abonnent und Semester).
@@ -70,8 +70,8 @@ Eine zufällige Aufteilung (z. B. 20 % Sonnet, 80 % Haiku) mischt nur die Qualit
 | Ergebnis fällt durch die Formprüfung / Zeitüberschreitung | einmal mit **Sonnet** wiederholen | Sicherheitsnetz | ~2,8 |
 | „Jetzt auswerten“ | **Sonnet 5.5 sofort** | ~25 s statt 4–8 min | ~5,6 |
 | Wochen-Einseiter | **Haiku 5.5 „xhigh“, voller Text, Batch** (~3 min, nachts egal) | an 20 Wochen 26 Siege : 13 Niederlagen, Fehler 12:10 → gleichwertig oder besser (Mathe 9/10, Softwaretechnik 3/8); Haiku „max“ 15 min und teurer; Sonnet „medium“ gleich gut, nicht billiger; aus Auswertungen 3/12 | ~1,5 (Sonnet 4,5) |
-| Lernzettel | Sonnet 5.5 sofort | Qualität sichtbar | ~21 |
-| Klausur-Spickzettel | **Sonnet 5.5 sofort, voller Text** (bis 220 000 Zeichen, wie heute) | aus Auswertungen 1/6, Fehler 8:2; Haiku „max“ mit vollem Text über 25 min je Stück (Zeitlimit), unbrauchbar | ~40 (26–59) |
+| Lernzettel | **sofort:** Sonnet 5.5; **bis morgen früh:** Haiku 5.5 „xhigh“, Batch | Haiku: 5 Siege : 7 Niederlagen, aber ein Drittel der Fehler (6:19), deckt etwas weniger ab (6 Fälle, noch nicht unterscheidbar) | ~17–21 sofort / ~1,9 nachts |
+| Klausur-Spickzettel | **sofort:** Sonnet 5.5, voller Text; **bis morgen früh:** Haiku 5.5 „xhigh“, wenn das Material unter ~95 000 Token liegt (sonst Sonnet im Batch) | Haiku „xhigh“: 10 Siege : 0 Niederlagen, Fehler 2:5, aber ~13 min; über 100 000 Token kostet Haiku das Fünffache (dann so teuer wie Sonnet); Haiku „max“ über 25 min; aus Auswertungen 1/6 | ~37 sofort / ~3,5 nachts (Sonnet nachts ~18) |
 
 Softwaretechnik (englische Folien) war im ersten Satz schwach für Haiku (3/10), im zweiten stark (8/10); zusammen 11/20 bei gleich vielen Fehlern (13:15). **Mistral** (EU) fällt durch: Medium 3.5 verlor alle 40 Urteile (83:24 Fehler), Large 4 (nach Freischaltung getestet, denkt vor der Antwort) war in 7 von 40 Urteilen gleich gut (Fehler 21:14 in der ersten Reihenfolge). Ein EU-Anbieter bringt also keine brauchbare Alternative. Ein Teil der Niederlagen kommt von einer Lücke des Richters (unten). Keine Sonderregel, aber im Betrieb beobachten.
 
@@ -115,6 +115,15 @@ Credits je Aktion richten sich nach der Materialmenge (vorher angezeigt), damit 
 - **Höchstkosten je Abo (alles ausgereizt):** 80 Dateien (1,19 €) + Einseiter für 5 Module (0,90 €) + 31 Credits (1,42 €) = **~3,51 €** bei 3,56 € netto, also ±0. Mit Einseitern für 6 Module wären es 3,69 € (−0,13 €), deshalb die Grenze 5. Wer gesparte Credits im Klausurmonat auf einmal ausgibt, kostet in dem Monat bis ~4,90 €, im Mittel über zwei Monate bleibt es bei ~3,5 €.
 - **4,99 € im App Store** = 3,56 € netto (−19 % USt, −15 % Apple). Übrig bleiben beim mäßigen Nutzer ~1,90 €, beim fleißigen ~0,75 €, beim Höchstfall ~0 €. Das alte Ziel „5 € Abo, höchstens 2 € KI“ erreicht der Durchschnitt; Vielnutzer zahlen über Pakete. Die frühere Empfehlung 7,99 € (docs/ki-kosten.md) galt für Sonnet bei allen Dateien und ist damit überholt.
 
+### Blätter auf Klick: „sofort“ oder „bis morgen früh“
+
+Seit dem 02.12. gemessen: Haiku 5.5 „xhigh“ schreibt Klausur-Spickzettel besser als Sonnet (10:0) und Lernzettel mit viel weniger Fehlern, braucht dafür aber 4–13 Minuten. Deshalb zwei Wege in der App:
+
+- **Sofort** (Sonnet, 1–2 min): für den Moment, in dem man jetzt lernen will. Im Plus-Abo 8 im Monat.
+- **Bis morgen früh** (Haiku im Batch, meist schon nach 15–60 min fertig, Mitteilung): ein Fünftel bis Zehntel der Kosten, deshalb großzügig (z. B. bis 30 im Monat).
+- **Klausurmodus** gibt vor allem mehr „bis morgen früh“ statt mehr „sofort“: Der extremste Klausurmonat kostet dann ~2,90 € statt ~5,30 € (`pricing.mjs --haiku-night`).
+- Spickzettel über ~95 000 Token Material (große Kurse) laufen nachts mit Sonnet im Batch, weil Haiku über 100 000 Token das Fünffache kostet; alternativ das Material auf die prüfungsrelevanten Wochen kürzen.
+
 ## 6. Wartezeiten
 
 | Was | Wie lange | Wartet der Studi? |
@@ -123,7 +132,7 @@ Credits je Aktion richten sich nach der Materialmenge (vorher angezeigt), damit 
 | Wochen-Einseiter | nachts erzeugt | nein, morgens fertig |
 | „Jetzt auswerten“ | ~25 s (Sonnet) | ja, mit Fortschritt |
 | Lernzettel | 1–1,5 min (Sonnet) | ja, App bleibt bedienbar |
-| Klausur-Spickzettel | 1,5–4 min (Sonnet; Mathe am längsten) oder „bis morgen früh“ | ja / nein |
+| Klausur-Spickzettel / Lernzettel | sofort 1–4 min (Sonnet) oder „bis morgen früh“ (Haiku, meist 15–60 min) | ja / nein |
 
 Wer Folien am Vormittag bekommt und abends lernt, wartet nie. Wer direkt nach dem Hochladen lernen will, drückt „Jetzt“ (1 Credit).
 
