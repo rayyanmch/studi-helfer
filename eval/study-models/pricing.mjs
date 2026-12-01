@@ -16,7 +16,7 @@ const EUR = (ctUsd) => ctUsd / 100 / 1.0894;
 const net = (priceEur) => (priceEur / 1.19) * 0.85;
 
 // Kosten je Aktion in ct$ (gemessen)
-const C = { lecture: 1.62, sheet: 0.81, week: 4.52, lzNow: 21, lzNight: 10.5, szNow: 40, szNight: 20 };
+const C = { lecture: 1.62, sheet: 0.81, week: 1.45, lzNow: 21, lzNight: 10.5, szNow: 40, szNight: 20 }; // Einseiter: Haiku xhigh im Batch (vorher Sonnet 4,52)
 
 // Semester: 4 Vorlesungsmonate, 1 Klausurmonat, 1 Pause
 const MONTHS = ['lecture', 'lecture', 'lecture', 'lecture', 'exam', 'break'];

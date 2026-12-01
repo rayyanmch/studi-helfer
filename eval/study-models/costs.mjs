@@ -62,8 +62,8 @@ const SPICK = ct('exam sonnet (voller Text)'); // Klausur-Spickzettel auf Klick:
 const SCEN = {
   'A heute: alles Sonnet sofort': { summary: ct('summary sonnet'), help: ct('help sonnet'), week: ct('week sonnet'), exam: SPICK },
   'B Sonnet, Hintergrund per Batch': { summary: ct('summary sonnet', 1), help: ct('help sonnet', 1), week: ct('week sonnet', 1), exam: SPICK },
-  'R Regeln (Blatt Haiku xhigh, Lernstoff Haiku max, Einseiter Sonnet)': { summary: ct('summary haiku-max', 1), help: ct('help haiku-xhigh', 1), week: ct('week sonnet', 1), exam: SPICK },
-  'R2 wie R, Einseiter Haiku xhigh (knapp durchgefallen)': { summary: ct('summary haiku-max', 1), help: ct('help haiku-xhigh', 1), week: ct('week haiku-xhigh', 1), exam: SPICK },
+  'R Regeln (Blatt Haiku xhigh, Lernstoff Haiku max, Einseiter Haiku xhigh)': { summary: ct('summary haiku-max', 1), help: ct('help haiku-xhigh', 1), week: ct('week haiku-xhigh', 1), exam: SPICK },
+  'R0 wie R, aber Einseiter Sonnet (Stand vor der fairen Regel)': { summary: ct('summary haiku-max', 1), help: ct('help haiku-xhigh', 1), week: ct('week sonnet', 1), exam: SPICK },
 };
 console.log(`\nJe Aufgabe in ct$ (Lernzettel immer Sonnet sofort ${LERNZETTEL} ct$, Spickzettel Sonnet sofort aus vollem Text):`);
 for (const [name, s] of Object.entries(SCEN)) console.log(`  ${name.padEnd(64)} Datei ${s.summary.toFixed(2)}  Blatt ${s.help.toFixed(2)}  Einseiter ${s.week.toFixed(2)}  Spickzettel ${s.exam.toFixed(1)}`);
