@@ -100,3 +100,23 @@ Rayyan nutzt die App selbst nicht regelmäßig; die Zahlen oben „wie Rayyan“
 - Weitere Hebel (noch messen): Merkzettel aus den gespeicherten Auswertungen statt aus dem ganzen Dateitext (Eingabe ~−65 %, Einseiter ~3 statt 5 ct$), Lösungen/Begleittexte nicht automatisch auswerten (~−0,30 €).
 - Vergleich: StudySmarter/Vaia Premium 9,99 € im Monat (DE-App-Store, Stand 2025), Studo Pro 4,99 € (ohne KI-Erzeugung).
 - **Empfehlung:** 7,99 € im Monat oder 49,99 € pro Semester; automatisch Karteikarten zu allen Dateien und je Modul ein Einseiter pro Woche (nachts), Spickzettel und mehrseitige Lernzettel über Credits, Credit-Pakete für Klausurphasen. Weniger fleißige Nutzer bringen deutlich mehr Rest.
+
+## Andere Anbieter (Preise von den offiziellen Seiten, 01.12.2026)
+
+Gerechnet mit unserem gemessenen Verbrauch (Datei 10 400 Token rein / 4 000 raus; Einseiter 33 500 / 3 000; Spickzettel 120 000 / 6 500), Dateien und Wochen-Einseiter per Batch. Andere Tokenizer zählen deutschen Text eher mit weniger Token als Claude → ihre Kosten eher etwas niedriger.
+
+| Modell | Preis je 1 M Token (rein/raus) | je Datei (Batch) | fleißiger Studi/Monat | Einordnung |
+|---|---|---|---|---|
+| Claude Sonnet 5.5 (heute) | 2,00 / 10,00 $ | 3,4 ct$ | 3,34 € | Qualität bekannt gut |
+| Claude Haiku 5.5 | 0,10 / 0,50 $ | 0,2 ct$ | 0,17 € | im Blindtest durchgefallen |
+| **Mistral Large 4** (Frankreich, EU) | 0,70 / 2,10 $ | 0,9 ct$ | **0,95 €** | großes Modell, EU-Anbieter, Batch −50 % |
+| Mistral Small 4 (EU) | 0,15 / 0,60 $ | 0,2 ct$ | 0,23 € | kleines Modell (Haiku-Klasse) |
+| Gemini 3.8 Flash | 0,75 / 3,75 $, **ab 1.1.2027 1,50 / 7,50 $** | 1,3 → 2,5 ct$ | 1,25 → 2,50 € | Preis verdoppelt sich im Januar |
+| Gemini 3.5 Flash-Lite | 0,30 / 2,50 $ | 0,7 ct$ | 0,66 € | Lite-Klasse |
+| OpenAI gpt-6.2-sol | 2,00 / 10,00 $ | 3,4 ct$ | 3,34 € | kein Preisvorteil |
+| OpenAI gpt-5.6-luna / gpt-6-luna | 0,20 / 1,20 $ bzw. 0,10 / 0,50 $ | 0,2–0,4 ct$ | 0,17–0,36 € | kleine Modelle |
+| DeepSeek V4 Pro (nachts) | 0,66 / 1,98 $ (tagsüber doppelt) | 1,6 ct$ | 1,61 € | Anbieter in China → Datenschutz (s. u.) |
+
+- **Datenschutz:** Mistral ist EU-Anbieter (Daten in der EU, AV-Vertrag) und passt am besten zur Datenschutzerklärung. Google: bezahlter Tarif nutzt Inhalte nicht zum Training (kostenloser schon! → für Kursmaterial nur bezahlt); EU-Verarbeitung über Vertex AI. OpenAI: regionale Verarbeitung +10 %. DeepSeek: Server und Firma in China, kein Angemessenheitsbeschluss, mehrere EU-Datenschutzbehörden sind dagegen vorgegangen → nicht nutzen (höchstens offene Gewichte bei einem EU-Hoster).
+- **Qualität:** Die kleinen Modelle (Haiku-, Small-, Lite-, Luna-Klasse) sind sehr billig, Haiku hat aber gezeigt, dass diese Klasse bei Zusammenfassungen und Mathe zu viele Fehler macht. Realistische Kandidaten sind große Modelle zu Mittelklassepreisen: **Mistral Large 4** (3,5× billiger als Sonnet) und Gemini 3.8 Flash (ab Januar nur noch 25 % billiger).
+- **Nächster Schritt:** derselbe Blindtest (20 Dateien, gleiche Anweisungen, Opus-Richter über das Claude-Abo) mit Mistral Large 4, optional Gemini 3.8 Flash. Braucht API-Schlüssel bei Mistral (und Google, bezahlter Tarif); Kosten des Tests unter 1 $.
