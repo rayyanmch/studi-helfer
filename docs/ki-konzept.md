@@ -8,7 +8,7 @@ Stand 2026-12-02. Grundlage: Blindtests mit echten Dateien aus Rayyans Semester 
 2. **Feste Regeln statt 20/80-Mischung.** Übungsblätter → Haiku 5.5 „xhigh“ (~0,8 ct$), sonstiger Lernstoff → Haiku 5.5 „max“ (~1,6 ct$), Einseiter, Lernzettel und Spickzettel → Sonnet 5.5 mit vollem Text. Jede Regel steht beim Auftrag (`route`), also so leicht nachzuverfolgen wie ein einziges Modell.
 3. **Belege.** Haiku „max“ ist über 40 echte Dateien (2 Sätze) und beide Richter-Reihenfolgen in **85 %** gleich gut oder besser als Sonnet, ohne Softwaretechnik in **95 %**, mit weniger Fehlern. Am zweiten Satz (20 neue Dateien) 38 von 40 Urteilen. Übungsblätter mit „xhigh“: 18/20, halb so viele Fehler wie Sonnet.
 4. **Kosten (KI je Studi und Monat):** fleißig heute 6,32 € → mit Batch 3,72 € → **mit den Regeln 2,84 €**; mäßig 1,75 €.
-5. **Preis:** 4,99 € im Monat trägt sich, wenn Lernzettel und Spickzettel über Credits laufen (1 Credit/Tag, höchstens 30). Höchstkosten je Abo dann ~3,10 € bei 3,57 € netto; ein mäßiger Nutzer liegt bei ~1,75 €.
+5. **Preis:** 4,99 € im Monat trägt sich, wenn Lernzettel und Spickzettel über Credits laufen (1 Credit/Tag, höchstens 30). Selbst wer alles ausreizt (80 Dateien, Einseiter für 5 Module, alle Credits), kostet höchstens ~3,50 € bei 3,56 € netto; ein mäßiger Nutzer ~1,65 €, ein fleißiger ~2,80 €.
 6. **Verworfen:** Mistral Medium 3.5 (0 von 40, 83:24 Fehler) und Mistral Large 4 (7 von 40, mehr Fehler), Haiku für Klausur-Spickzettel (über 25 min je Stück), Haiku „high“ für Übungsblätter (am zweiten Satz 5/10), Haiku für Einseiter („max“ 15 min und teurer als Sonnet, „high“ 9/20, „xhigh“ knapp darunter mit 27/40 und 12:10 Fehlern), Einseiter und Spickzettel aus den Datei-Auswertungen statt aus dem vollen Text (3/12 bzw. 1/6, viel mehr Fehler), eine Sonderregel für englische Unterlagen (am zweiten Satz unnötig).
 
 ## 1. Was die KI macht
@@ -97,16 +97,19 @@ Davon automatisch (Dateien + Einseiter) bei „Regeln“: 1,19 € / 1,73 € / 
 
 | Aktion | Credits |
 |---|---|
-| Datei- und Übungsblatt-Auswertungen, Wochen-Einseiter | frei (bis 100 Dateien/Monat) |
+| Datei- und Übungsblatt-Auswertungen | frei, bis 80 Dateien im Monat (5 Module erzeugen ~65) |
+| Wochen-Einseiter | frei für bis zu 5 Module, weitere 2 Credits |
 | „Jetzt auswerten“ | 1 |
 | zusätzlicher Einseiter sofort | 2 |
 | Lernzettel | 4 (viel Material 6; wird im Baukasten vorher angezeigt) |
-| Klausur-Spickzettel | 8 sofort, **4 „bis morgen früh“** (Batch) |
+| Klausur-Spickzettel | 8 sofort, **4 „bis morgen früh“** (Batch); viel Material (z. B. Mathe) bis 12 |
+
+Credits je Aktion richten sich nach der Materialmenge (vorher angezeigt), damit ein Credit nie mehr als ~5 ct$ kostet.
 
 - Fleißiger Normalmonat: 2 Lernzettel + 2 Spickzettel = 24 Credits, passt.
 - Klausurmonat: 4 Lernzettel + 5 Spickzettel = 56 sofort bzw. 36 mit „bis morgen früh“ → **Credit-Paket** 20 Credits für 1,99 € (Kosten höchstens 0,92 €, netto 1,42 €).
-- **Höchstkosten je Abo:** automatisch 1,73 € + 30 Credits (1,38 €) = **~3,10 €**.
-- **4,99 € im App Store** = 3,57 € netto (−19 % USt, −15 % Apple). Beim mäßigen Nutzer bleiben ~1,80 € übrig, beim teuersten ~0,45 €. Das alte Ziel „5 € Abo, höchstens 2 € KI“ erreicht der Durchschnitt; Vielnutzer zahlen über Pakete. Die frühere Empfehlung 7,99 € (docs/ki-kosten.md) galt für Sonnet bei allen Dateien und ist damit überholt.
+- **Höchstkosten je Abo (alles ausgereizt):** 80 Dateien (1,19 €) + Einseiter für 5 Module (0,90 €) + 31 Credits (1,42 €) = **~3,51 €** bei 3,56 € netto, also ±0. Mit Einseitern für 6 Module wären es 3,69 € (−0,13 €), deshalb die Grenze 5. Wer gesparte Credits im Klausurmonat auf einmal ausgibt, kostet in dem Monat bis ~4,90 €, im Mittel über zwei Monate bleibt es bei ~3,5 €.
+- **4,99 € im App Store** = 3,56 € netto (−19 % USt, −15 % Apple). Übrig bleiben beim mäßigen Nutzer ~1,90 €, beim fleißigen ~0,75 €, beim Höchstfall ~0 €. Das alte Ziel „5 € Abo, höchstens 2 € KI“ erreicht der Durchschnitt; Vielnutzer zahlen über Pakete. Die frühere Empfehlung 7,99 € (docs/ki-kosten.md) galt für Sonnet bei allen Dateien und ist damit überholt.
 
 ## 6. Wartezeiten
 
