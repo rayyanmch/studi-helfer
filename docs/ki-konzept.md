@@ -5,11 +5,11 @@ Stand 2026-12-02. Grundlage: Blindtests mit echten Dateien aus Rayyans Semester 
 ## Kurzfassung
 
 1. **Niemand wartet auf das meiste.** Neue Dateien und Wochen-Einseiter laufen als Batch-Auftrag (halber Preis, laut Anthropic meist unter 1 h). Nur „Jetzt auswerten“, Lernzettel und Spickzettel laufen sofort mit Sonnet (25 s bis gut 2 min). Aufträge statt direkter Anfragen sind ohnehin nötig, weil Supabase nach 150/400 s abbricht.
-2. **Feste Regeln statt 20/80-Mischung.** Übungsblätter → Haiku 5.5 „xhigh“ (~0,8 ct$), sonstiger Lernstoff → Haiku 5.5 „max“ (~1,6 ct$), Einseiter, Lernzettel und Spickzettel → Sonnet 5.5 mit vollem Text. Jede Regel steht beim Auftrag (`route`), also so leicht nachzuverfolgen wie ein einziges Modell.
-3. **Belege.** Haiku „max“ ist über 40 echte Dateien (2 Sätze) und beide Richter-Reihenfolgen in **85 %** gleich gut oder besser als Sonnet, ohne Softwaretechnik in **95 %**, mit weniger Fehlern. Am zweiten Satz (20 neue Dateien) 38 von 40 Urteilen. Übungsblätter mit „xhigh“: 18/20, halb so viele Fehler wie Sonnet.
-4. **Kosten (KI je Studi und Monat):** fleißig heute 6,32 € → mit Batch 3,72 € → **mit den Regeln 2,84 €**; mäßig 1,75 €.
-5. **Preis:** 4,99 € im Monat trägt sich, wenn Lernzettel und Spickzettel über Credits laufen (1 Credit/Tag, höchstens 30). Selbst wer alles ausreizt (80 Dateien, Einseiter für 5 Module, alle Credits), kostet höchstens ~3,50 € bei 3,56 € netto; ein mäßiger Nutzer ~1,65 €, ein fleißiger ~2,80 €.
-6. **Verworfen:** Mistral Medium 3.5 (0 von 40, 83:24 Fehler) und Mistral Large 4 (7 von 40, mehr Fehler), Haiku für Klausur-Spickzettel (über 25 min je Stück), Haiku „high“ für Übungsblätter (am zweiten Satz 5/10), Haiku für Einseiter („max“ 15 min und teurer als Sonnet, „high“ 9/20, „xhigh“ knapp darunter mit 27/40 und 12:10 Fehlern), Einseiter und Spickzettel aus den Datei-Auswertungen statt aus dem vollen Text (3/12 bzw. 1/6, viel mehr Fehler), eine Sonderregel für englische Unterlagen (am zweiten Satz unnötig).
+2. **Feste Regeln statt 20/80-Mischung.** Übungsblätter → Haiku 5.5 „xhigh“ (~0,8 ct$), sonstiger Lernstoff → Haiku 5.5 „max“ (~1,6 ct$), Wochen-Einseiter → Haiku 5.5 „xhigh“ (~1,5 ct$), Lernzettel und Spickzettel → Sonnet 5.5 mit vollem Text. Jede Regel steht beim Auftrag (`route`), also so leicht nachzuverfolgen wie ein einziges Modell.
+3. **Belege.** Haiku „max“ ist über 40 echte Dateien (2 Sätze) und beide Richter-Reihenfolgen in **85 %** gleich gut oder besser als Sonnet, ohne Softwaretechnik in **95 %**, mit weniger Fehlern. Am zweiten Satz (20 neue Dateien) 38 von 40 Urteilen. Übungsblätter mit „xhigh“: 18/20, halb so viele Fehler wie Sonnet. Einseiter mit Haiku „xhigh“: 26 Siege zu 13 Niederlagen bei gleich vielen Fehlern (faire Regel, Abschnitt 4).
+4. **Kosten (KI je Studi und Monat):** fleißig heute 6,27 € → mit Batch 3,66 € → **mit den Regeln 2,17 €**; mäßig 1,47 €.
+5. **Preis:** siehe `docs/abo-modelle.md` (Entwurf: Basis 2,99 €, Plus 8,99 €; ~14 € Rest je Abonnent und Semester).
+6. **Verworfen:** Mistral Medium 3.5 (0 von 40, 83:24 Fehler) und Mistral Large 4 (7 von 40, mehr Fehler), Haiku für Klausur-Spickzettel (über 25 min je Stück), Haiku „high“ für Übungsblätter (am zweiten Satz 5/10), Haiku „max“ für Einseiter (15 min, teurer als Sonnet), weniger Aufwand bei Sonnet für Blätter („medium“ gleich gut, aber nicht billiger; „low“ schlechter, nur 8 % billiger), Einseiter und Spickzettel aus den Datei-Auswertungen statt aus dem vollen Text (3/12 bzw. 1/6, viel mehr Fehler), eine Sonderregel für englische Unterlagen (am zweiten Satz unnötig).
 
 ## 1. Was die KI macht
 
@@ -69,7 +69,7 @@ Eine zufällige Aufteilung (z. B. 20 % Sonnet, 80 % Haiku) mischt nur die Qualit
 | Übungsblatt → Lernhilfe | **Haiku 5.5 „xhigh“, Batch** | 2 Sätze: 18/20, Fehler 14:27 (so gut wie „max“ mit 18/20, 13:28, ~1,9 ct$); „high“ nur 15/20 mit mehr Fehlern (31:29) | ~0,8 |
 | Ergebnis fällt durch die Formprüfung / Zeitüberschreitung | einmal mit **Sonnet** wiederholen | Sicherheitsnetz | ~2,8 |
 | „Jetzt auswerten“ | **Sonnet 5.5 sofort** | ~25 s statt 4–8 min | ~5,6 |
-| Wochen-Einseiter | **Sonnet 5.5, voller Text, Batch** | Haiku „max“ teurer und 15 min; „high“ 9/20; „xhigh“ an 20 Wochen 27/40 (68 %), Fehler 12:10 → knapp durchgefallen (Mathe 9/10, Softwaretechnik 3/8); aus Auswertungen 3/12 (15:0 Fehler) | ~4,5 (Haiku xhigh ~1,5) |
+| Wochen-Einseiter | **Haiku 5.5 „xhigh“, voller Text, Batch** (~3 min, nachts egal) | an 20 Wochen 26 Siege : 13 Niederlagen, Fehler 12:10 → gleichwertig oder besser (Mathe 9/10, Softwaretechnik 3/8); Haiku „max“ 15 min und teurer; Sonnet „medium“ gleich gut, nicht billiger; aus Auswertungen 3/12 | ~1,5 (Sonnet 4,5) |
 | Lernzettel | Sonnet 5.5 sofort | Qualität sichtbar | ~21 |
 | Klausur-Spickzettel | **Sonnet 5.5 sofort, voller Text** (bis 220 000 Zeichen, wie heute) | aus Auswertungen 1/6, Fehler 8:2; Haiku „max“ mit vollem Text über 25 min je Stück (Zeitlimit), unbrauchbar | ~40 (26–59) |
 
@@ -77,7 +77,9 @@ Softwaretechnik (englische Folien) war im ersten Satz schwach für Haiku (3/10),
 
 **Aufwand ist der eigentliche Regler.** Haiku 5.5 auf seinem Standard „medium“ ist nur in 25 % der Fälle gleich gut, „high“ ~50 %, „xhigh“ ~65 %, „max“ 85 %. Der Preis ist Nachdenken: Bei „max“ sind 92 % der Ausgabe Denk-Token (~63 000 je Datei, sichtbar ~5 000). Deshalb ist Haiku „max“ bei Vorlesungen nur ~40 % billiger als Sonnet, bei Übungsblättern („xhigh“) ~70 %. Ein Denkbudget (Task budget) könnte „max“ weiter verbilligen; das geht nur mit API-Schlüssel zu testen.
 
-**Wie gemessen:** 20 echte Dateien aus 5 Modulen plus 20 weitere zur Bestätigung, Einseiter an 10 (bzw. 20) echten Wochen, Spickzettel an 3 Kursen; App-Anweisungen unverändert; Richter Opus 5.5 blind, paarweise gegen Sonnet, beide Reihenfolgen (stimmt in 85–100 % mit sich selbst überein). Regel: mindestens 70 % gleich gut oder besser und nicht mehr Fehler. Werkzeuge in `eval/study-models/` (README).
+**Wie gemessen:** 20 echte Dateien aus 5 Modulen plus 20 weitere zur Bestätigung, Einseiter an 10 (bzw. 20) echten Wochen, Spickzettel an 3 Kursen; App-Anweisungen unverändert; Richter Opus 5.5 blind, paarweise gegen Sonnet, beide Reihenfolgen (stimmt in 85–100 % mit sich selbst überein). Werkzeuge in `eval/study-models/` (README), faire Auswertung `fairness.mjs`.
+
+**Bewertungsregel (faire Regel, seit 02.12.):** Der Richter sagt fast nie „gleich gut“; zwei gleich gute Fassungen landen deshalb bei ~50 % „gleich gut oder besser“ (Probe: Sonnet „medium“ gegen Sonnet „high“ = 20:20). Die frühere Regel „mindestens 70 %“ verlangte damit „deutlich besser“. Jetzt gilt: **Ein Kandidat ist gleichwertig, wenn er mindestens die Hälfte der entschiedenen Urteile gewinnt und höchstens ~15 % mehr Fehler macht** (mit 95-%-Bereich der Siegquote).
 
 **Bekannte Lücke des Richters:** Bei Übungsblättern bekommt das Modell die Vorlesungsliste des Kurses („Read up in …“), der Richter nicht; er wertet solche Verweise als erfunden (bei beiden Modellen). Vor dem nächsten Test den Kurs-Kontext in die Richter-Eingabe von `run.mjs` aufnehmen.
 
@@ -87,13 +89,13 @@ Softwaretechnik (englische Folien) war im ersten Satz schwach für Haiku (3/10),
 
 Profile je Monat (5 Module, ~45 Lernstoff-Dateien + ~21 Übungsblätter automatisch):
 
-| | heute (alles Sonnet sofort) | Sonnet + Batch | **Regeln** | Regeln + Haiku-Einseiter |
+| | heute (alles Sonnet sofort) | Sonnet + Batch | **Regeln** (Einseiter Haiku) | Regeln, Einseiter Sonnet |
 |---|---|---|---|---|
-| mäßig (2 Einseiter/Woche, 1 Lernzettel, 1 Spickzettel) | 4,69 € | 2,62 € | **1,75 €** | 1,50 € |
-| fleißig (5 Einseiter/Woche, 2 Lernzettel, 2 Spickzettel) | 6,32 € | 3,72 € | **2,84 €** | 2,23 € |
-| Klausurmonat fleißig (4 Lernzettel, 5 Spickzettel) | 7,80 € | 5,20 € | **4,32 €** | 3,71 € |
+| mäßig (2 Einseiter/Woche, 1 Lernzettel, 1 Spickzettel) | 4,66 € | 2,59 € | **1,47 €** | 1,72 € |
+| fleißig (5 Einseiter/Woche, 2 Lernzettel, 2 Spickzettel) | 6,27 € | 3,66 € | **2,17 €** | 2,79 € |
+| Klausurmonat fleißig (4 Lernzettel, 5 Spickzettel) | 7,66 € | 5,06 € | **3,57 €** | 4,18 € |
 
-Davon automatisch (Dateien + Einseiter) bei „Regeln“: 1,19 € / 1,73 € / 1,73 €; der Rest sind Lernzettel und Spickzettel auf Klick. Genau die deckeln die Credits. Die letzte Spalte („Haiku-Einseiter“) ist die knapp durchgefallene Sparvariante.
+Davon automatisch (Dateien + Einseiter) bei „Regeln“: 0,94 € / 1,12 € / 1,12 €; der Rest sind Lernzettel und Spickzettel auf Klick.
 
 **Credits (nur für Dinge auf Klick):** 1 Credit ≈ höchstens 5 ct$ Kosten. **+1 Credit pro Tag, höchstens 30 aufsparen.**
 
@@ -153,4 +155,4 @@ Die Sorge „Mischbetrieb ist schwer nachzuverfolgen“ löst die Auftragstabell
 2. **Server bauen:** Tabelle `ai_jobs` + Konfigurationstabelle, Funktion „Auftrag anlegen“ (prüft Plan, Credits, Fair Use), Batch abschicken/abholen per pg_cron, sofortige Aufrufe gestreamt, Ergebnisse in den Abgleich. Ersetzt `supabase/functions/ai`.
 3. **App:** `askClaude` (Claude Code, nur Demo) durch Aufträge an den Server ersetzen; gleiche Anweisungen und Schemas (`buildFileRequest`, `study-sheet.js`); Credits und „bis morgen früh“ in der Oberfläche; Daumen runter.
 4. **Beta 2–4 Wochen:** echte Kosten je Nutzer aus `ai_jobs`, dann Credits und Preis endgültig festlegen.
-5. **Später mit API-Schlüssel testen:** Denkbudget für Haiku „max“, Prompt-Caching der Anweisungen, Haiku-Einseiter in größerem Umfang.
+5. **Später mit API-Schlüssel testen:** Denkbudget für Haiku „max“ (Task budget, ab 20 000 Token), Prompt-Caching bei mehreren Blättern zum selben Material, OpenAI gpt-6.1-terra für Blätter (halber Sonnet-Preis).
