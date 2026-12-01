@@ -25,7 +25,7 @@ export default function Page() {
       <ul className="summary">
         <li>
           Ordo works without an account. Only if you create an optional Ordo account does Ordo keep your app data in
-          sync between your devices through our server in Frankfurt (EU). Without an account, we receive no data about
+          sync between your devices through our server in Stockholm (EU). Without an account, we receive no data about
           you from the app, unless you agree to share usage statistics.
         </li>
         <li>
@@ -199,7 +199,7 @@ export default function Page() {
         Ordo only sends changes, always encrypted (HTTPS).
       </p>
       <p>
-        We use Supabase (Supabase, Inc., USA) as our processor, with servers in Frankfurt am Main, Germany. We have a
+        We use Supabase (Supabase, Inc., USA) as our processor, with servers in Stockholm, Sweden (EU). We have a
         data processing agreement with Supabase (Art. 28 GDPR) that includes the EU standard contractual clauses. The
         sign-in code is sent by email through [E-MAIL-DIENST].
       </p>
@@ -213,7 +213,7 @@ export default function Page() {
       <h3>2.5 Update check of the Mac app</h3>
       <p>
         While the Mac app is running, it checks about once an hour whether a new version is available. This request
-        goes to our server at Supabase in Frankfurt am Main, Germany (section 2.4). The server fetches the details of
+        goes to our server at Supabase in Stockholm, Sweden (EU) (section 2.4). The server fetches the details of
         the newest version from GitHub and passes them on to the app unchanged. The app only sends the platform
         (“mac”), the update channel and its version number.
       </p>
@@ -234,7 +234,7 @@ export default function Page() {
 
       <h3>2.7 Optional usage statistics</h3>
       <p>
-        Only if you agree does the app send usage statistics to our server at Supabase in Frankfurt am Main, Germany.
+        Only if you agree does the app send usage statistics to our server at Supabase in Stockholm, Sweden (EU).
         You are asked at the end of setup or once on the start page; “Share stats” and “No thanks” are equal choices,
         and nothing is preselected. You can turn the statistics on and off at any time in Settings under “Privacy”
         (“Share anonymous usage stats”). They do not depend on the Ordo account or any other feature.

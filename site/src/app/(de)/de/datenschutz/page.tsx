@@ -24,7 +24,7 @@ export default function Page() {
       <ul className="summary">
         <li>
           Ordo funktioniert ohne Konto. Nur wenn du ein freiwilliges Ordo-Konto anlegst, gleicht Ordo deine App-Daten
-          über unseren Server in Frankfurt (EU) zwischen deinen Geräten ab. Ohne Konto erhalten wir von der App keine
+          über unseren Server in Stockholm (EU) zwischen deinen Geräten ab. Ohne Konto erhalten wir von der App keine
           Daten über dich, außer du stimmst der freiwilligen Nutzungsstatistik zu.
         </li>
         <li>
@@ -202,7 +202,7 @@ export default function Page() {
         überträgt nur Änderungen, immer verschlüsselt (HTTPS).
       </p>
       <p>
-        Wir nutzen dafür Supabase (Supabase, Inc., USA) als Auftragsverarbeiter mit Servern in Frankfurt am Main. Mit
+        Wir nutzen dafür Supabase (Supabase, Inc., USA) als Auftragsverarbeiter mit Servern in Stockholm (Schweden, EU). Mit
         Supabase besteht ein Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO) einschließlich der
         EU-Standardvertragsklauseln. Den Anmeldecode verschicken wir per E-Mail über [E-MAIL-DIENST].
       </p>
@@ -216,7 +216,7 @@ export default function Page() {
       <h3>2.5 Update-Abfrage der Mac-App</h3>
       <p>
         Solange die Mac-App läuft, fragt sie etwa einmal pro Stunde nach, ob es eine neue Fassung gibt. Diese Abfrage
-        geht an unseren Server bei Supabase in Frankfurt am Main (Abschnitt 2.4). Er holt die Angaben zur neuesten
+        geht an unseren Server bei Supabase in Stockholm (Schweden, EU) (Abschnitt 2.4). Er holt die Angaben zur neuesten
         Fassung bei GitHub und gibt sie unverändert an die App weiter. Die App schickt dabei nur die Plattform („mac“),
         den Update-Kanal und ihre Versionsnummer.
       </p>
@@ -238,7 +238,7 @@ export default function Page() {
 
       <h3>2.7 Freiwillige Nutzungsstatistik</h3>
       <p>
-        Nur wenn du zustimmst, schickt die App Nutzungsstatistik an unseren Server bei Supabase in Frankfurt am Main.
+        Nur wenn du zustimmst, schickt die App Nutzungsstatistik an unseren Server bei Supabase in Stockholm (Schweden, EU).
         Gefragt wirst du am Ende der Einrichtung oder einmal auf der Startseite; „Share stats“ und „No thanks“ sind
         gleichwertig, voreingestellt ist nichts. In den Einstellungen unter „Privacy“ kannst du die Statistik
         jederzeit ein- und ausschalten („Share anonymous usage stats“). Sie hängt nicht vom Ordo-Konto oder von

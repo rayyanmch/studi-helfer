@@ -28,7 +28,7 @@ const AUTO_CHECK_MS = 60 * 60 * 1000; // stündlich nachsehen, solange die App l
 // latest.json zuerst über unseren Server (Supabase-Funktion „latest“, docs/telemetry.md): der zählt nur laufende Apps je
 // Stunde, Plattform, Kanal und Version, ohne Kennung oder IP. Leer = wie bisher nur GitHub. Bei Fehler oder nach 5 s
 // fragt die App GitHub direkt. Die zip kommt immer von GitHub.
-const UPDATE_PROXY_URL = ""; // z. B. "https://<projekt>.supabase.co/functions/v1/latest"
+const UPDATE_PROXY_URL = "https://qvglltbbzrlxwovvkcha.supabase.co/functions/v1/latest";
 const PROXY_TIMEOUT_MS = 5_000;
 
 /**

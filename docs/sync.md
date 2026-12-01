@@ -20,7 +20,7 @@ Oberfläche (web, läuft auf Mac und iPad)
             Mac:  desktop/lib/sync-files.js   (IPC „studi:sync:*“)
             iPad: studi_sync/appapi/syncfiles.py (über OrdoCore.call)
   ⇅ HTTPS (supabase-js)
-Supabase (EU, Frankfurt)
+Supabase (EU, Stockholm)
   Auth (E-Mail-Code, Sign in with Apple), Postgres + RLS, Storage (PDFs), Realtime, Edge Functions
 ```
 
@@ -194,9 +194,9 @@ Mit Konto zeigt das iPad Study mit allem, was vom Mac kommt: Karteikarten lernen
 
 ## Einrichten (echtes Projekt)
 
-1. supabase.com → neues Projekt, Region Frankfurt (eu-central-1).
-2. In `web/.env.local`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; für die Befehlszeile `SUPABASE_ACCESS_TOKEN` (Account → Access Tokens) und die Projekt-Id.
-3. `supabase link --project-ref <id>`, `supabase db push`, `supabase functions deploy`.
+1. supabase.com → Projekt (bei uns: Id `qvglltbbzrlxwovvkcha`, Region Stockholm `eu-north-1`; jede EU-Region passt).
+2. Öffentliche Werte `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `web/.env` (committet); Befehlszeile: `supabase login`.
+3. `supabase link --project-ref <id>`, `supabase db push --remote`, `supabase functions deploy --project-ref <id>`, Einstellungen `python3 supabase/scripts/config-production.py --push` (Vorlagen erst mit eigenem SMTP, sonst `--no-templates`).
 4. Auth → SMTP (z. B. Resend), E-Mail-Vorlage mit `{{ .Token }}`.
 5. Für die fertige Mac-App und das iPad: dieselben zwei `NEXT_PUBLIC_…`-Werte beim Bauen setzen (Actions-Variablen).
 6. Später: Apple-Anbieter in Auth einschalten (Services-ID, Schlüssel), RevenueCat-Webhook auf die Funktion `revenuecat`.
