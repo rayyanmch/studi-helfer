@@ -31,6 +31,7 @@ import { isIos } from "./platform";
 import { inIosDemo } from "./ios-backend";
 import { reminderItems, scheduleIosReminders } from "./reminders";
 import { sync } from "./sync";
+import { noteManualSync, noteRunSeen, startTelemetry, track, trackSyncRun } from "./telemetry";
 
 export type Mode = "loading" | "demo" | "desktop";
 export type Problem = "none" | "offline" | "loginExpired" | "courseFailed";
@@ -446,6 +447,7 @@ export async function initApp() {
   const sync = await desktop.getSyncState();
   onSyncState(sync);
   set({ mode: "desktop" });
+  startTelemetry(); // Nutzungsstatistik: tut ohne Einwilligung nichts
 }
 
 /** Alles neu laden (Status, Dateien, Fristen, Einstellungen). */
@@ -458,6 +460,7 @@ export async function refresh() {
     files.flatMap((m) => m.parts.map((p) => [p.courseId, { moduleId: m.id, label: p.label, name: m.name }] as const)),
   );
   const last = runs[runs.length - 1];
+  trackSyncRun(last); // Statistik (nur mit Einwilligung, je Abruf einmal)
   const failed = last
     ? [
         ...new Set(
@@ -494,6 +497,7 @@ export async function refresh() {
   } catch (e) {
     // Fristen kaputt? Die App öffnet trotzdem (mit Dateien), statt leer zu bleiben.
     console.error("[deadlines]", e);
+    track("error", { area: "deadlines", code: "refresh" });
   }
 }
 
@@ -597,6 +601,7 @@ let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 function onSyncState(s: SyncState) {
   const prev = state.job;
   if (s.running) {
+    noteRunSeen(s.startedAt); // Statistik: „auto“ statt „background“
     // Sobald ein Kurs fertig ist, seine Dateien schon zeigen (nicht erst am Ende)
     const finished = Object.values(s.courses ?? {}).filter((c) => c.status === "done").length;
     if (finished > doneCount && !refreshTimer) {
@@ -676,6 +681,7 @@ export async function loadSetupCourses() {
   const res = await api().listCourses();
   if (!res.ok) {
     set({ setupStatus: "error", setupError: res.message });
+    track("error", { area: "setup", code: res.code });
     return;
   }
   iliasCourses = res;
@@ -724,12 +730,14 @@ export async function startImport(videos: boolean): Promise<{ ok: boolean; messa
   sync.kick();
   importing = state.courses.filter((c) => c.id !== OTHER_ID && c.id !== UNI_ID).length === 0;
   await refresh();
+  noteManualSync();
   const started = await d.startSync();
   return started.ok || started.code === "busy" ? { ok: true } : { ok: false, message: started.message };
 }
 
 export async function syncNow() {
   if (state.mode !== "desktop") return;
+  noteManualSync();
   await api().startSync();
 }
 

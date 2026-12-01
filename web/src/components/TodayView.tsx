@@ -42,6 +42,8 @@ import { useProgress } from "@/lib/progress";
 import { loadMensa, readPrefs, useMensa, type Dish, type MensaPrefs } from "@/lib/mensa";
 import { REMIND_DAYS, useExamRegistered } from "@/lib/exam-reg";
 import type { Deadline } from "@/lib/mock-data";
+import { useTelemetryConsent } from "@/lib/telemetry";
+import { StatsConsent } from "./Setup";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -114,6 +116,7 @@ export function TodayView({ deadlines, done, onOpen }: { deadlines: Deadline[]; 
   const progress = useProgress();
   const notes = useEventMails(deadlines);
   const registered = useExamRegistered();
+  const stats = useTelemetryConsent(); // einmal fragen, wer schon vor der Statistik eingerichtet war
   useEffect(() => {
     void loadWeather();
   }, []);
@@ -189,6 +192,8 @@ export function TodayView({ deadlines, done, onOpen }: { deadlines: Deadline[]; 
           ))}
         </section>
       )}
+
+      {stats.available && !stats.asked && <StatsConsent closable />}
     </div>
   );
 }

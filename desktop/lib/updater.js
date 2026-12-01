@@ -19,6 +19,11 @@ const { Readable, Transform } = require("node:stream");
 const REPO = "rayyanmch/studi-helfer";
 const RELEASE = `https://github.com/${REPO}/releases/download/latest`;
 const AUTO_CHECK_MS = 60 * 60 * 1000; // stündlich nachsehen, solange die App läuft
+// latest.json zuerst über unseren Server (Supabase-Funktion „latest“, docs/telemetry.md): der zählt nur laufende Apps je
+// Stunde, Plattform, Kanal und Version, ohne Kennung oder IP. Leer = wie bisher nur GitHub. Bei Fehler oder nach 5 s
+// fragt die App GitHub direkt. Die zip kommt immer von GitHub.
+const UPDATE_PROXY_URL = ""; // z. B. "https://<projekt>.supabase.co/functions/v1/latest"
+const PROXY_TIMEOUT_MS = 5_000;
 
 /**
  * @typedef {{ sha: string, committedAt: string, message: string }} BuildInfo
@@ -102,7 +107,30 @@ function installProblem() {
   return null;
 }
 
-async function fetchLatest() {
+/** latest.json über unseren Server (zählt nur mit, siehe UPDATE_PROXY_URL); null = nicht eingerichtet oder Fehler. */
+async function fetchLatestViaProxy() {
+  const base = process.env.ORDO_UPDATE_URL || UPDATE_PROXY_URL;
+  if (!base) return null;
+  try {
+    const url = new URL(base);
+    url.searchParams.set("platform", "mac");
+    url.searchParams.set("channel", "latest");
+    url.searchParams.set("version", state.current?.sha?.slice(0, 7) || "dev");
+    const res = await fetch(url, { signal: AbortSignal.timeout(PROXY_TIMEOUT_MS), headers: { "cache-control": "no-cache" } });
+    if (!res.ok) throw new Error(`answered ${res.status}`);
+    const latest = await res.json();
+    if (typeof latest?.sha !== "string") throw new Error("no sha");
+    return latest;
+  } catch (e) {
+    log(`Update-Server nicht erreichbar (${e.name}: ${e.message}), frage GitHub direkt`);
+    return null;
+  }
+}
+
+/** @param {{ direct?: boolean }} [opts] direct = nur GitHub (beim Installieren: frischester Stand, kein Zwischenspeicher) */
+async function fetchLatest({ direct = false } = {}) {
+  const viaProxy = direct ? null : await fetchLatestViaProxy();
+  if (viaProxy && typeof viaProxy.zip === "string" && /^[\w.-]+\.zip$/.test(viaProxy.zip)) return viaProxy;
   const res = await fetch(`${RELEASE}/latest.json?t=${Date.now()}`, {
     signal: AbortSignal.timeout(15_000),
     headers: { "cache-control": "no-cache" },
@@ -203,7 +231,7 @@ async function fetchBuild(tmp, staging) {
   let lastError = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const latest = await fetchLatest();
+      const latest = await fetchLatest({ direct: true });
       if (!isNewer(latest, state.current)) return { upToDate: true };
       setState({ latest, status: "downloading", progress: { received: 0, total: latest.size || 0, etaSeconds: null } });
       log(`Versuch ${attempt}: lade ${latest.sha.slice(0, 7)} (${latest.size} Bytes)`);

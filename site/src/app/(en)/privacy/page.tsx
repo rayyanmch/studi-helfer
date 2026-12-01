@@ -1,6 +1,6 @@
 /*
  * ENTWURF – vor Veröffentlichung prüfen (lassen) und alle Platzhalter ersetzen:
- *   [NAME], [ANSCHRIFT], [E-MAIL], [HOSTER], [ANZAHL], [DATUM], [E-MAIL-DIENST], [BACKUP-TAGE]
+ *   [NAME], [ANSCHRIFT], [E-MAIL], [HOSTER], [ANZAHL], [DATUM], [E-MAIL-DIENST], [BACKUP-TAGE], [LOG-TAGE]
  * (Platzhalter bewusst gleich wie auf der deutschen Seite, damit ein Suchen/Ersetzen beide trifft.)
  * Sorgfältiger Entwurf, keine Rechtsberatung. Prüfliste und offene Punkte: mobile/APPSTORE.md.
  * Übersetzung der deutschen Fassung (app/(de)/de/datenschutz/page.tsx); beide inhaltlich gleich halten.
@@ -26,7 +26,7 @@ export default function Page() {
         <li>
           Ordo works without an account. Only if you create an optional Ordo account does Ordo keep your app data in
           sync between your devices through our server in Frankfurt (EU). Without an account, we receive no data about
-          you from the app.
+          you from the app, unless you agree to share usage statistics.
         </li>
         <li>
           Your university password is kept only in your device’s Keychain and is only sent to the University of
@@ -36,7 +36,10 @@ export default function Page() {
           Your course files and emails always stay on your device. Ordo finds deadlines and class times with fixed
           rules on the device, without AI.
         </li>
-        <li>No ads, no tracking, no analytics tools. The website sets no cookies.</li>
+        <li>
+          No ads and no third-party analytics tools. The app only sends usage statistics if you agree, and you can turn
+          them off at any time. The website sets no cookies.
+        </li>
         <li>
           For some features the app connects directly to the services listed below, for example for the canteen menu,
           the weather and the map.
@@ -56,8 +59,9 @@ export default function Page() {
 
       <h2>2. The Ordo app</h2>
       <p>
-        Ordo is available for iPad and Mac. Everything here applies to both versions. Section 2.5 lists what only the
-        Mac version does, section 2.4 the optional Ordo account.
+        Ordo is available for iPad and Mac. Everything here applies to both versions. Section 2.8 lists what only the
+        Mac version does, section 2.4 the optional Ordo account, sections 2.5 to 2.7 usage figures and the optional
+        usage statistics.
       </p>
 
       <h3>2.1 What stays on your device</h3>
@@ -168,7 +172,10 @@ export default function Page() {
           in your Uni folder. You can delete both at any time.
         </li>
       </ul>
-      <p>Without an Ordo account, nothing from the app is stored by us.</p>
+      <p>
+        Without an Ordo account, nothing about you from the app is stored by us, except the optional usage statistics
+        if you agreed to them (section 2.7).
+      </p>
 
       <h3>2.4 Ordo account and sync (optional)</h3>
       <p>
@@ -203,11 +210,80 @@ export default function Page() {
         data on your devices.
       </p>
 
-      <h3>2.5 Mac version only</h3>
+      <h3>2.5 Update check of the Mac app</h3>
+      <p>
+        While the Mac app is running, it checks about once an hour whether a new version is available. This request
+        goes to our server at Supabase in Frankfurt am Main, Germany (section 2.4). The server fetches the details of
+        the newest version from GitHub and passes them on to the app unchanged. The app only sends the platform
+        (“mac”), the update channel and its version number.
+      </p>
+      <p>
+        We count per hour how many requests arrive for which platform, channel and version. We do not store an
+        identifier, your IP address or other characteristics of your device; individual devices cannot be told apart
+        in these figures. If our server cannot be reached, the app asks GitHub directly. The update itself is always
+        downloaded from GitHub (section 2.8).
+      </p>
+
+      <h3>2.6 Usage figures from the Ordo account</h3>
+      <p>
+        For sync, your account already stores when each of your devices last synced (section 2.4). Once a day, our
+        server calculates totals from this: how many devices and accounts were active in the last 1, 7 and 30 days,
+        broken down by platform and app version. Only these totals are stored, no history per device or account. They
+        show us how many people use Ordo and which versions are still in use.
+      </p>
+
+      <h3>2.7 Optional usage statistics</h3>
+      <p>
+        Only if you agree does the app send usage statistics to our server at Supabase in Frankfurt am Main, Germany.
+        You are asked at the end of setup or once on the start page; “Share stats” and “No thanks” are equal choices,
+        and nothing is preselected. You can turn the statistics on and off at any time in Settings under “Privacy”
+        (“Share anonymous usage stats”). They do not depend on the Ordo account or any other feature.
+      </p>
+      <p>
+        When you agree, the app creates a random statistics ID. It is not linked to your Ordo account, the device ID
+        used for sync, your name or your university username. Together with this ID, the app sends:
+      </p>
+      <ul>
+        <li>
+          the app version, the platform (Mac or iPad), the operating system version without its patch number (for
+          example “macOS 26.1”) and your university (“uni-koeln”),
+        </li>
+        <li>that the app was opened on a given day (once a day),</li>
+        <li>which areas you open, such as “Mail” or “Calendar” (each area at most once an hour),</li>
+        <li>
+          whether fetching from ILIAS worked: the result, an error code, how long it took, what started it and how
+          many new files there were,
+        </li>
+        <li>
+          which study features you use (such as learning flashcards, opening or creating study sheets, the glossary,
+          export), that you signed in to, signed out of or deleted your Ordo account (without the address), and error
+          codes for unexpected errors.
+        </li>
+      </ul>
+      <p>
+        Never included: names of courses and files, the content of emails, search terms, your university username or
+        email address, locations on your device and free text. The app only sends fixed words and numbers, and our
+        server discards everything else. We do not store your IP address for this.
+      </p>
+      <p>
+        Until they are sent, the entries wait in a queue on your device; the app sends them in batches about every
+        five minutes. We delete the individual entries after 90 days; after that, only daily totals without an ID
+        remain (for example “this many devices opened the calendar today”). If you turn the statistics off, the app
+        deletes the ID and the queue on your device and has the ID and all entries stored with it deleted on our
+        server; if your device is offline at that moment, it does so later. Daily totals without an ID remain.
+      </p>
+      <p>
+        For sections 2.4 to 2.7, the following also applies: like any server, Supabase briefly logs requests for
+        operation and security, including the IP address. These technical logs are deleted after [LOG-TAGE] days; we
+        do not use them for statistics.
+      </p>
+
+      <h3>2.8 Mac version only</h3>
       <Service name="Updates through GitHub" host="github.com">
         <p>
-          The Mac app regularly asks GitHub (GitHub, Inc., USA) whether a new version is available and downloads it
-          from there. GitHub receives your IP address and connection data.
+          The Mac app checks for a new version through our server (section 2.5) or, if it cannot be reached, directly
+          at GitHub (GitHub, Inc., USA). It downloads the update from GitHub. GitHub receives your IP address and
+          connection data.
         </p>
       </Service>
       <Service name="Google account, only if you connect it">
@@ -235,12 +311,27 @@ export default function Page() {
         </p>
       </Service>
 
-      <h3>2.6 Legal bases</h3>
+      <h3>2.9 Legal bases</h3>
       <p>
         Where personal data is processed under our responsibility when you use the app, this serves to provide the
         features you use, including the optional Ordo account and sync (Art. 6(1)(b) GDPR). The Mac version only sends the text of files to Anthropic when you
         explicitly ask for it (Art. 6(1)(a) GDPR); you can always choose not to. Storing information on your device
         and accessing it is strictly necessary for the features you request (Section 25(2) no. 2 of the German TDDDG).
+      </p>
+      {/* ENTWURF: Rechtsgrundlagen für 2.5 und 2.6 (berechtigtes Interesse, vereinbarer Zweck) vor dem Start prüfen lassen. */}
+      <p>
+        The update check through our server (section 2.5) serves our legitimate interest in providing you with updates
+        and knowing which versions are still running, so that we can fix bugs and phase out old versions in a planned
+        way (Art. 6(1)(f) GDPR); the count itself contains no personal data. We calculate the totals from the Ordo
+        account (section 2.6) from data that sync needs anyway. This is compatible with the original purpose (Art.
+        5(1)(b), Art. 6(4) GDPR) and serves our legitimate interest in understanding how many people use Ordo (Art.
+        6(1)(f) GDPR); you can object to it (Art. 21 GDPR). The server’s technical logs serve our legitimate interest
+        in secure operation (Art. 6(1)(f) GDPR).
+      </p>
+      <p>
+        The optional usage statistics (section 2.7) are based on your consent (Art. 6(1)(a) GDPR; for storing the
+        statistics ID on your device, Section 25(1) TDDDG). You can withdraw it at any time in Settings, without any
+        disadvantage to you.
       </p>
       <p>
         You are not obliged to provide data to us or the app. Without a university account, however, Ordo cannot
@@ -288,7 +379,8 @@ export default function Page() {
       <h2>4. Recipients and transfers outside the EU</h2>
       <p>
         We do not pass on or sell personal data. If you have an Ordo account, Supabase processes your account data on
-        our behalf (section 2.4). The providers named in sections 2 and 3 receive data directly from
+        our behalf (section 2.4), as well as the update check and, if you agree, the usage statistics (sections 2.5 to
+        2.7). The providers named in sections 2 and 3 receive data directly from
         your device when you use the feature in question. Some of them are based outside the EU, for example in the
         United Kingdom (OpenStreetMap Foundation) or in the USA (GitHub, Google, Anthropic). For the United Kingdom
         there is an adequacy decision by the European Commission; for the USA, such a decision only covers companies
@@ -303,7 +395,8 @@ export default function Page() {
       </p>
       <p>
         Without an account, the app’s data is only on your device, where you can view and delete it yourself. You can
-        delete your Ordo account and its data in the app; for access or a copy of your account data, write to us. For data held by the
+        delete your Ordo account and its data in the app; for access or a copy of your account data, write to us. You
+        delete the optional usage statistics by turning them off in Settings. For data held by the
         providers in section 2, please contact them. For anything else, write to us at [E-MAIL].
       </p>
       <p>

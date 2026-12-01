@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, ExternalLink, RotateCw } from "lucide-react";
+import { AlertCircle, Check, ExternalLink, RotateCw, X } from "lucide-react";
 import { Button, Notice, Spinner, Stage, colorOf, folderPlace, nameOf, tone } from "./ui";
 import type { Course } from "@/lib/mock-data";
 import * as store from "@/lib/app-store";
 import { useApp } from "@/lib/app-store";
 import { deviceWord, isIos } from "@/lib/platform";
 import { sync, useSync } from "@/lib/sync";
+import { markConsentAsked, setConsent, useTelemetryConsent } from "@/lib/telemetry";
 
 type Tab = "current" | "past";
 
@@ -67,7 +68,16 @@ export function Setup({
     };
   }, [firstSetup, account.signedIn, app.setupStatus, setupCourses, onChange]);
 
+  // Nutzungsstatistik: Frage am Ende der ersten Einrichtung (docs/telemetry.md). Standard aus, nichts vorausgewählt.
+  const stats = useTelemetryConsent();
+  const statsOpen = firstSetup && stats.available && !stats.asked;
+  const [statsSeen, setStatsSeen] = useState(false); // nach der Antwort bleibt eine kurze Bestätigung stehen
+  if (statsOpen && !statsSeen) setStatsSeen(true);
+  const statsShown = statsOpen || (statsSeen && stats.available);
+
   const start = async () => {
+    // Frage gesehen und ohne Antwort weiter: bleibt aus, die Startseite fragt nicht noch einmal
+    if (statsOpen) markConsentAsked();
     setStarting(true);
     setStartError(null);
     const err = await onStart(videos);
@@ -189,6 +199,18 @@ export function Setup({
         </span>
       </label>
 
+      {statsShown && (
+        <div className="mt-3">
+          {stats.asked ? (
+            <p className="rounded-[12px] bg-surface px-4 py-3 text-[13px] text-muted" role="status">
+              {stats.consent ? "Thanks. Usage stats are on." : "Usage stats stay off."} You can change this anytime in Settings.
+            </p>
+          ) : (
+            <StatsConsent />
+          )}
+        </div>
+      )}
+
       {startError && (
         <p role="alert" className="mt-5 flex items-center gap-1.5 text-[13px] font-medium text-danger">
           <AlertCircle size={14} aria-hidden /> {startError}
@@ -233,6 +255,41 @@ export function Setup({
       </>
       )}
     </Stage>
+  );
+}
+
+/**
+ * Frage nach der Nutzungsstatistik (Einrichtung und einmal auf der Startseite). Text aus docs/telemetry.md.
+ * Beide Knöpfe gleich groß und gleich aussehend, keiner vorausgewählt; das Kreuz (closable) heißt „No thanks“.
+ */
+export function StatsConsent({ closable = false }: { closable?: boolean }) {
+  return (
+    <section aria-labelledby="stats-consent-title" className="relative rounded-[12px] bg-surface px-4 py-3.5">
+      <h2 id="stats-consent-title" className={`font-semibold ${closable ? "pr-8" : ""}`}>
+        Help improve Ordo
+      </h2>
+      <p className="mt-1 max-w-[560px] text-[13px] leading-snug text-muted">
+        Share anonymous usage stats: which parts of Ordo you open and whether fetching from ILIAS works. Never your files, courses, mails or
+        searches. You can turn it off anytime in Settings.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button onClick={() => setConsent(true)} className="min-w-[120px]">
+          Share stats
+        </Button>
+        <Button onClick={() => setConsent(false)} className="min-w-[120px]">
+          No thanks
+        </Button>
+      </div>
+      {closable && (
+        <button
+          onClick={() => setConsent(false)}
+          aria-label="No thanks"
+          className="absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover"
+        >
+          <X size={14} aria-hidden />
+        </button>
+      )}
+    </section>
   );
 }
 

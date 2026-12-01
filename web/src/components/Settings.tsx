@@ -14,6 +14,7 @@ import { mailAvailable } from "@/lib/google";
 import { deviceWord, isIos } from "@/lib/platform";
 import { studyAvailable } from "@/lib/study";
 import { PRIVACY_URL } from "@/lib/links";
+import { setConsent, telemetrySupported, useTelemetryConsent } from "@/lib/telemetry";
 
 const EVERY: [SyncEvery, string][] = [
   ["30m", "Every 30 minutes"],
@@ -37,6 +38,7 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
   const ios = isIos();
   const device = deviceWord();
   const dialog = useRef<HTMLDivElement>(null);
+  const stats = useTelemetryConsent();
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -171,6 +173,18 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
 
           {/* Was wo bleibt, in einfachen Worten (Vertrauen für alle, nicht nur für Technikinteressierte) */}
           <Section title="Privacy">
+            {/* Nutzungsstatistik (docs/telemetry.md): Standard aus, Ausschalten löscht die Kennung hier und auf dem Server */}
+            {telemetrySupported && (
+              <Row label="Share anonymous usage stats" hint="Which parts of Ordo you open and whether fetching works.">
+                <Toggle on={stats.consent} onChange={setConsent} disabled={!stats.available} />
+              </Row>
+            )}
+            {telemetrySupported && (
+              <Row
+                label="What usage stats include"
+                hint={`A random ID (not linked to your account), the app version and which features you use. Never your files, courses, mails, searches or uni username. Turning it off deletes the ID on this ${device} and its data on our server.`}
+              />
+            )}
             <Row
               label="Your password"
               hint={`Saved only on this ${device}. Used only to sign in to ILIAS${mailAvailable() ? " (and your uni mail, if you connect it)" : ""}.`}
@@ -183,6 +197,12 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
                 label="Study"
                 hint={`Only when you ask for a summary, study sheet or flashcards, the text of those files goes to Claude (Anthropic) through Claude Code on this ${device}. Your password never does.`}
               />
+            )}
+            {!ios && telemetrySupported && (
+              <Row label="Update checks" hint="Once an hour Ordo checks for a new version, through our server or GitHub. Our server only counts how many apps ask, without any ID." />
+            )}
+            {telemetrySupported && (
+              <Row label="Ordo account" hint="If you use one, we count how many devices were active each day. Only totals, no history per device." />
             )}
             <Row label="Mensa" hint="The menu is public. The app sends nothing about you." />
             <Row label="Weather" hint="Comes from Open-Meteo for your university’s location. Nothing about you is sent." />

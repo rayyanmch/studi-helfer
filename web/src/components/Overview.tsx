@@ -65,6 +65,7 @@ import { vpnAvailable } from "@/lib/vpn";
 import { deviceWord, isIos } from "@/lib/platform";
 import { useRoomChanged } from "@/lib/room-changes";
 import { appStore, etaLabel, realCourses, useApp, useCommand } from "@/lib/app-store";
+import { trackView } from "@/lib/telemetry";
 
 const FAIL_ID = "rechnernetze";
 const DAY_MS = 86_400_000;
@@ -227,6 +228,8 @@ export function Overview({
   // Raum per Mail nur für einen Tag geändert? Dann gilt der neue Raum an diesem Tag (lib/room-changes.ts)
   const mine = useRoomChanged(app.deadlines.filter((d) => courseIds.includes(d.courseId)));
   const searching = query.trim().length > 0;
+  // Nutzungsstatistik: welcher Bereich offen ist (nur mit Einwilligung, nie Kurs-Ids oder Suchbegriffe)
+  useEffect(() => trackView(settingsOpen ? "settings" : searching ? "search" : course ? "course" : view), [settingsOpen, searching, course, view]);
 
   // Seitenleiste: welcher Eintrag ist markiert? Die dunkle Markierung gleitet vom alten zum neuen Eintrag.
   const activeNav = view === "mail" ? "mail" : searching ? null : course ? "courses" : view;

@@ -14,6 +14,7 @@ import type { Course } from "./mock-data";
 import { type Week, weekLabel, weeksOf } from "./weeks";
 import { docTypeOf, isStudyDoc, isTaskDoc } from "./doctype";
 import { sync } from "./sync";
+import { track } from "./telemetry";
 
 export interface Analysis {
   id: string; // erste 16 Zeichen des Datei-Hashes
@@ -269,6 +270,7 @@ export function useGlossaryData(moduleId: string): GlossaryData {
     () => 0,
   );
   useEffect(() => {
+    track("study", { action: "glossary" }, { per: "hour" }); // Statistik (nur mit Einwilligung)
     if (glossaryCache[moduleId]) return;
     const a = api();
     const fromLocal = () => {
@@ -575,6 +577,7 @@ export async function analyze(paths: string[], moduleName: string, math = false,
       .join("\n");
   }
   const res = await a.analyze(paths, moduleName, { math, help, context });
+  if (res.ok) track("study", { action: "analyze" });
   return res.ok ? null : res.message;
 }
 
@@ -596,6 +599,7 @@ function addDays(iso: string, n: number) {
 }
 
 export async function review(cardId: string, knew: boolean, practice = false) {
+  track("study", { action: "review" }, { per: "hour" }); // Statistik: einmal je Stunde reicht
   const a = api();
   if (!a) {
     // Browser: nur im Speicher, gleiche Regel wie desktop/lib/study.js
@@ -667,6 +671,7 @@ export async function createSheet(opts: {
   const res = await a.createSheet(opts);
   clearInterval(poll);
   set({ sheetRun: { running: false } });
+  track(res.ok ? "study" : "error", res.ok ? { action: "sheet_create" } : { area: "study_sheet", code: res.code });
   if (!res.ok) return { error: res.message };
   set({ sheets: [res.sheet, ...state.sheets] });
   kick(); // neuer Lernzettel samt PDF zum Konto
@@ -733,6 +738,7 @@ export async function openSheet(id: string, reveal = false): Promise<string | nu
   if (!res.ok) return res.message;
   const path = res.path;
   set({ sheets: state.sheets.map((s) => (s.id === id ? { ...s, pdf: path } : s)) });
+  track("study", { action: "sheet_open" });
   return null;
 }
 
@@ -750,6 +756,7 @@ export async function exportAnki(name: string, cards: Card[]): Promise<string | 
     name,
     cards.map((c) => ({ q: c.q, a: c.a, tags: `${tag} ${c.file.replace(/\.[a-z0-9]+$/i, "").replace(/\s+/g, "_")}` })),
   );
+  if (res.ok) track("study", { action: "export" });
   if (res.ok) return null;
   return res.code === "cancelled" ? null : res.message;
 }

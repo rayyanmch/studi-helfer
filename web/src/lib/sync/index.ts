@@ -19,6 +19,7 @@ import { createAuth, type Auth } from "./auth";
 import { Runner, SyncEngine, browserEnv, type ResumeOffer } from "./engine";
 import { indexedDbMeta, memoryMeta } from "./meta";
 import { supabaseRemote, type Platform } from "./remote";
+import { track } from "../telemetry";
 
 export type SyncState = "off" | "idle" | "syncing" | "offline" | "error";
 
@@ -161,6 +162,12 @@ async function signedInStep(fn: (a: Auth) => Promise<Ok | Fail>): Promise<Ok | F
   return auth ? fn(auth) : notConfigured();
 }
 
+/** Nutzungsstatistik (nur mit Einwilligung, getrennt vom Konto): erfolgreiche Anmeldung zählen. */
+const countSignIn = (method: "email" | "apple") => (res: Ok | Fail) => {
+  if (res.ok) track("account", { action: "sign_in", method });
+  return res;
+};
+
 export const sync = {
   /** Einmal in AppShell aufrufen (nicht im Demo-Modus). Mehrfach aufrufen schadet nicht. */
   start(): Promise<void> {
@@ -169,11 +176,12 @@ export const sync = {
     return starting;
   },
   requestCode: (email: string) => signedInStep((a) => a.requestCode(email)),
-  verifyCode: (email: string, code: string) => signedInStep((a) => a.verifyCode(email, code)),
-  signInWithApple: () => signedInStep((a) => a.signInWithApple()),
+  verifyCode: (email: string, code: string) => signedInStep((a) => a.verifyCode(email, code)).then(countSignIn("email")),
+  signInWithApple: () => signedInStep((a) => a.signInWithApple()).then(countSignIn("apple")),
   /** Abmelden: wartende Änderungen noch senden, lokale Daten bleiben. */
   async signOut(): Promise<void> {
     if (!auth) return;
+    track("account", { action: "sign_out" });
     if (runner) await Promise.race([runner.flush(), new Promise((r) => setTimeout(r, 3000))]);
     await auth.signOut();
   },
@@ -182,6 +190,7 @@ export const sync = {
     if (!auth || !engine) return notConfigured();
     const res = await auth.deleteAccount();
     if (!res.ok) return res;
+    track("account", { action: "delete" });
     await engine.wipe();
     await auth.signOut();
     return { ok: true };
