@@ -55,7 +55,22 @@ Regel: automatisch nur die Arten mit „ja“ (Dokument-Art gibt es schon ohne K
 
 ## 4. Modellwahl: feste Regeln statt Zufallsmischung
 
-[folgt]
+Eine zufällige Aufteilung (z. B. 20 % Sonnet, 80 % Haiku) bringt nichts: Sie mischt nur die Qualität. Was wirkt, ist eine **feste Regel je Aufgabe und Dateiart**. Jede Regel ist eine Zeile in der Server-Konfiguration und steht bei jedem Auftrag im Feld `route` (Abschnitt 8), deshalb ist sie genauso leicht nachzuverfolgen wie ein einziges Modell.
+
+| Aufgabe | Regel | Warum (Messung) | ct$ je Stück (Batch) |
+|---|---|---|---|
+| Übungsblatt → Lernhilfe | **Haiku 5.5, Aufwand high** | 10/10 gleich gut oder besser als Sonnet, weniger Fehler (15:20) | ~0,45 |
+| Vorlesung, Selbststudium, Begleittext, Übungsfolien → Auswertung | **Haiku 5.5, Aufwand max** | 19/20 gleich gut oder besser, deutlich weniger Fehler (3:10); darunter reicht es nicht (xhigh 11/20, high 11/20) | ~2,0 |
+| Unterlagen nicht auf Deutsch (bei Rayyan: Softwaretechnik) | **Sonnet 5.5** | Haiku verliert auf jeder Stufe (max 3/10) | ~2,8 |
+| Ergebnis fällt durch die Formprüfung / Zeitüberschreitung | einmal mit **Sonnet** wiederholen | Sicherheitsnetz | |
+| „Jetzt auswerten“ (Studi wartet) | **Sonnet 5.5 sofort** | ~25 s statt 4–8 min bei Haiku max | ~5,7 (voller Preis) |
+| Wochen-Einseiter | **Sonnet 5.5, voller Text, Batch** | Haiku max: 15 min und teurer als Sonnet (240 000 Denk-Token); Haiku high 9/20; aus den Datei-Auswertungen 3/12 und 15:0 Fehler | ~4,6 |
+| Lernzettel (Klick) | Sonnet 5.5 sofort | Qualität sichtbar, Studi wartet | ~21 (voller Preis) |
+| Klausur-Spickzettel (Klick) | [Messung läuft] | | |
+
+Gemessen mit `eval/study-models/` (20 echte Dateien aus 5 Modulen, Einseiter an 10 echten Wochen), Richter Opus 5.5 blind und in beiden Reihenfolgen; Werte über beide Reihenfolgen. „Gleich gut oder besser“ = Richter bevorzugt nicht Sonnet. Bestätigung an 20 weiteren Dateien: [läuft].
+
+**Aufwand ist der eigentliche Regler, nicht das Modell.** Haiku 5.5 auf Aufwand medium (Standard) ist nur in 25 % der Fälle gleich gut, auf max in 75 % (ohne englische Unterlagen 90 %). Der Preis dafür ist Nachdenken: Bei max sind 92 % der Ausgabe Denk-Token (~63 000 je Datei, sichtbar nur ~5 000). Deshalb ist Haiku max bei Vorlesungen nur ~28 % billiger als Sonnet, bei Übungsblättern (high) dagegen ~80 %.
 
 ## 5. Kosten je Studi
 
@@ -63,7 +78,15 @@ Regel: automatisch nur die Arten mit „ja“ (Dokument-Art gibt es schon ohne K
 
 ## 6. Wartezeiten
 
-[folgt]
+| Was | Wie lange | Wartet der Studi? |
+|---|---|---|
+| Neue Folien/Blätter auswerten (Batch) | Rechenzeit 1–8 min, dazu Batch-Warteschlange: laut Anthropic meist unter 1 h, höchstens 24 h | nein, es ist da, wenn er lernen will |
+| Wochen-Einseiter | nachts erzeugt | nein, morgens fertig |
+| „Jetzt auswerten“ | ~25 s (Sonnet) | ja, mit Fortschritt |
+| Lernzettel aus mehreren Dateien | 1–1,5 min (Sonnet) | ja, mit Fortschritt, App bleibt bedienbar |
+| Klausur-Spickzettel | [Messung läuft] | ja |
+
+Realistisch: Wer Folien am Vormittag bekommt und abends lernt, wartet nie. Wer direkt nach dem Hochladen lernen will, drückt „Jetzt“ (kostet 2 statt 1 Credit, Abschnitt 5).
 
 ## 7. Datenschutz
 
