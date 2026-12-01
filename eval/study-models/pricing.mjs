@@ -66,6 +66,10 @@ const MODELS = {
     price: { month: 4.99 }, rules: { fileCap: 80, weekModules: 5, nowPerMonth: 8, allPerMonth: 20 },
     note: 'kein Zähler; ab dem 9. Blatt „bis morgen früh“',
   },
+  'B2 wie B + smarte Automatik': {
+    price: { month: 4.99 }, rules: { fileCap: 80, weekModules: 5, nowPerMonth: 8, allPerMonth: 20, lazy: true, weekOnlyIfOpened: true },
+    note: 'kleinste Änderung am jetzigen Konzept',
+  },
   'C Semesterpass 29,99 € (6 Monate), Fair Use wie B': {
     price: { semester: 29.99 }, rules: { fileCap: 80, weekModules: 5, nowPerMonth: 8, allPerMonth: 20 },
     note: 'kein Monatsabo nur für die Klausurphase',

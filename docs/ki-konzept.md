@@ -83,6 +83,8 @@ Softwaretechnik (englische Folien) war im ersten Satz schwach für Haiku (3/10),
 
 ## 5. Kosten je Studi, Credits, Preis
 
+> **Preis- und Grenzenmodell neu: `docs/abo-modelle.md`** (Flatrate mit unsichtbarer Grenze statt täglicher Credits, Semesterpass mit Klausurmodus, smarte Automatik). Die Credits unten sind überholt; die Kosten je Studi gelten weiter.
+
 Profile je Monat (5 Module, ~45 Lernstoff-Dateien + ~21 Übungsblätter automatisch):
 
 | | heute (alles Sonnet sofort) | Sonnet + Batch | **Regeln** | Regeln + Haiku-Einseiter |
