@@ -4,7 +4,15 @@ Stand 2026-12-02 (Nachtschicht). Grundlage: Blindtests mit echten Dateien aus Ra
 
 ## Kurzfassung
 
-[folgt nach den Messungen]
+1. **Niemand wartet auf das meiste:** Neue Dateien und Wochen-Einseiter laufen als Batch-Auftrag (halber Preis, meist < 1 h). Nur „Jetzt“, Lernzettel und Spickzettel laufen sofort mit Sonnet (25 s bis 2 min). Aufträge statt direkter Anfragen sind nötig, weil Supabase nach 150/400 s abbricht.
+2. **Regelwerk statt 20/80-Mischung:** Übungsblätter → Haiku 5.5 „high“ (~0,45 ct$), sonstiger Lernstoff → Haiku 5.5 „max“ (~2,0 ct$), Einseiter/Lernzettel/Spickzettel → Sonnet 5.5. Jede Regel steht beim Auftrag (`route`), also leicht nachzuverfolgen.
+3. **Belege:** Haiku max ist über 2 Dateisätze (40 Dateien) und beide Richter-Reihenfolgen in 85 % gleich gut oder besser als Sonnet, ohne Softwaretechnik 95 %, mit weniger Fehlern. Bestätigung an 20 neuen Dateien: 38/40 Urteile, Fehler 1:7 bzw. 6:12. Englisch-Regel nicht nötig.
+4. **Kosten (KI je Monat):** fleißiger Studi heute 6,15 € → mit Batch 3,34 € → mit Regelwerk ~2,77 €; mäßig ~1,84 €. Größter Hebel ist Batch, dann Haiku bei Übungsblättern.
+5. **Verworfen:** Haiku max für Einseiter (240 000 Denk-Token, 15 min, teurer als Sonnet), Haiku high für Einseiter (9/20), Einseiter aus Datei-Auswertungen (3/12, 15:0 Fehler).
+
+**Offen (Nachtschicht vom Nutzungslimit gestoppt, 02.12. ~05:30):** Haiku „xhigh“ für Einseiter lag an 10 Wochen genau auf der Grenze (14/20, Fehler 7:6, 1,3 statt 4,6 ct$); 10 weitere Wochen sind angelegt (`sheet-models/cases.json` s11–s20), Lauf abgebrochen. Ebenso abgebrochen: Haiku „high“ für Übungsblätter am zweiten Satz, Klausur-Spickzettel mit vollem Text (Sonnet fertig, Haiku max offen), Mistral Medium 3.5 (Guthaben seit ~05:20 freigegeben). Fortsetzen: dieselben Befehle erneut starten, sie überspringen Fertiges.
+
+**Bekannte Lücke des Richters:** Bei Übungsblättern sieht der Richter die Kurs-Vorlesungsliste nicht, die das Modell für „Read up“ bekommt, und wertet solche Verweise als erfunden (beide Modelle). Vor dem nächsten Test in `run.mjs` den Kurs-Kontext in die Richter-Eingabe aufnehmen.
 
 ## 1. Was die KI macht
 
