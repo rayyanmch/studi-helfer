@@ -1,7 +1,8 @@
 /*
  * ENTWURF – vor Veröffentlichung prüfen (lassen) und alle Platzhalter ersetzen:
- *   [NAME], [ANSCHRIFT], [E-MAIL], [HOSTER], [ANZAHL], [DATUM], [E-MAIL-DIENST], [BACKUP-TAGE], [LOG-TAGE]
+ *   [NAME], [ANSCHRIFT], [E-MAIL], [HOSTER], [ANZAHL], [DATUM], [BACKUP-TAGE], [LOG-TAGE]
  * (Platzhalter bewusst gleich wie auf der deutschen Seite, damit ein Suchen/Ersetzen beide trifft.)
+ * Mail-Dienst für den Anmeldecode: vorerst Gmail; beim Wechsel (z. B. Resend) beide Seiten anpassen.
  * Sorgfältiger Entwurf, keine Rechtsberatung. Prüfliste und offene Punkte: mobile/APPSTORE.md.
  * Übersetzung der deutschen Fassung (app/(de)/de/datenschutz/page.tsx); beide inhaltlich gleich halten.
  * Diese Seite ist die Datenschutz-URL für App Store Connect (englischer Eintrag).
@@ -201,7 +202,7 @@ export default function Page() {
       <p>
         We use Supabase (Supabase, Inc., USA) as our processor, with servers in Stockholm, Sweden (EU). We have a
         data processing agreement with Supabase (Art. 28 GDPR) that includes the EU standard contractual clauses. The
-        sign-in code is sent by email through [E-MAIL-DIENST].
+        sign-in code is sent by email through Google’s mail service (Gmail, Google Ireland Limited); Google receives your email address and the code.
       </p>
       <p>
         We keep this data as long as you have the account. You can delete the account in the app at any time (Settings

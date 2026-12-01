@@ -1,6 +1,7 @@
 /*
  * ENTWURF – vor Veröffentlichung prüfen (lassen) und alle Platzhalter ersetzen:
- *   [NAME], [ANSCHRIFT], [E-MAIL], [HOSTER], [ANZAHL], [DATUM], [E-MAIL-DIENST], [BACKUP-TAGE], [LOG-TAGE]
+ *   [NAME], [ANSCHRIFT], [E-MAIL], [HOSTER], [ANZAHL], [DATUM], [BACKUP-TAGE], [LOG-TAGE]
+ * Mail-Dienst für den Anmeldecode: vorerst Gmail; beim Wechsel (z. B. Resend) beide Seiten anpassen.
  * Sorgfältiger Entwurf, keine Rechtsberatung. Vor dem Veröffentlichen von einer fachkundigen Person
  * (Datenschutz/IT-Recht) prüfen lassen. Prüfliste und offene Punkte: mobile/APPSTORE.md.
  * Die englische Fassung (app/(en)/privacy/page.tsx) inhaltlich gleich halten.
@@ -204,7 +205,7 @@ export default function Page() {
       <p>
         Wir nutzen dafür Supabase (Supabase, Inc., USA) als Auftragsverarbeiter mit Servern in Stockholm (Schweden, EU). Mit
         Supabase besteht ein Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO) einschließlich der
-        EU-Standardvertragsklauseln. Den Anmeldecode verschicken wir per E-Mail über [E-MAIL-DIENST].
+        EU-Standardvertragsklauseln. Den Anmeldecode verschicken wir per E-Mail über den Maildienst von Google (Gmail, Google Ireland Limited); Google erhält dabei deine E-Mail-Adresse und den Code.
       </p>
       <p>
         Wir speichern diese Daten, solange du das Konto hast. Du kannst es jederzeit in der App löschen (Einstellungen
