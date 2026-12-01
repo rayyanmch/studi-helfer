@@ -228,7 +228,9 @@ async function askClaude({ system, prompt, input, schema, timeoutMs = 240_000, m
         console.error("[study] claude error:", res.subtype, res.api_error_status, String(res.result || "").slice(0, 300));
         return resolve(classify(`${res.result || ""} ${res.api_error_status || ""}`));
       }
-      resolve({ ok: true, data: res.structured_output, usage: res.usage, costUsd: res.total_cost_usd });
+      // Bedientes Modell (Claude Code meldet es je Modell in modelUsage; das mit den meisten Ausgabe-Token zählt)
+      const served = Object.entries(res.modelUsage || {}).sort((a, b) => (b[1]?.outputTokens || 0) - (a[1]?.outputTokens || 0))[0]?.[0] || null;
+      resolve({ ok: true, data: res.structured_output, usage: res.usage, costUsd: res.total_cost_usd, model: served });
     });
     child.stdin.write(input);
     child.stdin.end();
@@ -326,6 +328,24 @@ const MATH_FILE_PROMPT = [
   "Answers are short; put the working into 'steps'. keyPoints and terms also use LaTeX.",
 ].join(" ");
 
+/**
+ * Anfrage für die Auswertung einer Datei (Zusammenfassung + Karten bzw. Lernhilfe zu einem Übungsblatt).
+ * Eigene Funktion, damit der Modellvergleich (eval/study-models) genau dieselben Anweisungen nutzt wie die App.
+ * text = Ergebnis von fileText ({ text, partial, pagesIncluded, pages }).
+ */
+function buildFileRequest({ name, moduleName, text, help = false, math = false, context = "" }) {
+  return {
+    system: SYSTEM,
+    prompt: `Course: ${moduleName || "unknown"}. File: ${name}${text.partial ? ` (only pages 1–${text.pagesIncluded} of ${text.pages})` : ""}. ${
+      help ? HELP_PROMPT : "Create the study aids for this file."
+    }${math ? `\n${MATH_FILE_PROMPT}` : help ? "" : " Card types here are mostly concept or definition; steps stay empty."}${
+      help && context ? `\nCourse context (lectures of this course with their topics):\n${String(context).slice(0, 6000)}` : ""
+    }`,
+    input: text.text,
+    schema: help ? HELP_SCHEMA : FILE_SCHEMA,
+  };
+}
+
 // ------------------------------------------------------------------ Text holen
 
 async function fileText(isPackaged, p, maxChars) {
@@ -372,16 +392,7 @@ function createStudy({ packaged, broadcast, ...deps }) {
       return text;
     }
     const name = path.basename(p);
-    const res = await askClaude({
-      system: SYSTEM,
-      prompt: `Course: ${moduleName || "unknown"}. File: ${name}${text.partial ? ` (only pages 1–${text.pagesIncluded} of ${text.pages})` : ""}. ${
-        help ? HELP_PROMPT : "Create the study aids for this file."
-      }${math ? `\n${MATH_FILE_PROMPT}` : help ? "" : " Card types here are mostly concept or definition; steps stay empty."}${
-        help && context ? `\nCourse context (lectures of this course with their topics):\n${String(context).slice(0, 6000)}` : ""
-      }`,
-      input: text.text,
-      schema: help ? HELP_SCHEMA : FILE_SCHEMA,
-    });
+    const res = await askClaude(buildFileRequest({ name, moduleName, text, help, math, context }));
     if (!res.ok) return res;
     const analyses = readJson(ANALYSES, {});
     analyses[hash] = {
@@ -893,4 +904,4 @@ function register(handle, { packaged, windows, dialog, BrowserWindow, shell }) {
   });
 }
 
-module.exports = { register, ankiText, createStudy, pdfPathFor, logDays };
+module.exports = { register, ankiText, createStudy, pdfPathFor, logDays, buildFileRequest, askClaude, fileText };

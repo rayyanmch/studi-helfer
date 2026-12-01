@@ -19,3 +19,7 @@ desktop/build-resources/
 client_secret*.json
 *client_secret*.json
 google-client.json
+
+# Modellvergleiche: nur die Einstellungen ins Repo, keine Fälle/Ergebnisse (Kursmaterial)
+.claude/hillclimb/*/*
+!.claude/hillclimb/*/_state.json
