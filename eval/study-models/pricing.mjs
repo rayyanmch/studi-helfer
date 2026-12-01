@@ -208,3 +208,45 @@ for (const [n, price] of [[3, 59.99], [4, 69.99]]) {
   const cost = EUR(auto + sheets), rev = net(price);
   console.log(`  ${n} Personen, ${price.toFixed(2)} € je Semester (${(price / n).toFixed(2)} € pro Kopf): Einnahme ${rev.toFixed(2)} €, Kosten ${cost.toFixed(2)} €, Rest ${(rev - cost).toFixed(2)} € (${((rev - cost) / n).toFixed(2)} € pro Kopf)`);
 }
+
+// ---------------------------------------------------------------- Zwei Abos (Basis / Plus), Monat für Monat mit Wechseln
+// Basis: Karteikarten, Zusammenfassungen, Übungsblatt-Hilfen (nur Batch, smarte Automatik). Keine Einseiter/Blätter.
+// Plus: alles aus Basis + Wochen-Einseiter + Lernzettel/Spickzettel (8 sofort, dann nachts, max. 20; Klausurmodus 16/30) + „Jetzt“.
+// Wahl je Typ und Monatsart: Anteile {basis, plus} (Rest = kein Abo in diesem Monat). Apple: Upgrade sofort, Downgrade zur Verlängerung.
+const CHOICE = {
+  kaum: { lecture: { basis: 1 }, exam: { basis: 1 }, break: { basis: 0.5 } },
+  maessig: { lecture: { basis: 0.85, plus: 0.15 }, exam: { basis: 0.5, plus: 0.5 }, break: { basis: 0.6 } },
+  fleissig: { lecture: { basis: 0.4, plus: 0.6 }, exam: { plus: 1 }, break: { basis: 0.5 } },
+  extrem: { lecture: { plus: 1 }, exam: { plus: 1 }, break: { basis: 0.3, plus: 0.2 } },
+};
+const BASIS_RULES = { fileCap: 80, weekModules: 0, nowPerMonth: 0, allPerMonth: 0, lazy: true };
+const PLUS_RULES = { fileCap: 100, weekModules: 6, nowPerMonth: 8, allPerMonth: 20, lazy: true, weekOnlyIfOpened: true, exam: { nowPerMonth: 16, allPerMonth: 30 } };
+function twoTier(pBasis, pPlus) {
+  let avgRev = 0, avgCost = 0;
+  const per = {};
+  for (const k of Object.keys(TYPES)) {
+    let rev = 0, cost = 0;
+    for (const month of MONTHS) {
+      const u = TYPES[k].use[month], c = CHOICE[k][month];
+      if (c.basis) { rev += c.basis * net(pBasis); cost += c.basis * autoCost(u, k, BASIS_RULES); }
+      if (c.plus) {
+        const r = month === 'exam' ? { ...PLUS_RULES, ...PLUS_RULES.exam } : PLUS_RULES;
+        rev += c.plus * net(pPlus); cost += c.plus * (autoCost(u, k, r) + sheetCost(u, r).cost);
+      }
+    }
+    per[k] = rev - EUR(cost); avgRev += SHARE[k] * rev; avgCost += SHARE[k] * EUR(cost);
+  }
+  // schlimmster Monat: extremer Nutzer im Klausurmonat mit Plus
+  const ue = TYPES.extrem.use.exam, re = { ...PLUS_RULES, ...PLUS_RULES.exam };
+  const worst = net(pPlus) - EUR(autoCost(ue, 'extrem', re) + sheetCost(ue, re).cost);
+  const ul = TYPES.extrem.use.lecture;
+  const worstLecture = net(pPlus) - EUR(autoCost(ul, 'extrem', PLUS_RULES) + sheetCost(ul, PLUS_RULES).cost);
+  // Basis im teuersten Fall (extrem, alles automatisch, ohne smarte Automatik)
+  const basisWorst = net(pBasis) - EUR(autoCost(ul, 'extrem', { ...BASIS_RULES, lazy: false }));
+  return { avg: avgRev - avgCost, avgRev, avgCost, per, worst, worstLecture, basisWorst };
+}
+console.log('\nZwei Abos (Basis / Plus), Rest je Abonnent und Semester; Wechsel nach CHOICE:');
+for (const [b, p] of [[2.99, 6.99], [2.99, 7.99], [3.99, 7.99], [3.49, 7.49], [1.99, 6.99]]) {
+  const r = twoTier(b, p);
+  console.log(`  Basis ${b.toFixed(2)} € / Plus ${p.toFixed(2)} €: Schnitt ${r.avgRev.toFixed(2)} − ${r.avgCost.toFixed(2)} = ${r.avg.toFixed(2)} € | ${Object.entries(r.per).map(([k, v]) => `${k} ${v >= 0 ? '+' : ''}${v.toFixed(2)}`).join(' | ')} | schlimmster Monat Plus ${r.worst.toFixed(2)} € (Vorlesung ${r.worstLecture.toFixed(2)} €), Basis schlimmstens ${r.basisWorst.toFixed(2)} €`);
+}

@@ -4,11 +4,42 @@ Stand 2026-12-02. Ersetzt den Credits-Vorschlag in `docs/ki-konzept.md` Abschnit
 
 ## Kurzfassung
 
+- **Rayyans Richtung (02.12.): zwei Abos statt Semesterpass** – Basis 2,99 € (Karteikarten, Zusammenfassungen, Übungsblatt-Hilfen) und Plus 7,99 € (dazu Einseiter, Lernzettel, Spickzettel, „Jetzt“, Klausurmodus). ~12 € Rest je Abonnent und Semester, alle Nutzertypen im Plus. Details im nächsten Abschnitt.
 - **Tägliche Credits fliegen raus.** Sichtbare Zähler sind das meistgehasste Muster (Duolingo „Energy“), abstrakte Einheiten frustrieren (Goodnotes, Gamma), und wer seine Nutzung vorgeführt bekommt, kündigt eher (Feldversuch mit 65 000 Kunden: 6 % → 10 %).
 - **Stattdessen: Flatrate mit unsichtbarer, fairer Grenze und weichem Übergang.** Alles Automatische ist einfach drin. Lernzettel und Spickzettel auf Klick: die ersten 8 im Monat sofort, danach „bis morgen früh fertig“ (nachts zum halben Preis), höchstens 20. Kein Zähler in der App; nur wer will, sieht es in den Einstellungen.
 - **Bester Kandidat: Semesterpass 29,99 € (6 Monate) mit „Klausurmodus“** (Ordo kennt die Klausurtermine und gibt in den 4 Wochen davor doppelt so viel sofort), daneben ein Monatsabo für 5,99 €. Im Schnitt bleiben **~14 € je Abonnent und Semester** (~2,30 €/Monat), auch der extremste Nutzer kostet kaum mehr, als er zahlt.
 - **„Smarte Automatik“ ist der größte stille Hebel:** Auswertungen und Einseiter nur für Module, die man wirklich nutzt. Spart ~3 € je Abonnent und Semester, ohne dass jemand etwas vermisst.
 - Für Wachstum zusätzlich: **Ordo kostenlos ohne KI** (ILIAS, Fristen, Kalender, Mail, Mensa kosten uns fast nichts), KI als Plus.
+
+## Entwurf: zwei Abos (Rayyans Wunsch, 02.12.)
+
+Kein großer Betrag auf einmal; billige KI im kleinen, teure im großen Abo. Durchgerechnet mit `pricing.mjs` (Abschnitt „Zwei Abos“), Nutzer wechseln Monat für Monat.
+
+| | **Ordo Basis** | **Ordo Plus** |
+|---|---|---|
+| Preis | **2,99 € / Monat** | **7,99 € / Monat** |
+| Karteikarten, Zusammenfassungen, Glossar/Formeln | ✓ automatisch, bis 80 Dateien/Monat | ✓ bis 100 |
+| Übungsblatt-Hilfen | ✓ | ✓ |
+| Wann fertig | im Hintergrund (meist < 1 h) | dazu „Jetzt auswerten“ sofort |
+| Wochen-Einseiter je Modul | – | ✓ automatisch (bis 6 Module, solange gelesen) |
+| Lernzettel, Klausur-Spickzettel | – | ✓ 8 sofort im Monat, danach „bis morgen früh“, höchstens 20 |
+| Klausurmodus (4 Wochen vor den Klausuren) | – | 16 sofort, höchstens 30 |
+| KI-Kosten für uns (fleißig / schlimmster Fall) | ~0,8 € / ~1,1 € im Monat | ~2,5 € / ~5,3 € im Monat |
+| Netto für uns | 2,14 € | 5,71 € |
+
+ILIAS-Abruf, Fristen, Kalender, Stundenplan, Mail, Mensa, Places und Abgleich kosten uns fast nichts: entweder in beiden Abos oder (besser fürs Wachstum) kostenlos ohne Abo.
+
+**Warum es sich lohnt:**
+- Im Schnitt bleiben **~12 € je Abonnent und Semester** (~2 €/Monat), bei allen Nutzertypen im Plus, auch beim extremsten (+7,75 € je Semester). Selbst der teuerste Einzelmonat (extremer Nutzer, Klausurmonat, Plus) bleibt knapp im Plus (+0,41 €).
+- **Apple hilft:** Upgrade gilt sofort (anteilige Erstattung), Downgrade erst zur Verlängerung. Wer im Semester Basis hat und vor der Klausur auf Plus geht, zahlt in der teuersten Zeit den vollen Plus-Preis – das AMBOSS-Muster ohne eigenes Upgrade-Produkt. Klausur-Hopper sind hier kein Verlust: Plus für einen Klausurmonat bringt +2,90 €.
+- In der Semesterpause behalten viele das billige Basis-Abo (kaum Kosten, weil keine neuen Dateien) statt zu kündigen.
+- Kein Zähler in Basis (es gibt nichts zu zählen). In Plus erst kurz vor der Grenze ein ruhiger Hinweis.
+
+**Andere Preise** (Rest je Semester): 2,99/6,99 € → 10,98 € (teuerster Klausurmonat −0,31 €); 3,49/7,49 € → 12,96 €; 3,99/7,99 € → 14,94 €. 2,99 € hält die Einstiegshürde niedrig; 7,99 € liegt unter Quizlet Plus (9,99 €) und StudySmarter Premium und gleichauf mit Studo Pro.
+
+**Optional:** Testphase Plus 1 Woche gratis (Apple-Einführungsangebot, kostet je Tester ~0,60 €); Jahresabo mit monatlicher Zahlung (Apple, seit 2026) mit kleinem Rabatt, damit niemand in der Pause kündigt.
+
+**Wahl-Annahmen der Simulation:** kaum Aktive nehmen Basis (Pause: 50 % behalten); Mäßige Basis, im Klausurmonat zur Hälfte Plus; Fleißige 60 % Plus im Semester, im Klausurmonat alle Plus; Extreme immer Plus. Änderbar in `CHOICE` in `pricing.mjs`.
 
 ## Was die Recherche zeigt (kurz)
 
