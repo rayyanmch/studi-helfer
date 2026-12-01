@@ -179,7 +179,7 @@ const running = new Set(); // laufende claude-Prozesse (für Abbrechen)
  * Ein Aufruf mit festem Antwortformat. Liefert { ok: true, data } oder Fail.
  * Ohne Werkzeuge, ohne Projekt-Einstellungen/Hooks (--safe-mode), in einem leeren Ordner.
  */
-async function askClaude({ system, prompt, input, schema, timeoutMs = 240_000, model = MODEL }) {
+async function askClaude({ system, prompt, input, schema, timeoutMs = 240_000, model = MODEL, extraArgs = [] }) {
   const bin = await findClaude();
   if (!bin) return fail("no_ai", "Claude Code isn't installed on this Mac. Study tools need it for now.");
   const cwd = path.join(os.tmpdir(), "studi-helfer-claude");
@@ -193,6 +193,7 @@ async function askClaude({ system, prompt, input, schema, timeoutMs = 240_000, m
     "--output-format", "json",
     "--json-schema", JSON.stringify(schema),
     "--system-prompt", system,
+    ...extraArgs, // nur für Messungen (eval/study-models), z. B. Denken aus
   ];
   return new Promise((resolve) => {
     const child = spawn(bin, args, { cwd, env: claudeEnv(bin), stdio: ["pipe", "pipe", "pipe"] });

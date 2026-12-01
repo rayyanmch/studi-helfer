@@ -71,3 +71,15 @@ Rechenweg: Messskript und Rechner lagen im Scratchpad der Sitzung vom 01.12.; Me
 - **Gemessener Verbrauch (über Claude Code):** Sonnet je Datei Ø 10 400 Token rein, 4 000 raus → 6,7 ct$ sofort, **3,4 ct$ per Batch** (Schätzung oben: 2,1 ct$; die Ausgabe hat ~1,8 Zeichen je Token, vermutlich inkl. Denk-Token). Haiku 0,5 ct$, aber zu schlecht.
 - **Neu gerechnet (Sonnet überall, Dateien per Batch):** aktiver Nutzer wie Rayyan (52 Dateien, 4,3 Lernzettel, 4,3 Einseiter, 1 Spickzettel im Monat) **≈ 2,98 €**, halb so aktiv ≈ 1,56 €. Das Ziel „5 € Abo, höchstens 2 € KI“ hält also für mäßige Nutzer, nicht für sehr aktive.
 - **Möglichkeiten:** (a) 4,99 € mit Credits, die bei 2 € deckeln → sehr Aktive bekommen ~⅔ ihrer heutigen Nutzung; (b) 5,99–6,99 € (netto 4,28–4,99 €), Deckel bei ~3 €; (c) erst messen, ob Sonnet **ohne Denken** und mit etwas kürzerer Ausgabe gleich gut bleibt (Datei-Kosten vermutlich −30 % → aktiver Nutzer ~2,50 €). Empfehlung: (c) zuerst, dann zwischen (a) und (b) mit echten Zahlen entscheiden.
+
+## Probe „ohne Denken“ und aktualisierte Empfehlung (01.12. nachts)
+
+- **Denken abschalten bringt kaum etwas:** Probe an einer Datei (Standard / Denken aus / Aufwand niedrig: 2 637 / 2 884 / 2 466 Ausgabe-Token) und Schätzung über alle 20 Fälle: Sonnet denkt bei Zusammenfassungen wenig, ohne Denken sparen wir nur **~6 % je Datei**. Großer Durchlauf deshalb nicht gemacht. Kostentreiber ist der Inhalt selbst (Karten, Begriffe, Kernpunkte).
+- **Gemessene Verhältnisse:** Eingabe 1,82 Zeichen je Token (PDF-Text mit Seitenmarken) plus ~2 500 Token fester Anteil über Claude Code, Ausgabe ~2,0 Zeichen je Token (deutsches JSON; Mathe mit LaTeX ~1,7).
+- **Kosten je Aktion (Sonnet 5.5, gemessen bzw. damit kalibriert):** Datei 3,4 ct$ (Batch), Lernzettel ~21 ct$, Einseiter ~11 ct$ (Batch ~5 ct$), Klausur-Spickzettel ~34 ct$.
+
+**Credits (ersetzt den Vorschlag oben):**
+- **2 Credits pro Tag**, aufsparen bis 30. 1 Credit ≈ eine Datei-Auswertung (3,4 ct$).
+- Datei-Zusammenfassung oder Lernhilfe 1 Credit (nachts per Batch; sofort 2), Lernzettel 6 (viel Material 8), Einseiter 3 (automatischer Wochen-Einseiter nachts 2), Klausur-Spickzettel 10.
+- **Höchstkosten je Abo: 60 Credits ≈ 1,87 € im Monat** (Ziel ≤ 2 € erfüllt). Ein mäßiger Nutzer braucht ~52–56 Credits und kommt aus. Ein sehr aktiver wie Rayyan bräuchte ~100.
+- **Credit-Paket** für Klausurphasen: 30 Credits für 1,99 € (Kosten höchstens 0,94 €, netto nach USt/Apple 1,42 €). So zahlen die Vielnutzer mehr, der Grundpreis bleibt 4,99 €.
