@@ -1,4 +1,4 @@
-# Modellvergleich: Haiku 5.5 statt Sonnet 5.5 für die Datei-Auswertung?
+# Modellvergleich: billigeres Modell statt Sonnet 5.5 für die Datei-Auswertung?
 
 Frage aus `docs/ki-kosten.md`: Reicht das 20× billigere Haiku für Zusammenfassungen, Karteikarten und Lernhilfen? Entscheidungsregel (Rayyan, 01.12.): Haiku übernimmt, wenn es in **≥ 70 %** der Fälle gleich gut oder besser ist und **nicht mehr inhaltliche Fehler** macht als Sonnet.
 
@@ -20,3 +20,24 @@ node eval/study-models/decide.mjs
 ```
 
 Bericht: `node <claude-api-skill>/shared/evals/report/build-report-lite.mjs .claude/hillclimb/study-models/` → `report.html`.
+
+## Ergebnisse
+
+- **v1 Haiku 5.5** (01.12.): durchgefallen, gleich gut nur 5/20, mehr Fehler (19 vs. 16).
+
+## Andere Anbieter (v2 Mistral Large 4, v3 Qwen3.5-397B bei OVHcloud)
+
+Modell als `<anbieter>:<modell-id>`; Aufruf über die OpenAI-kompatible Schnittstelle mit festem JSON-Format (`callProvider` in `run.mjs`). Schlüssel nur in der Shell oder in `web/.env.local` (nie ins Repo):
+
+- `MISTRAL_API_KEY`: console.mistral.ai → bezahlter Tarif (für Kursmaterial nicht den kostenlosen) → API Keys.
+- `AI_ENDPOINT_API_KEY`: OVHcloud-Konto → Public Cloud-Projekt (Zahlungsmittel nötig) → AI & Machine Learning → AI Endpoints → API keys.
+
+```bash
+# nach jeder Änderung am Testaufbau neu freigeben (startet gleich Mistral)
+node eval/study-models/run.mjs --flow .claude/hillclimb/study-models --variant v2 --model mistral:mistral-large-4-0 --concurrency 3 --approve-harness
+node eval/study-models/run.mjs --flow .claude/hillclimb/study-models --variant v3 --model ovh:Qwen3.5-397B-A17B --concurrency 3
+node eval/study-models/decide.mjs v2
+node eval/study-models/decide.mjs v3
+```
+
+Kosten der beiden Läufe zusammen unter 1 $ (20 Dateien je ~10 000 Token rein, ~4 000 raus); der Richter läuft über das Claude-Abo.

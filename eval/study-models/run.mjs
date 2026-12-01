@@ -185,6 +185,62 @@ const usageOf = (u) => ({
   cache_creation_input_tokens: u?.cache_creation_input_tokens ?? 0,
 });
 
+// Andere Anbieter (OpenAI-kompatible Schnittstelle). Modell als "<anbieter>:<modell-id>", z. B.
+//   mistral:mistral-large-4-0     (Mistral, Frankreich)   Schlüssel MISTRAL_API_KEY
+//   ovh:Qwen3.5-397B-A17B         (OVHcloud AI Endpoints, Frankreich)   Schlüssel AI_ENDPOINT_API_KEY
+// Schlüssel aus der Umgebung oder aus web/.env.local; sie werden nie ausgegeben oder gespeichert.
+const PROVIDERS = {
+  mistral: { base: 'https://api.mistral.ai/v1', key: 'MISTRAL_API_KEY', strict: true },
+  ovh: { base: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', key: 'AI_ENDPOINT_API_KEY', strict: false },
+};
+function envKey(name) {
+  if (process.env[name]) return process.env[name];
+  try {
+    const line = readFileSync(join(REPO, 'web/.env.local'), 'utf8').split('\n').find((l) => l.startsWith(`${name}=`));
+    return line ? line.slice(name.length + 1).trim().replace(/^["']|["']$/g, '') : '';
+  } catch { return ''; }
+}
+async function callProvider(provider, model, req, timeoutMs) {
+  const p = PROVIDERS[provider];
+  if (!p) { const e = new Error(`unknown provider ${provider}`); e.failure_class = 'harness'; throw e; }
+  const key = envKey(p.key);
+  if (!key) { const e = new Error(`${p.key} missing (set it in the shell or web/.env.local)`); e.failure_class = 'harness'; throw e; }
+  const body = {
+    model,
+    messages: [
+      { role: 'system', content: req.system },
+      // wie Claude Code (Dateitext über stdin, Anweisung dahinter)
+      { role: 'user', content: `${req.input}\n\n---\n${req.prompt}` },
+    ],
+    response_format: { type: 'json_schema', json_schema: { name: 'study_aids', schema: req.schema, ...(p.strict ? { strict: true } : {}) } },
+    max_tokens: 16000,
+  };
+  const res = await fetch(`${p.base}/chat/completions`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const text = await res.text();
+  if (!res.ok) { const e = new Error(`${provider} ${res.status}: ${text.slice(0, 300)}`); e.status = res.status; e.failure_class = 'serving_error'; throw e; }
+  const j = JSON.parse(text);
+  const choice = j.choices?.[0];
+  let data;
+  try { data = JSON.parse(choice?.message?.content ?? ''); } catch {
+    const e = new Error(`${provider}: answer is not valid JSON (finish_reason ${choice?.finish_reason})`); e.failure_class = 'format';
+    e.model = `${provider}:${j.model}`; e.usage = { input_tokens: j.usage?.prompt_tokens ?? 0, output_tokens: j.usage?.completion_tokens ?? 0 }; throw e;
+  }
+  // Bedientes Modell: gleiche Id (auch mit Präfix wie "Qwen/…" oder anderer Schreibweise) gilt als dasselbe
+  const served = String(j.model || '');
+  const same = served.toLowerCase().replace(/^.*\//, '') === model.toLowerCase().replace(/^.*\//, '');
+  return {
+    data,
+    model: same ? `${provider}:${model}` : `${provider}:${served}`,
+    usage: { input_tokens: j.usage?.prompt_tokens ?? 0, output_tokens: j.usage?.completion_tokens ?? 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+    stop_reason: choice?.finish_reason === 'length' ? 'max_tokens' : 'end_turn',
+  };
+}
+
 async function runCase(input, ctx) {
   const text = await sourceText(input);
   const help = input.kind === 'help';
@@ -192,8 +248,14 @@ async function runCase(input, ctx) {
     name: input.rel.split('/').pop(), moduleName: input.course, text, help, math: input.math,
     context: help ? courseContext(input.course) : '',
   });
-  const res = await study.askClaude({ ...req, model: ctx.model, timeoutMs: 900_000 });
-  if (!res.ok) { const e = new Error(`${res.code}: ${res.message}`); e.failure_class = res.code === 'rate_limited' ? 'rate_limited' : 'serving_error'; throw e; }
+  const [provider, providerModel] = ctx.model.includes(':') ? ctx.model.split(/:(.*)/s) : [null, null];
+  let res;
+  if (provider) {
+    res = { ok: true, ...(await callProvider(provider, providerModel, req, 900_000)) };
+  } else {
+    res = await study.askClaude({ ...req, model: ctx.model, timeoutMs: 900_000 });
+    if (!res.ok) { const e = new Error(`${res.code}: ${res.message}`); e.failure_class = res.code === 'rate_limited' ? 'rate_limited' : 'serving_error'; throw e; }
+  }
   return {
     output: JSON.stringify(res.data),
     data: res.data,
@@ -203,7 +265,7 @@ async function runCase(input, ctx) {
       { role: 'user', content: `${req.prompt}\n\n[Dateitext aus ${input.rel}: ${text.text.length} Zeichen, ${text.pages} Seiten${text.partial ? `, gekürzt auf ${text.pagesIncluded}` : ''}]` },
       { role: 'assistant', content: JSON.stringify(res.data, null, 2) },
     ],
-    model: res.model, usage: usageOf(res.usage), stop_reason: 'end_turn', cost_claude_code: res.costUsd,
+    model: res.model, usage: usageOf(res.usage), stop_reason: res.stop_reason || 'end_turn', cost_claude_code: res.costUsd ?? null,
   };
 }
 
@@ -244,7 +306,7 @@ const JUDGE_SCHEMA = {
 };
 
 /** Fest je Fall, damit eine Wiederholung dieselbe Reihenfolge bekommt; etwa die Hälfte der Fälle hat Haiku als A. */
-const haikuIsA = (id) => parseInt(createHash('sha256').update(`order:${id}`).digest('hex').slice(0, 8), 16) % 2 === 0;
+const variantIsA = (id) => parseInt(createHash('sha256').update(`order:${id}`).digest('hex').slice(0, 8), 16) % 2 === 0;
 
 async function gradeCase(input, run, ref, ctx) {
   const problems = formatCheck(input, run.data, run.source?.pages);
@@ -254,9 +316,9 @@ async function gradeCase(input, run, ref, ctx) {
     return { grade: { not_worse: 1, win: 0.5, valid, haiku_errors: 0, sonnet_errors: 0 }, explanation: { valid: problems.join('; ') || 'ok' } };
   }
   if (!ref) { const e = new Error('no frozen baseline reference - run --variant baseline first'); e.failure_class = 'harness'; throw e; }
-  const aIsHaiku = haikuIsA(input.id);
-  const A = aIsHaiku ? run.output : ref;
-  const B = aIsHaiku ? ref : run.output;
+  const aIsVariant = variantIsA(input.id);
+  const A = aIsVariant ? run.output : ref;
+  const B = aIsVariant ? ref : run.output;
   const res = await study.askClaude({
     model: JUDGE_MODEL,
     system: JUDGE_SYSTEM,
@@ -271,14 +333,14 @@ async function gradeCase(input, run, ref, ctx) {
   });
   if (!res.ok) { const e = new Error(`judge ${res.code}: ${res.message}`); e.failure_class = 'judge_error'; throw e; }
   const j = res.data;
-  const map = (x) => (x === 'tie' || x === 'both_bad' || x === 'n/a' ? x : (x === 'A') === aIsHaiku ? 'haiku' : 'sonnet');
+  const map = (x) => (x === 'tie' || x === 'both_bad' || x === 'n/a' ? x : (x === 'A') === aIsVariant ? 'variant' : 'sonnet');
   const overall = map(j.overall);
   const grade = {
     not_worse: overall === 'sonnet' ? 0 : 1,
-    win: overall === 'haiku' ? 1 : overall === 'sonnet' ? 0 : 0.5,
+    win: overall === 'variant' ? 1 : overall === 'sonnet' ? 0 : 0.5,
     valid,
-    haiku_errors: aIsHaiku ? j.factual_errors_A : j.factual_errors_B,
-    sonnet_errors: aIsHaiku ? j.factual_errors_B : j.factual_errors_A,
+    haiku_errors: aIsVariant ? j.factual_errors_A : j.factual_errors_B,
+    sonnet_errors: aIsVariant ? j.factual_errors_B : j.factual_errors_A,
   };
   return {
     grade,

@@ -3,18 +3,18 @@
   "metrics": [
     {
       "id": "not_worse",
-      "label": "Haiku ≥ Sonnet",
+      "label": "Variant ≥ Sonnet",
       "kind": "binary"
     },
     {
       "id": "win",
-      "label": "Haiku win rate",
+      "label": "Variant wins",
       "kind": "float",
       "scale": 1
     },
     {
       "id": "haiku_errors",
-      "label": "Haiku errors",
+      "label": "Variant errors",
       "kind": "float",
       "scale": 10,
       "better": "lower"
@@ -69,6 +69,14 @@
     "claude-opus-5-5": {
       "in": 4,
       "out": 20
+    },
+    "mistral:mistral-large-4-0": {
+      "in": 0.7,
+      "out": 2.1
+    },
+    "ovh:Qwen3.5-397B-A17B": {
+      "in": 0.71,
+      "out": 4.25
     }
   },
   "harness_paths": [
