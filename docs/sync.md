@@ -184,7 +184,7 @@ Mit Konto zeigt das iPad Study mit allem, was vom Mac kommt: Karteikarten lernen
 
 - Pro Nutzer und Semester grob 1–2 MB Datenbank (Auswertungen machen 80 % aus) und je Lernzettel ~0,3–2 MB Speicher.
 - Ein Push = eine Anfrage + ein Realtime-Signal; Abfragen ohne Änderung liefern ein paar Bytes.
-- Free reicht für die Beta (einige Hundert Nutzer). Danach Pro (25 $/Monat, 8 GB). Größter Hebel später: Auswertungen je Datei-Hash für alle Studis eines Kurses teilen (gleiche PDFs).
+- Free reicht für die Beta (einige Hundert Nutzer). Danach Pro (25 $/Monat, 8 GB). Auswertungen je Datei-Hash für alle Studis eines Kurses zu teilen wäre der größte Hebel, ist aber **rechtlich offen** (Weitergabe einer Bearbeitung der Folien an andere, §§ 19a/23 UrhG; ILIAS-Material nur für Kursmitglieder; eigene Abgaben/Gruppen-Dateien enthalten Personendaten). Nur mit Anwalt oder Erlaubnis von Uni/Dozenten, dann nur Vorlesungsmaterial, nur an Nutzer mit derselben Datei (Hash), Zusammenfassung in eigenen Worten. Sichere Hebel ohne Teilen siehe NOTIZEN „KI-Kosten“.
 
 ## Tests
 
