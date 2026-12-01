@@ -83,3 +83,20 @@ Rechenweg: Messskript und Rechner lagen im Scratchpad der Sitzung vom 01.12.; Me
 - Datei-Zusammenfassung oder Lernhilfe 1 Credit (nachts per Batch; sofort 2), Lernzettel 6 (viel Material 8), Einseiter 3 (automatischer Wochen-Einseiter nachts 2), Klausur-Spickzettel 10.
 - **Höchstkosten je Abo: 60 Credits ≈ 1,87 € im Monat** (Ziel ≤ 2 € erfüllt). Ein mäßiger Nutzer braucht ~52–56 Credits und kommt aus. Ein sehr aktiver wie Rayyan bräuchte ~100.
 - **Credit-Paket** für Klausurphasen: 30 Credits für 1,99 € (Kosten höchstens 0,94 €, netto nach USt/Apple 1,42 €). So zahlen die Vielnutzer mehr, der Grundpreis bleibt 4,99 €.
+
+## Der fleißige Studi (01.12.)
+
+Rayyan nutzt die App selbst nicht regelmäßig; die Zahlen oben „wie Rayyan“ sind Testverbrauch. Maßstab ist deshalb dieses Profil: **5 Module, je Modul und Woche ein Merkzettel, Karteikarten zu allen Folien und Übungsblättern (~54 Dateien im Monat), 2 Klausur-Spickzettel im Monat (Klausurmonat 5).**
+
+| Merkzettel ist … | KI im Monat (Klausurmonat) | Ø Semester | Preis bei KI ≤ 65 % / ≤ 50 % des Nettoerlöses |
+|---|---|---|---|
+| Einseiter, nachts fertig (Batch) | 3,36 € (4,28 €) | 3,67 € | 7,90 € / 10,27 € |
+| Einseiter, sofort | 4,43 € (5,36 €) | 4,74 € | 10,22 € / 13,28 € |
+| mehrseitiger Lernzettel, nachts | 4,41 € (5,34 €) | 4,72 € | 10,17 € / 13,22 € |
+| mehrseitiger Lernzettel, sofort | 6,50 € (7,42 €) | 6,81 € | 14,67 € / 19,07 € |
+
+- Netto aus dem App Store = Preis / 1,19 × 0,85. Mit 4,99 € macht der fleißige Studi (Einseiter nachts) **Verlust** (−0,10 €), mit 7,99 € bleiben 2,04 € (KI 64 %), mit 9,99 € 3,47 € (KI 51 %). Semester 49,99 € ≈ 62 %, Jahr 79,99 € ≈ 77 % (Jahresrabatte vertragen sich schlecht mit Kosten pro Nutzung).
+- **Die Produktentscheidung wiegt mehr als der Preis:** Der wöchentliche Merkzettel als Einseiter, der nachts entsteht, kostet halb so viel wie ein mehrseitiger Lernzettel auf Knopfdruck. Mehrseitige Lernzettel deshalb über Credits.
+- Weitere Hebel (noch messen): Merkzettel aus den gespeicherten Auswertungen statt aus dem ganzen Dateitext (Eingabe ~−65 %, Einseiter ~3 statt 5 ct$), Lösungen/Begleittexte nicht automatisch auswerten (~−0,30 €).
+- Vergleich: StudySmarter/Vaia Premium 9,99 € im Monat (DE-App-Store, Stand 2025), Studo Pro 4,99 € (ohne KI-Erzeugung).
+- **Empfehlung:** 7,99 € im Monat oder 49,99 € pro Semester; automatisch Karteikarten zu allen Dateien und je Modul ein Einseiter pro Woche (nachts), Spickzettel und mehrseitige Lernzettel über Credits, Credit-Pakete für Klausurphasen. Weniger fleißige Nutzer bringen deutlich mehr Rest.
