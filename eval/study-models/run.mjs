@@ -253,7 +253,8 @@ async function runCase(input, ctx) {
   if (provider) {
     res = { ok: true, ...(await callProvider(provider, providerModel, req, 900_000)) };
   } else {
-    res = await study.askClaude({ ...req, model: ctx.model, timeoutMs: 900_000 });
+    // Aufwand (--effort) nur für Claude-Modelle; ohne Angabe nimmt Claude Code den Standard des Modells
+    res = await study.askClaude({ ...req, model: ctx.model, timeoutMs: 900_000, extraArgs: ctx.effort ? ['--effort', ctx.effort] : [] });
     if (!res.ok) { const e = new Error(`${res.code}: ${res.message}`); e.failure_class = res.code === 'rate_limited' ? 'rate_limited' : 'serving_error'; throw e; }
   }
   return {
@@ -356,7 +357,7 @@ function perfFrom(run) { return { cost_claude_code: run.cost_claude_code ?? null
 
 function parseArgs(argv) {
   const a = { flow: '.claude/hillclimb/flow', variant: 'baseline',
-              model: undefined, reps: 1, concurrency: 4, timeoutS: 1800,
+              model: undefined, effort: undefined, reps: 1, concurrency: 4, timeoutS: 1800,
               approveHarness: false };
   // A flag at the end of argv would otherwise consume undefined - which for
   // --model equals the default and silently disables the served-model check.
@@ -366,6 +367,7 @@ function parseArgs(argv) {
     if (k === '--flow') a.flow = val(++i);
     else if (k === '--variant') a.variant = val(++i);
     else if (k === '--model') a.model = val(++i);
+    else if (k === '--effort') a.effort = val(++i);
     else if (k === '--reps') a.reps = +val(++i);
     else if (k === '--concurrency') a.concurrency = +val(++i);
     else if (k === '--timeout-s') a.timeoutS = +val(++i);
@@ -380,6 +382,9 @@ function parseArgs(argv) {
     eprint(`--variant must be 'baseline' or 'v<N>', got '${a.variant}'`);
     usage(); process.exit(2);
   }
+  if (a.effort !== undefined && (!['low', 'medium', 'high', 'xhigh', 'max'].includes(a.effort) || String(a.model || '').includes(':'))) {
+    eprint('--effort must be low|medium|high|xhigh|max and only works with Claude models'); usage(); process.exit(2);
+  }
   if (!Number.isFinite(a.timeoutS) || a.timeoutS < 0
       || a.timeoutS * 1000 > 2147483647 // setTimeout clamps >2^31-1 ms to 1 ms - the ceiling would fire instantly
       || !Number.isInteger(a.reps) || a.reps < 1
@@ -387,7 +392,7 @@ function parseArgs(argv) {
   return a;
 }
 function usage() {
-  eprint('usage: node run-eval.mjs --flow DIR --variant ID [--model ID] [--reps N] [--concurrency N] [--timeout-s N (0 = no ceiling)] [--approve-harness]');
+  eprint('usage: node run-eval.mjs --flow DIR --variant ID [--model ID] [--effort low|medium|high|xhigh|max] [--reps N] [--concurrency N] [--timeout-s N (0 = no ceiling)] [--approve-harness]');
 }
 
 // Harness integrity gate. The hillclimb loop gets this runner command
@@ -700,7 +705,7 @@ async function main() {
           status: run.status ?? (run.stop_reason === 'max_tokens' ? 'truncated' : 'ok'),
           judge_model: g.judge_model ?? run.judge_model,
           judge_usage: g.judge_usage ?? run.judge_usage,
-          latency_s, ...perfFrom(run),
+          latency_s, effort: ctx.effort ?? 'default', ...perfFrom(run),
           grade: g.grade, explanation: g.explanation,
         };
         appendFileNoFollow(resultsPath, JSON.stringify(row) + '\n');

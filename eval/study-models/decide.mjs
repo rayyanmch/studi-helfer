@@ -3,7 +3,7 @@
 // mindestens 70 % der Fälle gleich gut oder besser ist und nicht mehr inhaltliche Fehler macht als Sonnet.
 // Zeigt außerdem den gemessenen Token-Verbrauch je Aufruf (zum Nachschärfen von docs/ki-kosten.md).
 //   node eval/study-models/decide.mjs [variante, Standard v1] [flow-ordner]
-//   v1 = Haiku 5.5, v2 = Mistral Large 4, v3 = Qwen3.5-397B (OVHcloud)
+//   v1 = Haiku 5.5 (Standard-Aufwand), v2 = Mistral, v3 = Qwen3.5-397B (OVHcloud), v4 = Haiku 5.5 mit Aufwand max
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -23,7 +23,10 @@ const stats = (rs, label) => {
   const outT = rs.map((r) => r.usage.output_tokens);
   const cost = rs.map((r) => usd(r.model, r.usage));
   const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-  console.log(`${label} (${rs[0].model}, ${rs.length} Fälle): Ø ${Math.round(avg(inT))} Token rein, ${Math.round(avg(outT))} raus, Ø ${(avg(cost) * 100).toFixed(2)} ct$ je Aufruf (Listenpreis, ohne Batch), Format ok ${rs.filter((r) => r.grade.valid === 1).length}/${rs.length}`);
+  const secs = rs.map((r) => r.latency_s || 0).sort((a, b) => a - b);
+  const med = secs[Math.floor(secs.length / 2)];
+  console.log(`${label} (${rs[0].model}, Aufwand ${rs[0].effort || 'default'}, ${rs.length} Fälle): Ø ${Math.round(avg(inT))} Token rein, ${Math.round(avg(outT))} raus, Ø ${(avg(cost) * 100).toFixed(2)} ct$ je Aufruf (Listenpreis; Batch die Hälfte), Format ok ${rs.filter((r) => r.grade.valid === 1).length}/${rs.length}`);
+  console.log(`  Zeit je Datei: Ø ${avg(secs).toFixed(0)} s, Median ${med.toFixed(0)} s, längste ${secs[secs.length - 1].toFixed(0)} s; Kosten alle ${rs.length} Dateien ${(cost.reduce((x, y) => x + y, 0) * 100).toFixed(1)} ct$`);
 };
 stats(base, 'Sonnet 5.5');
 stats(haiku, `Kandidat ${variant}`);
