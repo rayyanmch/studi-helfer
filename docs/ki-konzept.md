@@ -9,7 +9,7 @@ Stand 2026-12-02. Grundlage: Blindtests mit echten Dateien aus Rayyans Semester 
 3. **Belege.** Haiku „max“ ist über 40 echte Dateien (2 Sätze) und beide Richter-Reihenfolgen in **85 %** gleich gut oder besser als Sonnet, ohne Softwaretechnik in **95 %**, mit weniger Fehlern. Am zweiten Satz (20 neue Dateien) 38 von 40 Urteilen. Übungsblätter mit „xhigh“: 18/20, halb so viele Fehler wie Sonnet.
 4. **Kosten (KI je Studi und Monat):** fleißig heute 6,32 € → mit Batch 3,72 € → **mit den Regeln 2,84 €**; mäßig 1,75 €.
 5. **Preis:** 4,99 € im Monat trägt sich, wenn Lernzettel und Spickzettel über Credits laufen (1 Credit/Tag, höchstens 30). Höchstkosten je Abo dann ~3,10 € bei 3,57 € netto; ein mäßiger Nutzer liegt bei ~1,75 €.
-6. **Verworfen:** Mistral Medium 3.5 (0 von 40, 83:24 Fehler; Large 4 im Tarif gesperrt), Haiku „high“ für Übungsblätter (am zweiten Satz 5/10), Haiku für Einseiter („max“ 15 min und teurer als Sonnet, „high“ 9/20, „xhigh“ knapp darunter mit 27/40 und 12:10 Fehlern), Einseiter und Spickzettel aus den Datei-Auswertungen statt aus dem vollen Text (3/12 bzw. 1/6, viel mehr Fehler), eine Sonderregel für englische Unterlagen (am zweiten Satz unnötig).
+6. **Verworfen:** Mistral Medium 3.5 (0 von 40, 83:24 Fehler) und Mistral Large 4 (1 von 12, 15:8 Fehler), Haiku für Klausur-Spickzettel (über 25 min je Stück), Haiku „high“ für Übungsblätter (am zweiten Satz 5/10), Haiku für Einseiter („max“ 15 min und teurer als Sonnet, „high“ 9/20, „xhigh“ knapp darunter mit 27/40 und 12:10 Fehlern), Einseiter und Spickzettel aus den Datei-Auswertungen statt aus dem vollen Text (3/12 bzw. 1/6, viel mehr Fehler), eine Sonderregel für englische Unterlagen (am zweiten Satz unnötig).
 
 ## 1. Was die KI macht
 
@@ -71,9 +71,9 @@ Eine zufällige Aufteilung (z. B. 20 % Sonnet, 80 % Haiku) mischt nur die Qualit
 | „Jetzt auswerten“ | **Sonnet 5.5 sofort** | ~25 s statt 4–8 min | ~5,6 |
 | Wochen-Einseiter | **Sonnet 5.5, voller Text, Batch** | Haiku „max“ teurer und 15 min; „high“ 9/20; „xhigh“ an 20 Wochen 27/40 (68 %), Fehler 12:10 → knapp durchgefallen (Mathe 9/10, Softwaretechnik 3/8); aus Auswertungen 3/12 (15:0 Fehler) | ~4,5 (Haiku xhigh ~1,5) |
 | Lernzettel | Sonnet 5.5 sofort | Qualität sichtbar | ~21 |
-| Klausur-Spickzettel | **Sonnet 5.5 sofort, voller Text** (bis 220 000 Zeichen, wie heute) | aus Auswertungen 1/6, Fehler 8:2; Haiku „max“ noch nicht gemessen | ~40 (26–59) |
+| Klausur-Spickzettel | **Sonnet 5.5 sofort, voller Text** (bis 220 000 Zeichen, wie heute) | aus Auswertungen 1/6, Fehler 8:2; Haiku „max“ mit vollem Text über 25 min je Stück (Zeitlimit), unbrauchbar | ~40 (26–59) |
 
-Softwaretechnik (englische Folien) war im ersten Satz schwach für Haiku (3/10), im zweiten stark (8/10); zusammen 11/20 bei gleich vielen Fehlern (13:15). **Mistral Medium 3.5** (EU, 2,4 ct$ je Datei) verlor alle 40 Urteile gegen Sonnet; Mistral Large 4 ist im Tarif gesperrt. Ein Teil der Niederlagen kommt von einer Lücke des Richters (unten). Keine Sonderregel, aber im Betrieb beobachten.
+Softwaretechnik (englische Folien) war im ersten Satz schwach für Haiku (3/10), im zweiten stark (8/10); zusammen 11/20 bei gleich vielen Fehlern (13:15). **Mistral** (EU) fällt durch: Medium 3.5 verlor alle 40 Urteile (83:24 Fehler), Large 4 (nach Freischaltung getestet, denkt vor der Antwort) war in 1 von 12 Fällen gleich gut (15:8 Fehler). Ein EU-Anbieter bringt also keine brauchbare Alternative. Ein Teil der Niederlagen kommt von einer Lücke des Richters (unten). Keine Sonderregel, aber im Betrieb beobachten.
 
 **Aufwand ist der eigentliche Regler.** Haiku 5.5 auf seinem Standard „medium“ ist nur in 25 % der Fälle gleich gut, „high“ ~50 %, „xhigh“ ~65 %, „max“ 85 %. Der Preis ist Nachdenken: Bei „max“ sind 92 % der Ausgabe Denk-Token (~63 000 je Datei, sichtbar ~5 000). Deshalb ist Haiku „max“ bei Vorlesungen nur ~40 % billiger als Sonnet, bei Übungsblättern („xhigh“) ~70 %. Ein Denkbudget (Task budget) könnte „max“ weiter verbilligen; das geht nur mit API-Schlüssel zu testen.
 
@@ -144,7 +144,7 @@ Die Sorge „Mischbetrieb ist schwer nachzuverfolgen“ löst die Auftragstabell
 
 ## 9. Nächste Schritte
 
-1. **Tests:** abgeschlossen bis auf den Klausur-Spickzettel mit Haiku (Abschnitt 4). Vor dem nächsten Test die Richter-Lücke schließen.
+1. **Tests:** abgeschlossen. Vor dem nächsten Test die Richter-Lücke schließen.
 2. **Server bauen:** Tabelle `ai_jobs` + Konfigurationstabelle, Funktion „Auftrag anlegen“ (prüft Plan, Credits, Fair Use), Batch abschicken/abholen per pg_cron, sofortige Aufrufe gestreamt, Ergebnisse in den Abgleich. Ersetzt `supabase/functions/ai`.
 3. **App:** `askClaude` (Claude Code, nur Demo) durch Aufträge an den Server ersetzen; gleiche Anweisungen und Schemas (`buildFileRequest`, `study-sheet.js`); Credits und „bis morgen früh“ in der Oberfläche; Daumen runter.
 4. **Beta 2–4 Wochen:** echte Kosten je Nutzer aus `ai_jobs`, dann Credits und Preis endgültig festlegen.
