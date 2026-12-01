@@ -9,13 +9,13 @@ const ALLOWED_ORIGINS = [
 ];
 const DEFAULT_HEADERS = "authorization, x-client-info, apikey, content-type";
 
-export function corsHeaders(req: Request): Record<string, string> {
+export function corsHeaders(req: Request, methods = "POST, OPTIONS"): Record<string, string> {
   const origin = req.headers.get("origin") ?? "";
   if (!ALLOWED_ORIGINS.some((re) => re.test(origin))) return { Vary: "Origin" };
   const asked = req.headers.get("access-control-request-headers") ?? "";
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": methods,
     // angefragte Header zurückgeben (nur harmlose Zeichen), sonst die von supabase-js
     "Access-Control-Allow-Headers": /^[a-zA-Z0-9\-, ]{1,500}$/.test(asked) ? asked : DEFAULT_HEADERS,
     "Access-Control-Max-Age": "86400",
@@ -23,8 +23,8 @@ export function corsHeaders(req: Request): Record<string, string> {
   };
 }
 
-export function preflight(req: Request): Response {
-  return new Response(null, { status: 204, headers: corsHeaders(req) });
+export function preflight(req: Request, methods?: string): Response {
+  return new Response(null, { status: 204, headers: corsHeaders(req, methods) });
 }
 
 export function json(req: Request, status: number, body: unknown): Response {

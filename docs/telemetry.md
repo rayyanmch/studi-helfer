@@ -49,3 +49,13 @@ Werte: Wörter `^[a-z0-9_.:-]{1,40}$`, Zahlen 0…10 000 000, Wahrheitswerte. `u
 - Einwilligung: Frage am Ende der Einrichtung (`Setup.tsx`) und einmalig auf der Startseite für alle, die schon eingerichtet sind und noch nicht gefragt wurden. Text englisch, ehrlich: „Help improve Ordo“ / „Share anonymous usage stats: which parts of Ordo you open and whether fetching from ILIAS works. Never your files, courses, mails or searches. You can turn it off anytime in Settings.“ Knöpfe „Share stats“ und „No thanks“ gleich groß.
 - Settings → Privacy: Schalter „Share anonymous usage stats“; aus → Kennung lokal löschen und `DELETE /events`.
 - Mac: `desktop/lib/updater.js` fragt `latest.json` über die Funktion `latest` (Adresse aus `ORDO_UPDATE_URL` bzw. Konstante, solange leer: GitHub direkt), bei Fehler oder nach 5 s GitHub direkt.
+
+## Präzisierungen (Stand der Umsetzung)
+
+- `usage_daily` hat zusätzlich Zeilen mit `platform`/`app_version = 'all'` (ein Konto mit Mac und iPad zählt dort einmal).
+- `events.day` = UTC-Tag von `at`; das Tageslimit gilt je Kennung und Tag; würde ein Aufruf es überschreiten, wird nichts gespeichert (429).
+- Ungültige `app.version`/`os`/`uni` werden leer gespeichert; Update-Zähler kürzen Version/Kanal auf `[a-z0-9_.:-]{1,40}`, unbekannte Plattform = `other`, ab 200 verschiedenen Zeilen pro Stunde zählt alles unter `other`.
+- Kennungen ohne Ereignis seit 180 Tagen verfallen (`installs`), Rohereignisse nach 90 Tagen, Tagessummen bleiben.
+- Erlaubte Arten/Eigenschaften stehen an zwei Stellen: `supabase/functions/events/index.ts` (`KINDS`) und `telemetry.clean_props` in der Migration. Beide ändern.
+- Anfragen an Supabase stehen mit IP kurz in den Protokollen von Supabase (außerhalb unserer Tabellen); steht in der Datenschutzerklärung (`[LOG-TAGE]`).
+- Vor dem Release in `desktop/lib/updater.js` `UPDATE_PROXY_URL` auf `<Projekt>/functions/v1/latest` setzen.

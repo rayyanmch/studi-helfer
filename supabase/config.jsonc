@@ -458,10 +458,13 @@
   // Edge Functions prüfen die Anmeldung selbst (auth.getUser bzw. Bearer-Secret bei revenuecat).
   // verify_jwt bleibt aus: die Sperre davor antwortet bei abgelaufenem Token mit 401 ohne
   // CORS-Header, die App sähe dann einen Netzwerkfehler statt „not_signed_in“.
+  // latest und events (Nutzungsstatistik, docs/telemetry.md) laufen ganz ohne Anmeldung.
   "functions": {
     "account-delete": { "verify_jwt": false },
     "ai": { "verify_jwt": false },
-    "revenuecat": { "verify_jwt": false }
+    "revenuecat": { "verify_jwt": false },
+    "latest": { "verify_jwt": false },
+    "events": { "verify_jwt": false }
   },
 
   "edge_runtime": {
