@@ -35,6 +35,7 @@ const OPT = {
   'summary haiku-max': ['haiku', measured(both('v4'), (r) => !isHelp(r))],
   'help sonnet': ['sonnet', measured(both('baseline'), isHelp)],
   'help haiku-high': ['haiku', measured(both('v5'), isHelp)],
+  'help haiku-xhigh': ['haiku', measured(both('v6'), isHelp)],
   'help haiku-max': ['haiku', measured(both('v4'), isHelp)],
   'week sonnet': ['sonnet', measured(H + 'sheet-models/baseline/results.jsonl')],
   'week haiku-xhigh': ['haiku', measured(H + 'sheet-models/v4/results.jsonl')],
@@ -61,8 +62,8 @@ const SPICK = ct('exam sonnet (voller Text)'); // Klausur-Spickzettel auf Klick:
 const SCEN = {
   'A heute: alles Sonnet sofort': { summary: ct('summary sonnet'), help: ct('help sonnet'), week: ct('week sonnet'), exam: SPICK },
   'B Sonnet, Hintergrund per Batch': { summary: ct('summary sonnet', 1), help: ct('help sonnet', 1), week: ct('week sonnet', 1), exam: SPICK },
-  'R Regelwerk (Blatt Haiku high, Lernstoff Haiku max, Einseiter Sonnet)': { summary: ct('summary haiku-max', 1), help: ct('help haiku-high', 1), week: ct('week sonnet', 1), exam: SPICK },
-  'R2 wie R, Einseiter Haiku xhigh': { summary: ct('summary haiku-max', 1), help: ct('help haiku-high', 1), week: ct('week haiku-xhigh', 1), exam: SPICK },
+  'R Regeln (Blatt Haiku xhigh, Lernstoff Haiku max, Einseiter Sonnet)': { summary: ct('summary haiku-max', 1), help: ct('help haiku-xhigh', 1), week: ct('week sonnet', 1), exam: SPICK },
+  'R2 wie R, Einseiter Haiku xhigh (knapp durchgefallen)': { summary: ct('summary haiku-max', 1), help: ct('help haiku-xhigh', 1), week: ct('week haiku-xhigh', 1), exam: SPICK },
 };
 console.log(`\nJe Aufgabe in ct$ (Lernzettel immer Sonnet sofort ${LERNZETTEL} ct$, Spickzettel Sonnet sofort aus vollem Text):`);
 for (const [name, s] of Object.entries(SCEN)) console.log(`  ${name.padEnd(64)} Datei ${s.summary.toFixed(2)}  Blatt ${s.help.toFixed(2)}  Einseiter ${s.week.toFixed(2)}  Spickzettel ${s.exam.toFixed(1)}`);
