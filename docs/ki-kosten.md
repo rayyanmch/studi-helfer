@@ -120,3 +120,19 @@ Gerechnet mit unserem gemessenen Verbrauch (Datei 10 400 Token rein / 4 000 raus
 - **Datenschutz:** Mistral ist EU-Anbieter (Daten in der EU, AV-Vertrag) und passt am besten zur Datenschutzerklärung. Google: bezahlter Tarif nutzt Inhalte nicht zum Training (kostenloser schon! → für Kursmaterial nur bezahlt); EU-Verarbeitung über Vertex AI. OpenAI: regionale Verarbeitung +10 %. DeepSeek: Server und Firma in China, kein Angemessenheitsbeschluss, mehrere EU-Datenschutzbehörden sind dagegen vorgegangen → nicht nutzen (höchstens offene Gewichte bei einem EU-Hoster).
 - **Qualität:** Die kleinen Modelle (Haiku-, Small-, Lite-, Luna-Klasse) sind sehr billig, Haiku hat aber gezeigt, dass diese Klasse bei Zusammenfassungen und Mathe zu viele Fehler macht. Realistische Kandidaten sind große Modelle zu Mittelklassepreisen: **Mistral Large 4** (3,5× billiger als Sonnet) und Gemini 3.8 Flash (ab Januar nur noch 25 % billiger).
 - **Nächster Schritt:** derselbe Blindtest (20 Dateien, gleiche Anweisungen, Opus-Richter über das Claude-Abo) mit Mistral Large 4, optional Gemini 3.8 Flash. Braucht API-Schlüssel bei Mistral (und Google, bezahlter Tarif); Kosten des Tests unter 1 $.
+
+### Qwen (Alibaba, offene Gewichte)
+
+Preise aus Vergleichsseiten (Alibaba-Seite nicht direkt gelesen), Stand Nov./Dez. 2026:
+
+| Variante | Preis je 1 M Token | je Datei | fleißiger Studi/Monat |
+|---|---|---|---|
+| Qwen3.8-Max über Alibaba (Singapur) | 2,00 / 6,00 $ | 4,9 ct$ | 4,87 € (ohne Batch teurer als Sonnet) |
+| Qwen3.7-Plus über Alibaba (Singapur) | 0,40 / 1,60 $ | 1,2 ct$ | 1,09 € |
+| Qwen3.8-Flash über Alibaba (Singapur) | 0,15 / 0,47 $ | 0,4 ct$ | 0,37 € (kleine Klasse) |
+| **Qwen3.5-397B bei OVHcloud (Frankreich)** | 0,60 / 3,60 €, Batch −50 % | 1,2 ct$ | **1,19 €** |
+| Qwen 3.8 27B bei IONOS (Deutschland) | 0,40 / 2,70 € | 1,8 ct$ | 1,55 € (mittlere Größe) |
+
+- **Vorteil offener Gewichte:** Qwen läuft auch bei EU-Hostern (IONOS in Deutschland, OVHcloud/Scaleway in Frankreich). Dann bleiben die Daten in der EU, und wir sind nicht an Alibaba gebunden. Alibabas eigene API läuft für Europa über Singapur (kein Angemessenheitsbeschluss, chinesischer Konzern) → für Ordo lieber EU-Hoster.
+- **Qualität:** Das große Qwen (397B, Mixture-of-Experts) gehört in die Klasse von Mistral Large 4; Deutsch ist bei Qwen erfahrungsgemäß etwas schwächer als bei europäischen Modellen. 27B ist eine mittlere Größe, bei Haiku-ähnlichem Risiko.
+- **Blindtest-Kandidaten danach:** Mistral Large 4 (EU, ~0,95 €) und Qwen3.5-397B bei OVHcloud (EU, ~1,19 €).
