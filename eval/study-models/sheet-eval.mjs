@@ -26,8 +26,29 @@ const UNI = JSON.parse(readFileSync(join(DATA, 'config.json'), 'utf8')).targetDi
 const FILE_CHARS = 150_000, SHEET_CHARS = 220_000, JUDGE_CHARS = 150_000; // wie die App; Richter sieht bis 150k Zeichen
 const EXAM_JUDGE_CHARS = 450_000; // Klausur-Spickzettel: Richter bekommt das ganze Material (~250k Token)
 const JUDGE_MODEL = process.env.JUDGE_MODEL || 'claude-opus-5-5';
-const PRICE = { 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5], 'claude-opus-5-5': [4, 20] };
-const usd = (m, u) => { const [i, o] = PRICE[m] || [0, 0]; return ((u.input_tokens + u.cache_creation_input_tokens * 1.25 + u.cache_read_input_tokens * 0.05) * i + u.output_tokens * o) / 1e6; };
+const PRICE = { 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5], 'claude-opus-5-5': [4, 20], 'openai:gpt-6.1-terra': [1, 5] };
+const priceOf = (m) => PRICE[m] || PRICE[Object.keys(PRICE).find((k) => String(m).startsWith(k))] || [0, 0];
+
+// OpenAI (z. B. „openai:gpt-6.1-terra“): Chat Completions mit JSON-Schema; Schlüssel OPENAI_API_KEY aus der Umgebung oder web/.env.local
+function envKey(name) {
+  if (process.env[name]) return process.env[name];
+  try { const line = readFileSync(join(REPO, 'web/.env.local'), 'utf8').split('\n').find((l) => l.startsWith(`${name}=`)); return line ? line.slice(name.length + 1).trim().replace(/^["']|["']$/g, '') : ''; } catch { return ''; }
+}
+async function callOpenAI(model, { system, prompt, input, schema }, timeoutMs) {
+  const key = envKey('OPENAI_API_KEY');
+  if (!key) return { ok: false, code: 'invalid', message: 'OPENAI_API_KEY missing' };
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(timeoutMs),
+    body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, { role: 'user', content: `${input}\n\n---\n${prompt}` }], response_format: { type: 'json_schema', json_schema: { name: 'sheet', schema } }, max_completion_tokens: 64000 }),
+  });
+  const text = await res.text();
+  if (!res.ok) return { ok: false, code: res.status === 429 ? 'rate_limited' : 'ai_error', message: `openai ${res.status}: ${text.slice(0, 200)}` };
+  const j = JSON.parse(text); const c = j.choices?.[0]?.message?.content;
+  try {
+    return { ok: true, data: JSON.parse(c), model: `openai:${j.model}`, usage: { input_tokens: j.usage?.prompt_tokens ?? 0, output_tokens: j.usage?.completion_tokens ?? 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } };
+  } catch { return { ok: false, code: 'format', message: `openai: not valid JSON (${j.choices?.[0]?.finish_reason})` }; }
+}
+const usd = (m, u) => { const [i, o] = priceOf(m); return ((u.input_tokens + u.cache_creation_input_tokens * 1.25 + u.cache_read_input_tokens * 0.05) * i + u.output_tokens * o) / 1e6; };
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -133,7 +154,7 @@ async function gen() {
       const req = await buildRequest(c);
       const t0 = Date.now();
       const res = await retry(async () => {
-        const r = await study.askClaude({ system: req.system, prompt: req.prompt, input: req.input, schema: req.schema, model, timeoutMs: 1_500_000, extraArgs: effort ? ['--effort', effort] : [] });
+        const r = model.startsWith('openai:') ? await callOpenAI(model.slice(7), req, 1_500_000) : await study.askClaude({ system: req.system, prompt: req.prompt, input: req.input, schema: req.schema, model, timeoutMs: 1_500_000, extraArgs: effort ? ['--effort', effort] : [] });
         if (!r.ok) { const e = new Error(`${r.code}: ${r.message}`); e.fatal = r.code === 'invalid'; throw e; }
         return r;
       });

@@ -192,7 +192,48 @@ const usageOf = (u) => ({
 const PROVIDERS = {
   mistral: { base: 'https://api.mistral.ai/v1', key: 'MISTRAL_API_KEY', strict: true },
   ovh: { base: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', key: 'AI_ENDPOINT_API_KEY', strict: false },
+  // OpenAI: denkende Modelle brauchen max_completion_tokens; strict aus, weil unsere Schemas optionale Felder haben
+  openai: { base: 'https://api.openai.com/v1', key: 'OPENAI_API_KEY', strict: false, maxField: 'max_completion_tokens' },
 };
+
+// Anthropic direkt über die API (offizielles SDK aus web/node_modules), für Dinge, die Claude Code nicht kann:
+// Denkbudget (Task budget, Beta) zusammen mit Aufwand und festem Antwortformat. Modell als "anthropic:claude-haiku-5-5".
+let anthropicClient = null;
+async function callAnthropic(model, req, { effort, budget, timeoutMs }) {
+  const key = envKey('ANTHROPIC_API_KEY');
+  if (!key) { const e = new Error('ANTHROPIC_API_KEY missing (web/.env.local)'); e.failure_class = 'harness'; throw e; }
+  if (!anthropicClient) {
+    const mod = require_(join(REPO, 'web/node_modules/@anthropic-ai/sdk'));
+    const Anthropic = mod.default ?? mod.Anthropic ?? mod;
+    anthropicClient = new Anthropic({ apiKey: key, maxRetries: 3, timeout: timeoutMs });
+  }
+  const params = {
+    model,
+    max_tokens: 100_000, // harte Obergrenze (Denken + Antwort); Haiku 5.5 kann bis 128k
+    system: req.system,
+    messages: [{ role: 'user', content: `${req.input}\n\n---\n${req.prompt}` }],
+    output_config: {
+      ...(effort ? { effort } : {}),
+      ...(budget ? { task_budget: { type: 'tokens', total: budget } } : {}),
+      format: { type: 'json_schema', schema: req.schema },
+    },
+  };
+  let msg;
+  try {
+    // Streamen, damit lange Antworten nicht an HTTP-Zeitgrenzen scheitern
+    const stream = budget ? anthropicClient.beta.messages.stream({ ...params, betas: ['task-budgets-2026-03-13'] }) : anthropicClient.messages.stream(params);
+    msg = await stream.finalMessage();
+  } catch (err) {
+    const e = new Error(`anthropic ${err?.status ?? ''}: ${String(err?.message || err).slice(0, 300)}`); e.status = err?.status; e.failure_class = 'serving_error'; throw e;
+  }
+  const text = (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  const usage = { input_tokens: msg.usage?.input_tokens ?? 0, output_tokens: msg.usage?.output_tokens ?? 0, cache_read_input_tokens: msg.usage?.cache_read_input_tokens ?? 0, cache_creation_input_tokens: msg.usage?.cache_creation_input_tokens ?? 0 };
+  let data;
+  try { data = JSON.parse(text); } catch {
+    const e = new Error(`anthropic: answer is not valid JSON (stop_reason ${msg.stop_reason})`); e.failure_class = 'format'; e.usage = usage; throw e;
+  }
+  return { data, model: `anthropic:${msg.model}`, usage, stop_reason: msg.stop_reason };
+}
 function envKey(name) {
   if (process.env[name]) return process.env[name];
   try {
@@ -213,7 +254,7 @@ async function callProvider(provider, model, req, timeoutMs) {
       { role: 'user', content: `${req.input}\n\n---\n${req.prompt}` },
     ],
     response_format: { type: 'json_schema', json_schema: { name: 'study_aids', schema: req.schema, ...(p.strict ? { strict: true } : {}) } },
-    max_tokens: 32000, // Denk-Token zählen bei denkenden Modellen mit
+    [p.maxField || 'max_tokens']: 32000, // Denk-Token zählen bei denkenden Modellen mit
   };
   const res = await fetch(`${p.base}/chat/completions`, {
     method: 'POST',
@@ -253,7 +294,9 @@ async function runCase(input, ctx) {
   });
   const [provider, providerModel] = ctx.model.includes(':') ? ctx.model.split(/:(.*)/s) : [null, null];
   let res;
-  if (provider) {
+  if (provider === 'anthropic') {
+    res = { ok: true, ...(await callAnthropic(providerModel, req, { effort: ctx.effort, budget: ctx.taskBudget, timeoutMs: 900_000 })) };
+  } else if (provider) {
     res = { ok: true, ...(await callProvider(provider, providerModel, req, 900_000)) };
   } else {
     // Aufwand (--effort) nur für Claude-Modelle; ohne Angabe nimmt Claude Code den Standard des Modells
@@ -371,6 +414,7 @@ function parseArgs(argv) {
     else if (k === '--variant') a.variant = val(++i);
     else if (k === '--model') a.model = val(++i);
     else if (k === '--effort') a.effort = val(++i);
+    else if (k === '--task-budget') a.taskBudget = +val(++i);
     else if (k === '--reps') a.reps = +val(++i);
     else if (k === '--concurrency') a.concurrency = +val(++i);
     else if (k === '--timeout-s') a.timeoutS = +val(++i);
@@ -385,7 +429,7 @@ function parseArgs(argv) {
     eprint(`--variant must be 'baseline' or 'v<N>', got '${a.variant}'`);
     usage(); process.exit(2);
   }
-  if (a.effort !== undefined && (!['low', 'medium', 'high', 'xhigh', 'max'].includes(a.effort) || String(a.model || '').includes(':'))) {
+  if (a.effort !== undefined && (!['low', 'medium', 'high', 'xhigh', 'max'].includes(a.effort) || (String(a.model || '').includes(':') && !String(a.model).startsWith('anthropic:')))) {
     eprint('--effort must be low|medium|high|xhigh|max and only works with Claude models'); usage(); process.exit(2);
   }
   if (!Number.isFinite(a.timeoutS) || a.timeoutS < 0
@@ -708,7 +752,7 @@ async function main() {
           status: run.status ?? (run.stop_reason === 'max_tokens' ? 'truncated' : 'ok'),
           judge_model: g.judge_model ?? run.judge_model,
           judge_usage: g.judge_usage ?? run.judge_usage,
-          latency_s, effort: ctx.effort ?? 'default', ...perfFrom(run),
+          latency_s, effort: ctx.effort ?? 'default', budget: ctx.taskBudget ?? null, ...perfFrom(run),
           grade: g.grade, explanation: g.explanation,
         };
         appendFileNoFollow(resultsPath, JSON.stringify(row) + '\n');
