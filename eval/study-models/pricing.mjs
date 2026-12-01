@@ -86,6 +86,15 @@ const MODELS = {
     price: { month: 5.99 }, rules: { fileCap: 80, weekModules: 5, nowPerMonth: 8, allPerMonth: 20, lazy: true, weekOnlyIfOpened: true },
     note: 'Monatsoption neben dem Semesterpass',
   },
+  'K Semesterpass 29,99 € + smarte Automatik + Klausurmodus (Klausurmonat: 16 sofort, max. 30)': {
+    price: { semester: 29.99 }, rules: { fileCap: 80, weekModules: 5, nowPerMonth: 8, allPerMonth: 20, lazy: true, weekOnlyIfOpened: true, exam: { nowPerMonth: 16, allPerMonth: 30 } },
+    note: 'Ordo kennt die Klausurtermine',
+  },
+  'U Semesterpass 24,99 € (4 Blätter/Monat) + Klausur-Upgrade 4,99 € (4 Wochen, 20 sofort)': {
+    price: { semester: 24.99 }, rules: { fileCap: 80, weekModules: 5, nowPerMonth: 4, allPerMonth: 8, lazy: true, weekOnlyIfOpened: true },
+    upgrade: { price: 4.99, rules: { nowPerMonth: 20, allPerMonth: 30 }, buys: { kaum: 0, maessig: 0.3, fleissig: 0.8, extrem: 1 } },
+    note: 'AMBOSS-Muster',
+  },
   'D Plus 3,99 € / Pro 7,99 € (Pro: Fair Use 20 sofort)': {
     tiers: { kaum: 'plus', maessig: 'plus', fleissig: 'pro', extrem: 'pro' },
     plus: { price: { month: 3.99 }, rules: { fileCap: 80, weekModules: 5, nowPerMonth: 2, allPerMonth: 4 } },
@@ -113,8 +122,19 @@ function simulate(model, typeKey) {
       revenue += packs * net(model.booster.price);
       extra = packs * model.booster.perPack;
     }
-    cost += active * autoCost(u, typeKey, m.rules);
-    const s = sheetCost(u, m.rules, extra);
+    let rules = month === 'exam' && m.rules.exam ? { ...m.rules, ...m.rules.exam } : m.rules;
+    if (model.upgrade && month === 'exam' && model.upgrade.buys[typeKey]) {
+      const b = model.upgrade.buys[typeKey]; // Anteil dieses Typs, der das Klausur-Upgrade kauft
+      revenue += b * net(model.upgrade.price);
+      const up = { ...rules, ...model.upgrade.rules };
+      const su = sheetCost(u, up), sn = sheetCost(u, rules);
+      cost += active * (autoCost(u, typeKey, rules) + b * su.cost + (1 - b) * sn.cost);
+      refused += (1 - b) * sn.refused; night += b * su.night + (1 - b) * sn.night;
+      if (monthly) revenue += active * net(m.price.month);
+      continue;
+    }
+    cost += active * autoCost(u, typeKey, rules);
+    const s = sheetCost(u, rules, extra);
     cost += active * s.cost; refused += s.refused; night += s.night;
     if (monthly) revenue += active * net(m.price.month);
   }
