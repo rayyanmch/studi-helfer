@@ -62,3 +62,12 @@ Frage: Wären andere Modelle billiger? Preise von den offiziellen Seiten (Anthro
 - Logo auf den PDFs kostet **keine** KI-Kosten (wird lokal beim Drucken eingesetzt).
 
 Rechenweg: Messskript und Rechner lagen im Scratchpad der Sitzung vom 01.12.; Messung = Textlänge der ausgewerteten Dateien (Eingabe) und Länge der gespeicherten Ergebnisse (Ausgabe).
+
+## Messung 01.12. nachts: Haiku gegen Sonnet (eval/study-models)
+
+20 echte Dateien, App-Anweisungen, blinder Richter Opus 5.5 (Bericht: `.claude/hillclimb/study-models/report.html`, nur lokal).
+
+- **Haiku 5.5 fällt durch:** gleich gut oder besser nur in 5 von 20 Fällen (25 %, ±19 Punkte), schlechter in 15; inhaltliche Fehler Haiku 19, Sonnet 16. Zusammenfassungen 1/10, Mathe-Zusammenfassungen 0/3, Lernhilfen 4/7. Typische Haiku-Fehler: falsche Zuordnungen (BusyIcons, Radiant-Formel), weniger Prüfungsstoff, wirre Karten. **Entscheidung: Datei-Auswertung bleibt bei Sonnet 5.5.**
+- **Gemessener Verbrauch (über Claude Code):** Sonnet je Datei Ø 10 400 Token rein, 4 000 raus → 6,7 ct$ sofort, **3,4 ct$ per Batch** (Schätzung oben: 2,1 ct$; die Ausgabe hat ~1,8 Zeichen je Token, vermutlich inkl. Denk-Token). Haiku 0,5 ct$, aber zu schlecht.
+- **Neu gerechnet (Sonnet überall, Dateien per Batch):** aktiver Nutzer wie Rayyan (52 Dateien, 4,3 Lernzettel, 4,3 Einseiter, 1 Spickzettel im Monat) **≈ 2,98 €**, halb so aktiv ≈ 1,56 €. Das Ziel „5 € Abo, höchstens 2 € KI“ hält also für mäßige Nutzer, nicht für sehr aktive.
+- **Möglichkeiten:** (a) 4,99 € mit Credits, die bei 2 € deckeln → sehr Aktive bekommen ~⅔ ihrer heutigen Nutzung; (b) 5,99–6,99 € (netto 4,28–4,99 €), Deckel bei ~3 €; (c) erst messen, ob Sonnet **ohne Denken** und mit etwas kürzerer Ausgabe gleich gut bleibt (Datei-Kosten vermutlich −30 % → aktiver Nutzer ~2,50 €). Empfehlung: (c) zuerst, dann zwischen (a) und (b) mit echten Zahlen entscheiden.
