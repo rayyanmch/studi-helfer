@@ -43,6 +43,17 @@ Lernzettel an der Obergrenze (220 000 Zeichen Material, 16 Seiten): ~41 ct$. Bei
 
 - 5 € im App Store: −19 % USt → 4,20 €, −15 % Apple (Small Business) → **3,57 € netto**. Mac-Verkauf direkt (z. B. Paddle) ähnlich. Bei 1,20 € KI im Schnitt bleiben ~2,37 € (Supabase < 1 ct je Nutzer); im Höchstfall ~1,60 €. Steuern, Rückerstattungen und Testphase davon abziehen.
 
+## Andere Anbieter (Preisvergleich 01.12.)
+
+Frage: Wären andere Modelle billiger? Preise von den offiziellen Seiten (Anthropic, Google AI Studio, OpenAI, Mistral) am 01.12.; Lernzettel gemessen an Rayyans 4 echten Lernzetteln (Ø 28 400 Token rein, 11 700 raus inkl. Denken).
+
+- **Über 95 % der 1,20 € sind Sonnet-Blätter** (Lernzettel, Einseiter, Spickzettel). Datei-Auswertungen mit Haiku kosten ~5 ct im Monat; dort ist nichts mehr zu holen.
+- **Haiku 5.5 (0,10 $ / 0,50 $) ist schon das untere Ende des Marktes.** Gleich teuer: OpenAI gpt-6-luna. Billiger je Token nur ältere Modelle (gpt-5-nano, Gemini 2.5 Flash-Lite), Ersparnis Bruchteile eines Cents. Googles aktuelles Flash-Lite (3.5) kostet 3×/5× so viel wie Haiku.
+- **Ein Lernzettel kostet:** Sonnet 5.5 19 ct$ (OpenAI gpt-6.2-sol gleich), Gemini 3.8 Flash 7 ct$ (bis 31.12., ab 2027 14 ct$), Gemini 3.5 Flash-Lite 4 ct$, Mistral Large 3,5 ct$, **Haiku 5.5 1 ct$**. Andere Tokenizer zählen deutschen Text evtl. bis ~25 % sparsamer, an der Reihenfolge ändert das nichts.
+- **Monat, wenn die Blätter wechseln** (Dateien bleiben Haiku): Haiku 5.5 **0,11 €**, Mistral Large 0,26 €, Gemini Flash 0,48 € (ab 2027 0,91 €), heute 1,19 €.
+- **Folge:** Der größte Hebel ist nicht der Anbieter, sondern ob Haiku 5.5 auch gute Lernzettel schreibt. Billigster Weg ohne zweiten Anbieter. Erst wenn Haiku bei Diagrammen/Mathe/Verbindungen zu schwach ist, lohnt ein Blindtest mit Mistral Large oder Gemini Flash als Mittelweg.
+- **Nicht in Frage:** DeepSeek (Daten in China), Gemini-Gratisstufe (Google nutzt die Daten), eigene GPU-Server (Fixkosten erst bei Tausenden aktiven Nutzern günstiger). Ein zweiter Anbieter heißt zweiter Auftragsverarbeitungsvertrag, eigene Prompts und Schema-Tests.
+
 ## Was die Zahlen verschieben kann
 
 - Echte Nutzer sind meist weniger aktiv als Rayyan → Durchschnitt eher niedriger.
