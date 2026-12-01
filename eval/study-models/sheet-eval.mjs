@@ -34,12 +34,12 @@ function envKey(name) {
   if (process.env[name]) return process.env[name];
   try { const line = readFileSync(join(REPO, 'web/.env.local'), 'utf8').split('\n').find((l) => l.startsWith(`${name}=`)); return line ? line.slice(name.length + 1).trim().replace(/^["']|["']$/g, '') : ''; } catch { return ''; }
 }
-async function callOpenAI(model, { system, prompt, input, schema }, timeoutMs) {
+async function callOpenAI(model, { system, prompt, input, schema }, timeoutMs, effort) {
   const key = envKey('OPENAI_API_KEY');
   if (!key) return { ok: false, code: 'invalid', message: 'OPENAI_API_KEY missing' };
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(timeoutMs),
-    body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, { role: 'user', content: `${input}\n\n---\n${prompt}` }], response_format: { type: 'json_schema', json_schema: { name: 'sheet', schema } }, max_completion_tokens: 64000 }),
+    body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, { role: 'user', content: `${input}\n\n---\n${prompt}` }], response_format: { type: 'json_schema', json_schema: { name: 'sheet', schema } }, max_completion_tokens: 64000, ...(effort ? { reasoning_effort: effort } : {}) }),
   });
   const text = await res.text();
   if (!res.ok) return { ok: false, code: res.status === 429 ? 'rate_limited' : 'ai_error', message: `openai ${res.status}: ${text.slice(0, 200)}` };
@@ -154,7 +154,7 @@ async function gen() {
       const req = await buildRequest(c);
       const t0 = Date.now();
       const res = await retry(async () => {
-        const r = model.startsWith('openai:') ? await callOpenAI(model.slice(7), req, 1_500_000) : await study.askClaude({ system: req.system, prompt: req.prompt, input: req.input, schema: req.schema, model, timeoutMs: 1_500_000, extraArgs: effort ? ['--effort', effort] : [] });
+        const r = model.startsWith('openai:') ? await callOpenAI(model.slice(7), req, 1_500_000, effort) : await study.askClaude({ system: req.system, prompt: req.prompt, input: req.input, schema: req.schema, model, timeoutMs: 1_500_000, extraArgs: effort ? ['--effort', effort] : [] });
         if (!r.ok) { const e = new Error(`${r.code}: ${r.message}`); e.fatal = r.code === 'invalid'; throw e; }
         return r;
       });

@@ -38,6 +38,6 @@ line('  Mistral Large 4 – alle', fileVerdicts(['study-models'], 'v7', () => tr
 console.log('\nWochen-Einseiter gegen Sonnet 5.5 (high):');
 for (const [v, name] of [['v2', 'Haiku high'], ['v4', 'Haiku xhigh'], ['v3', 'Sonnet aus Auswertungen'], ['v5', 'Sonnet medium'], ['v6', 'Sonnet low'], ['v7', 'OpenAI gpt-6.1-terra']]) line(`  ${name}`, sheetVerdicts('sheet-models', v));
 console.log('\nKlausur-Spickzettel gegen Sonnet 5.5 (high, voller Text):');
-for (const [v, name] of [['v2', 'Sonnet aus Auswertungen'], ['v3', 'Sonnet medium'], ['v4', 'Sonnet low'], ['v5', 'Haiku xhigh'], ['v6', 'OpenAI gpt-6.1-terra']]) line(`  ${name}`, sheetVerdicts('exam-full', v));
+for (const [v, name] of [['v2', 'Sonnet aus Auswertungen'], ['v3', 'Sonnet medium'], ['v4', 'Sonnet low'], ['v5', 'Haiku xhigh'], ['v6', 'OpenAI gpt-6.1-terra'], ['v7', 'OpenAI terra, Denken xhigh']]) line(`  ${name}`, sheetVerdicts('exam-full', v));
 console.log('\nLernzettel gegen Sonnet 5.5 (high):');
-for (const [v, name] of [['v1', 'Sonnet medium'], ['v2', 'Sonnet low'], ['v3', 'Haiku xhigh'], ['v4', 'OpenAI gpt-6.1-terra']]) line(`  ${name}`, sheetVerdicts('study-sheets', v));
+for (const [v, name] of [['v1', 'Sonnet medium'], ['v2', 'Sonnet low'], ['v3', 'Haiku xhigh'], ['v4', 'OpenAI gpt-6.1-terra'], ['v5', 'OpenAI terra, Denken xhigh']]) line(`  ${name}`, sheetVerdicts('study-sheets', v));
