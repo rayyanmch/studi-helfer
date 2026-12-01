@@ -1,18 +1,15 @@
 # KI in Ordo: Konzept
 
-Stand 2026-12-02 (Nachtschicht). Grundlage: Blindtests mit echten Dateien aus Rayyans Semester (`eval/study-models/`), Preise von Anthropic vom 01.12., Grenzen von Supabase. Kosten in ct$ (US-Cent) wie bei Anthropic, Monatswerte in € (1 € = 1,0894 $). Keine Rechts- oder Steuerberatung.
+Stand 2026-12-02. Grundlage: Blindtests mit echten Dateien aus Rayyans Semester (`eval/study-models/`, Ergebnisse nur lokal), Preise von Anthropic vom 01.12., Grenzen von Supabase. Kosten in ct$ (US-Cent) wie bei Anthropic, Monatswerte in € (1 € = 1,0894 $), nachrechenbar mit `node eval/study-models/costs.mjs`. Keine Rechts- oder Steuerberatung.
 
 ## Kurzfassung
 
-1. **Niemand wartet auf das meiste:** Neue Dateien und Wochen-Einseiter laufen als Batch-Auftrag (halber Preis, meist < 1 h). Nur „Jetzt“, Lernzettel und Spickzettel laufen sofort mit Sonnet (25 s bis 2 min). Aufträge statt direkter Anfragen sind nötig, weil Supabase nach 150/400 s abbricht.
-2. **Regelwerk statt 20/80-Mischung:** Übungsblätter → Haiku 5.5 „high“ (~0,45 ct$), sonstiger Lernstoff → Haiku 5.5 „max“ (~2,0 ct$), Einseiter/Lernzettel/Spickzettel → Sonnet 5.5. Jede Regel steht beim Auftrag (`route`), also leicht nachzuverfolgen.
-3. **Belege:** Haiku max ist über 2 Dateisätze (40 Dateien) und beide Richter-Reihenfolgen in 85 % gleich gut oder besser als Sonnet, ohne Softwaretechnik 95 %, mit weniger Fehlern. Bestätigung an 20 neuen Dateien: 38/40 Urteile, Fehler 1:7 bzw. 6:12. Englisch-Regel nicht nötig.
-4. **Kosten (KI je Monat):** fleißiger Studi heute 6,15 € → mit Batch 3,34 € → mit Regelwerk ~2,77 €; mäßig ~1,84 €. Größter Hebel ist Batch, dann Haiku bei Übungsblättern.
-5. **Verworfen:** Haiku max für Einseiter (240 000 Denk-Token, 15 min, teurer als Sonnet), Haiku high für Einseiter (9/20), Einseiter aus Datei-Auswertungen (3/12, 15:0 Fehler).
-
-**Offen (Nachtschicht vom Nutzungslimit gestoppt, 02.12. ~05:30):** Haiku „xhigh“ für Einseiter lag an 10 Wochen genau auf der Grenze (14/20, Fehler 7:6, 1,3 statt 4,6 ct$); 10 weitere Wochen sind angelegt (`sheet-models/cases.json` s11–s20), Lauf abgebrochen. Ebenso abgebrochen: Haiku „high“ für Übungsblätter am zweiten Satz, Klausur-Spickzettel mit vollem Text (Sonnet fertig, Haiku max offen), Mistral Medium 3.5 (Guthaben seit ~05:20 freigegeben). Fortsetzen: dieselben Befehle erneut starten, sie überspringen Fertiges.
-
-**Bekannte Lücke des Richters:** Bei Übungsblättern sieht der Richter die Kurs-Vorlesungsliste nicht, die das Modell für „Read up“ bekommt, und wertet solche Verweise als erfunden (beide Modelle). Vor dem nächsten Test in `run.mjs` den Kurs-Kontext in die Richter-Eingabe aufnehmen.
+1. **Niemand wartet auf das meiste.** Neue Dateien und Wochen-Einseiter laufen als Batch-Auftrag (halber Preis, laut Anthropic meist unter 1 h). Nur „Jetzt auswerten“, Lernzettel und Spickzettel laufen sofort mit Sonnet (25 s bis gut 2 min). Aufträge statt direkter Anfragen sind ohnehin nötig, weil Supabase nach 150/400 s abbricht.
+2. **Feste Regeln statt 20/80-Mischung.** Übungsblätter → Haiku 5.5 „high“ (~0,5 ct$), sonstiger Lernstoff → Haiku 5.5 „max“ (~1,6 ct$), Einseiter, Lernzettel und Spickzettel → Sonnet 5.5 mit vollem Text. Jede Regel steht beim Auftrag (`route`), also so leicht nachzuverfolgen wie ein einziges Modell.
+3. **Belege.** Haiku „max“ ist über 40 echte Dateien (2 Sätze) und beide Richter-Reihenfolgen in **85 %** gleich gut oder besser als Sonnet, ohne Softwaretechnik in **95 %**, mit weniger Fehlern. Am zweiten Satz (20 neue Dateien) 38 von 40 Urteilen.
+4. **Kosten (KI je Studi und Monat):** fleißig heute 6,35 € → mit Batch 3,73 € → **mit den Regeln 2,79 €**; mäßig 1,69 €. Mit Haiku-Einseitern (noch nicht bestätigt) 2,14 € bzw. 1,43 €.
+5. **Preis:** 4,99 € im Monat trägt sich, wenn Lernzettel und Spickzettel über Credits laufen (1 Credit/Tag, höchstens 30). Höchstkosten je Abo dann ~3,05 € bei 3,57 € netto; ein Durchschnittsnutzer liegt bei ~1,5 €.
+6. **Verworfen:** Haiku „max“ für Einseiter (240 000 Denk-Token, 15 min, teurer als Sonnet), Haiku „high“ für Einseiter (9/20), Einseiter und Spickzettel aus den Datei-Auswertungen statt aus dem vollen Text (3/12 bzw. 1/6, viel mehr Fehler), eine Sonderregel für englische Unterlagen (am zweiten Satz unnötig).
 
 ## 1. Was die KI macht
 
@@ -21,8 +18,9 @@ Stand 2026-12-02 (Nachtschicht). Grundlage: Blindtests mit echten Dateien aus Ra
 | Datei auswerten (Zusammenfassung, Kernpunkte, Begriffe, Karteikarten) | sobald neue Vorlesungsfolien, Selbststudium, Begleittexte da sind | nein |
 | Lernhilfe zu einem Übungsblatt (Aufgaben, Methode, Hinweis ohne Lösung) | sobald ein neues Blatt da ist | nein |
 | Wochen-Einseiter je Modul | nach der letzten Veranstaltung der Woche bzw. Sonntagnacht | nein |
-| „Jetzt auswerten“ (Datei, deren Auswertung noch nicht fertig ist) | auf Klick | ja, ~25 s |
-| Lernzettel aus mehreren Dateien, Klausur-Spickzettel | auf Klick | ja, 1–2 min |
+| „Jetzt auswerten“ (Auswertung noch nicht fertig) | auf Klick | ja, ~25 s |
+| Lernzettel aus mehreren Dateien | auf Klick | ja, 1–1,5 min |
+| Klausur-Spickzettel (Woche 1 bis jetzt) | auf Klick | ja, 1,5–4 min |
 | Kleinkram (Wochentitel, Dokument-Art) | nebenbei | nein |
 
 ## 2. Ablauf: Aufträge statt Wartezeit
@@ -35,12 +33,12 @@ Mac/iPad  ──Text der Datei──▶  Ordo-Server (Supabase)  ──Batch─�
 
 1. Die App liest den Text der PDF auf dem Gerät (wie heute). Uni-Passwort und Dateien verlassen das Gerät nie, nur der Text.
 2. Sie legt beim Server einen **Auftrag** an (Art, Datei-Hash, Text, gewünschte Eile).
-3. Der Server entscheidet nach festen Regeln, welches Modell den Auftrag bekommt (Abschnitt 4), und schickt ihn
-   - **im Batch** (halber Preis, Antwort meist in Minuten bis wenigen Stunden, spätestens 24 h), wenn niemand wartet,
-   - **sofort** (Sonnet, ~25 s bis 2 min, voller Preis), wenn der Studi auf „Jetzt“ drückt.
+3. Der Server wählt nach festen Regeln Modell und Aufwand (Abschnitt 4) und schickt den Auftrag
+   - **im Batch** (halber Preis, meist Minuten bis eine Stunde, spätestens 24 h), wenn niemand wartet,
+   - **sofort** (Sonnet, gestreamt, voller Preis), wenn der Studi auf „Jetzt“ drückt oder einen Lernzettel/Spickzettel bestellt.
 4. Ein Zeitplan (pg_cron, jede Minute) holt fertige Batch-Ergebnisse ab, speichert sie im Konto (Auswertungen je Datei-Hash, wie der Abgleich sie schon kennt) und stößt den Abgleich an. Mac und iPad haben das Ergebnis in ~1 s.
 
-**Warum Aufträge statt direkter Anfrage:** Supabase bricht eine Anfrage nach 150 s ohne Antwort ab, die ganze Funktion nach 150 s (kostenlos) bzw. 400 s (bezahlt). Haiku auf höchstem Aufwand braucht 4–8 min je Datei. Mit Aufträgen ist die Dauer egal, jeder Auftrag hat Modell, Aufwand, Token und Kosten an einer Stelle (Nachverfolgung, Abschnitt 9), und ein abgebrochener Aufruf wird einfach wiederholt.
+**Warum Aufträge:** Supabase bricht eine Anfrage nach 150 s ohne Antwort ab, die ganze Funktion nach 150 s (kostenlos) bzw. 400 s (bezahlt) ([Supabase](https://supabase.com/docs/guides/functions/limits)). Haiku „max“ braucht 4–8 min je Datei, ein Mathe-Spickzettel mit Sonnet ~4 min. Mit Aufträgen ist die Dauer egal, jeder Aufruf hat Modell, Aufwand, Token und Kosten an einer Stelle (Abschnitt 8), und Abbrüche werden wiederholt. Die heutige Funktion `supabase/functions/ai` (wartet auf die ganze Antwort) reicht dafür nicht.
 
 ## 3. Was automatisch ausgewertet wird
 
@@ -59,30 +57,56 @@ Von 178 Dateien in 7 Wochen (Rayyans 5 Module) sind nur ~60 % echter Lernstoff:
 | Altklausuren | 5 | auf Wunsch (Klausurvorbereitung) |
 | eigene Abgaben | 4 | nie |
 
-Regel: automatisch nur die Arten mit „ja“ (Dokument-Art gibt es schon ohne KI, `web/src/lib/doctype.ts`). Alles andere auf Klick. Spart ~40 % gegenüber „alles auswerten“.
+Regel: automatisch nur die Arten mit „ja“ (Dokument-Art gibt es schon ohne KI, `web/src/lib/doctype.ts`), höchstens 100 Dateien im Monat. Alles andere auf Klick. Spart ~40 % gegenüber „alles auswerten“. Zweite Bremse (Vorschlag): automatisch nur für Module, in denen der Studi in den letzten 3 Wochen gelernt hat; für neue Nutzer die ersten 2 Wochen alle Module.
 
 ## 4. Modellwahl: feste Regeln statt Zufallsmischung
 
-Eine zufällige Aufteilung (z. B. 20 % Sonnet, 80 % Haiku) bringt nichts: Sie mischt nur die Qualität. Was wirkt, ist eine **feste Regel je Aufgabe und Dateiart**. Jede Regel ist eine Zeile in der Server-Konfiguration und steht bei jedem Auftrag im Feld `route` (Abschnitt 8), deshalb ist sie genauso leicht nachzuverfolgen wie ein einziges Modell.
+Eine zufällige Aufteilung (z. B. 20 % Sonnet, 80 % Haiku) mischt nur die Qualität. Was wirkt, ist eine **feste Regel je Aufgabe und Dateiart**. Jede Regel ist eine Zeile in der Server-Konfiguration und steht bei jedem Auftrag im Feld `route` (Abschnitt 8).
 
-| Aufgabe | Regel | Warum (Messung) | ct$ je Stück (Batch) |
+| Aufgabe | Regel | Warum (Messung, beide Richter-Reihenfolgen) | ct$ je Stück |
 |---|---|---|---|
-| Übungsblatt → Lernhilfe | **Haiku 5.5, Aufwand high** | 10/10 gleich gut oder besser als Sonnet, weniger Fehler (15:20) | ~0,45 |
-| Vorlesung, Selbststudium, Begleittext, Übungsfolien → Auswertung | **Haiku 5.5, Aufwand max** | 19/20 gleich gut oder besser, deutlich weniger Fehler (3:10); darunter reicht es nicht (xhigh 11/20, high 11/20) | ~2,0 |
-| Unterlagen nicht auf Deutsch (bei Rayyan: Softwaretechnik) | **Sonnet 5.5** | Haiku verliert auf jeder Stufe (max 3/10) | ~2,8 |
-| Ergebnis fällt durch die Formprüfung / Zeitüberschreitung | einmal mit **Sonnet** wiederholen | Sicherheitsnetz | |
-| „Jetzt auswerten“ (Studi wartet) | **Sonnet 5.5 sofort** | ~25 s statt 4–8 min bei Haiku max | ~5,7 (voller Preis) |
-| Wochen-Einseiter | **Sonnet 5.5, voller Text, Batch** | Haiku max: 15 min und teurer als Sonnet (240 000 Denk-Token); Haiku high 9/20; aus den Datei-Auswertungen 3/12 und 15:0 Fehler | ~4,6 |
-| Lernzettel (Klick) | Sonnet 5.5 sofort | Qualität sichtbar, Studi wartet | ~21 (voller Preis) |
-| Klausur-Spickzettel (Klick) | [Messung läuft] | | |
+| Vorlesung, Selbststudium, Begleittext, Übungsfolien | **Haiku 5.5 „max“, Batch** | 2 Sätze: 39/40 gleich gut oder besser (ohne Softwaretechnik), Fehler 5:16; darunter reicht es nicht (xhigh 11/20, high 11/20) | ~1,6 |
+| Übungsblatt → Lernhilfe | **Haiku 5.5 „high“, Batch** | Satz 1: 10/10, Fehler 15:20; Satz 2: 3/5 (eine Reihenfolge) → vor dem Start nachprüfen, sonst „max“ (18/20, ~1,9 ct$) | ~0,5 |
+| Ergebnis fällt durch die Formprüfung / Zeitüberschreitung | einmal mit **Sonnet** wiederholen | Sicherheitsnetz | ~2,8 |
+| „Jetzt auswerten“ | **Sonnet 5.5 sofort** | ~25 s statt 4–8 min | ~5,6 |
+| Wochen-Einseiter | **Sonnet 5.5, voller Text, Batch** | Haiku „max“ teurer und 15 min; Haiku „high“ 9/20; aus Auswertungen 3/12 (15:0 Fehler); Haiku „xhigh“ 14/20, Fehler 7:6 → Grenzfall, 10 weitere Wochen stehen bereit | ~4,6 (Haiku xhigh ~1,3) |
+| Lernzettel | Sonnet 5.5 sofort | Qualität sichtbar | ~21 |
+| Klausur-Spickzettel | **Sonnet 5.5 sofort, voller Text** (bis 220 000 Zeichen, wie heute) | aus Auswertungen 1/6, Fehler 8:2; Haiku „max“ noch nicht gemessen | ~40 (26–59) |
 
-Gemessen mit `eval/study-models/` (20 echte Dateien aus 5 Modulen, Einseiter an 10 echten Wochen), Richter Opus 5.5 blind und in beiden Reihenfolgen; Werte über beide Reihenfolgen. „Gleich gut oder besser“ = Richter bevorzugt nicht Sonnet. Bestätigung an 20 weiteren Dateien: [läuft].
+Softwaretechnik (englische Folien) war im ersten Satz schwach für Haiku (3/10), im zweiten stark (8/10); zusammen 11/20 bei gleich vielen Fehlern (13:15). Ein Teil der Niederlagen kommt von einer Lücke des Richters (unten). Keine Sonderregel, aber im Betrieb beobachten.
 
-**Aufwand ist der eigentliche Regler, nicht das Modell.** Haiku 5.5 auf Aufwand medium (Standard) ist nur in 25 % der Fälle gleich gut, auf max in 75 % (ohne englische Unterlagen 90 %). Der Preis dafür ist Nachdenken: Bei max sind 92 % der Ausgabe Denk-Token (~63 000 je Datei, sichtbar nur ~5 000). Deshalb ist Haiku max bei Vorlesungen nur ~28 % billiger als Sonnet, bei Übungsblättern (high) dagegen ~80 %.
+**Aufwand ist der eigentliche Regler.** Haiku 5.5 auf seinem Standard „medium“ ist nur in 25 % der Fälle gleich gut, „high“ 55 %, „xhigh“ 55 %, „max“ 75–95 %. Der Preis ist Nachdenken: Bei „max“ sind 92 % der Ausgabe Denk-Token (~63 000 je Datei, sichtbar ~5 000). Deshalb ist Haiku „max“ bei Vorlesungen nur ~40 % billiger als Sonnet, bei Übungsblättern („high“) ~80 %. Ein Denkbudget (Task budget) könnte „max“ weiter verbilligen; das geht nur mit API-Schlüssel zu testen.
 
-## 5. Kosten je Studi
+**Wie gemessen:** 20 echte Dateien aus 5 Modulen plus 20 weitere zur Bestätigung, Einseiter an 10 (bzw. 20) echten Wochen, Spickzettel an 3 Kursen; App-Anweisungen unverändert; Richter Opus 5.5 blind, paarweise gegen Sonnet, beide Reihenfolgen (stimmt in 85–100 % mit sich selbst überein). Regel: mindestens 70 % gleich gut oder besser und nicht mehr Fehler. Werkzeuge in `eval/study-models/` (README).
 
-[folgt]
+**Bekannte Lücke des Richters:** Bei Übungsblättern bekommt das Modell die Vorlesungsliste des Kurses („Read up in …“), der Richter nicht; er wertet solche Verweise als erfunden (bei beiden Modellen). Vor dem nächsten Test den Kurs-Kontext in die Richter-Eingabe von `run.mjs` aufnehmen.
+
+## 5. Kosten je Studi, Credits, Preis
+
+Profile je Monat (5 Module, ~45 Lernstoff-Dateien + ~21 Übungsblätter automatisch):
+
+| | heute (alles Sonnet sofort) | Sonnet + Batch | **Regeln** | Regeln + Haiku-Einseiter |
+|---|---|---|---|---|
+| mäßig (2 Einseiter/Woche, 1 Lernzettel, 1 Spickzettel) | 4,70 € | 2,63 € | **1,69 €** | 1,43 € |
+| fleißig (5 Einseiter/Woche, 2 Lernzettel, 2 Spickzettel) | 6,35 € | 3,73 € | **2,79 €** | 2,14 € |
+| Klausurmonat fleißig (4 Lernzettel, 5 Spickzettel) | 7,83 € | 5,21 € | **4,27 €** | 3,62 € |
+
+Davon automatisch (Dateien + Einseiter) bei „Regeln“: 1,13 € / 1,67 € / 1,67 €; der Rest sind Lernzettel und Spickzettel auf Klick. Genau die deckeln die Credits.
+
+**Credits (nur für Dinge auf Klick):** 1 Credit ≈ höchstens 5 ct$ Kosten. **+1 Credit pro Tag, höchstens 30 aufsparen.**
+
+| Aktion | Credits |
+|---|---|
+| Datei- und Übungsblatt-Auswertungen, Wochen-Einseiter | frei (bis 100 Dateien/Monat) |
+| „Jetzt auswerten“ | 1 |
+| zusätzlicher Einseiter sofort | 2 |
+| Lernzettel | 4 (viel Material 6; wird im Baukasten vorher angezeigt) |
+| Klausur-Spickzettel | 8 sofort, **4 „bis morgen früh“** (Batch) |
+
+- Fleißiger Normalmonat: 2 Lernzettel + 2 Spickzettel = 24 Credits, passt.
+- Klausurmonat: 4 Lernzettel + 5 Spickzettel = 56 sofort bzw. 36 mit „bis morgen früh“ → **Credit-Paket** 20 Credits für 1,99 € (Kosten höchstens 0,92 €, netto 1,42 €).
+- **Höchstkosten je Abo:** automatisch 1,67 € + 30 Credits (1,38 €) = **~3,05 €** (mit Haiku-Einseitern ~2,41 €).
+- **4,99 € im App Store** = 3,57 € netto (−19 % USt, −15 % Apple). Durchschnitt (mäßig) bleibt ~1,9 € übrig, der teuerste Nutzer ~0,5 €. Das alte Ziel „5 € Abo, höchstens 2 € KI“ erreicht der Durchschnitt; Vielnutzer zahlen über Pakete. Die frühere Empfehlung 7,99 € (docs/ki-kosten.md) galt für Sonnet bei allen Dateien und ist damit überholt.
 
 ## 6. Wartezeiten
 
@@ -91,32 +115,37 @@ Gemessen mit `eval/study-models/` (20 echte Dateien aus 5 Modulen, Einseiter an 
 | Neue Folien/Blätter auswerten (Batch) | Rechenzeit 1–8 min, dazu Batch-Warteschlange: laut Anthropic meist unter 1 h, höchstens 24 h | nein, es ist da, wenn er lernen will |
 | Wochen-Einseiter | nachts erzeugt | nein, morgens fertig |
 | „Jetzt auswerten“ | ~25 s (Sonnet) | ja, mit Fortschritt |
-| Lernzettel aus mehreren Dateien | 1–1,5 min (Sonnet) | ja, mit Fortschritt, App bleibt bedienbar |
-| Klausur-Spickzettel | [Messung läuft] | ja |
+| Lernzettel | 1–1,5 min (Sonnet) | ja, App bleibt bedienbar |
+| Klausur-Spickzettel | 1,5–4 min (Sonnet; Mathe am längsten) oder „bis morgen früh“ | ja / nein |
 
-Realistisch: Wer Folien am Vormittag bekommt und abends lernt, wartet nie. Wer direkt nach dem Hochladen lernen will, drückt „Jetzt“ (kostet 2 statt 1 Credit, Abschnitt 5).
+Wer Folien am Vormittag bekommt und abends lernt, wartet nie. Wer direkt nach dem Hochladen lernen will, drückt „Jetzt“ (1 Credit).
 
 ## 7. Datenschutz
 
-Stand der offiziellen Seiten am 01.12.2026 (Quellen unten). Keine Rechtsberatung, vor dem Start prüfen lassen.
+Stand der offiziellen Seiten am 01.12.2026. Keine Rechtsberatung, vor dem Start prüfen lassen.
 
 - **Was rausgeht:** nur der Text der Datei und unsere Anweisung. Kein Uni-Passwort, keine Datei selbst, keine Mails. Eigene Abgaben werden nie ausgewertet (Abschnitt 3).
-- **Anthropic direkt (unser Plan):** Anthropic trainiert nicht mit Kundendaten ([Commercial Terms](https://www.anthropic.com/legal/commercial-terms)); Ein- und Ausgaben werden spätestens nach 30 Tagen gelöscht ([Privacy Center](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)), Batch-Daten bis 29 Tage ([Batch](https://platform.claude.com/docs/en/build-with-claude/batch-processing)); Auftragsverarbeitung über das [DPA](https://www.anthropic.com/legal/data-processing-addendum) mit EU-Standardvertragsklauseln. **Verarbeitung nicht nur in der EU**: Es gibt nur „global“ und „us“ ([Data residency](https://platform.claude.com/docs/en/manage-claude/data-residency)). Muss in die Datenschutzerklärung (Empfänger Anthropic, Drittland USA, Rechtsgrundlage Vertrag, Standardvertragsklauseln).
-- **Falls EU-Verarbeitung Pflicht wird** (z. B. eine Uni als Kunde): Claude über Google Cloud Vertex AI, Region „eu“, +10 % ([Preise](https://cloud.google.com/model-garden/partner-models/pricing)); Batch-Preise sind dort gelistet, ob Batch in „eu“ läuft, ist nicht bestätigt. Amazon Bedrock hat EU-Routing, aber **keinen Batch** für Haiku 5.5 / Sonnet 5.5 ([Modellkarte](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html)) → doppelter Preis. Beides ist ein anderer Auftragsverarbeiter (Google bzw. AWS).
-- **Kennzeichnung:** In der App steht bei jedem KI-Ergebnis „Made with AI, check against your slides“, und Settings → Privacy nennt Anthropic (gibt es schon). Ob der AI Act für Lernzettel mehr verlangt, prüfen lassen.
+- **Anthropic direkt (unser Plan):** Anthropic trainiert nicht mit Kundendaten ([Commercial Terms](https://www.anthropic.com/legal/commercial-terms)); Ein- und Ausgaben werden spätestens nach 30 Tagen gelöscht ([Privacy Center](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)), Batch-Daten bis 29 Tage ([Batch](https://platform.claude.com/docs/en/build-with-claude/batch-processing)); Auftragsverarbeitung über das [DPA](https://www.anthropic.com/legal/data-processing-addendum) mit EU-Standardvertragsklauseln. **Verarbeitung nicht nur in der EU**: Es gibt nur „global“ und „us“ ([Data residency](https://platform.claude.com/docs/en/manage-claude/data-residency)). Muss in die Datenschutzerklärung (Empfänger Anthropic, Drittland USA, Standardvertragsklauseln).
+- **Falls EU-Verarbeitung Pflicht wird** (z. B. eine Uni als Kunde): Claude über Google Cloud Vertex AI, Region „eu“, +10 % ([Preise](https://cloud.google.com/model-garden/partner-models/pricing)); Batch-Preise sind dort gelistet, ob Batch in „eu“ läuft, ist nicht bestätigt. Amazon Bedrock hat EU-Routing, aber **keinen Batch** für Haiku 5.5 / Sonnet 5.5 ([Modellkarte](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html)) → doppelter Preis. Beides ist ein anderer Auftragsverarbeiter.
+- **Haiku-Falle:** Ab 100 000 Token Eingabe kostet Haiku 5.5 das Fünffache auf alles ([Preise](https://platform.claude.com/docs/en/about-claude/pricing)). Einzelne Dateien und Einseiter liegen darunter; Spickzettel bleiben deshalb bei Sonnet (kein Aufschlag).
+- **Kennzeichnung:** Bei jedem KI-Ergebnis „Made with AI, check against your slides“; Settings → Privacy nennt Anthropic (gibt es schon). Ob der AI Act für Lernzettel mehr verlangt, prüfen lassen.
 
 ## 8. Qualität und Kosten im Betrieb verfolgen
 
 Die Sorge „Mischbetrieb ist schwer nachzuverfolgen“ löst die Auftragstabelle: Jeder KI-Aufruf ist eine Zeile.
 
-- **Tabelle `ai_jobs`** (Server, nur service_role): `id, user_id, kind` (file/help/week/sheet/exam), `file_sha, route` (welche Regel hat entschieden, z. B. `batch-default`, `english→sonnet`, `user-now`), `model, effort, batch_id, status` (queued/sent/done/failed/retried), `input_tokens, output_tokens, cost_usd, seconds, created_at, done_at`. Kein Dateitext, kein Ergebnis (das liegt verschlüsselt im Abgleich wie heute).
-- **Auswertung im Supabase-Dashboard** (Ansichten wie bei der Statistik, `docs/telemetry.md`): Kosten je Tag × Modell × Art, Kosten je Nutzer im Monat (Ausreißer über 2 €), Anteil Wiederholungen, Wartezeit Batch (p50/p90). So sieht man nach 2–4 Wochen Beta die echten Zahlen statt Schätzungen.
+- **Tabelle `ai_jobs`** (Server, nur service_role): `id, user_id, kind` (file/help/week/sheet/exam), `file_sha, route` (welche Regel hat entschieden, z. B. `lecture→haiku-max`, `sheet→haiku-high`, `user-now→sonnet`, `retry→sonnet`), `model, effort, batch_id, status` (queued/sent/done/failed/retried), `input_tokens, output_tokens, cost_usd, seconds, created_at, done_at`. Kein Dateitext, kein Ergebnis (das liegt im Abgleich wie heute).
+- **Auswertung im Supabase-Dashboard** (Ansichten wie bei der Statistik, `docs/telemetry.md`): Kosten je Tag × Modell × Art, Kosten je Nutzer im Monat (Ausreißer über 2 €), Anteil Wiederholungen, Wartezeit Batch (p50/p90). Nach 2–4 Wochen Beta echte Zahlen statt Schätzungen.
 - **Qualität ohne Inhalte zu lesen:**
-  1. Formprüfung bei jedem Ergebnis (Pflichtfelder, Seitenzahlen im Bereich, Kartenzahl): fällt sie durch, wiederholt der Server einmal automatisch mit Sonnet (`route = retry→sonnet`).
-  2. Daumen runter an Karte, Zusammenfassung und Lernzettel (Telemetrie-Ereignis `study.feedback` mit `kind` und `model`, nie Inhalt; nur mit Einwilligung). Steigt die Quote bei einem Modell, Regel ändern.
-  3. Stichprobe mit dem Richter: Jede neue Modell- oder Anweisungsfassung läuft erst durch die Blindtests in `eval/study-models/` (Dateien: `run.mjs` + `rejudge.mjs`, Einseiter: `sheet-eval.mjs`), beide Reihenfolgen, und erst dann in die App. Regel: in mindestens 70 % gleich gut oder besser und nicht mehr Fehler als die bisherige Fassung.
-- **Schalter auf dem Server:** Modell und Aufwand je Art stehen in einer Konfigurationstabelle, nicht in der App. Ändert Anthropic Preise oder kommt ein besseres Modell, ändern wir eine Zeile, ohne App-Update.
+  1. Formprüfung bei jedem Ergebnis (Pflichtfelder, Seitenzahlen im Bereich, Kartenzahl): fällt sie durch, einmal automatisch mit Sonnet wiederholen.
+  2. Daumen runter an Karte, Zusammenfassung und Lernzettel (Telemetrie-Ereignis `study.feedback` mit `kind` und `model`, nie Inhalt; nur mit Einwilligung). Steigt die Quote bei einer Regel, Regel ändern.
+  3. Jede neue Modell- oder Anweisungsfassung läuft erst durch die Blindtests (`eval/study-models/`), beide Reihenfolgen, und erst dann in die App.
+- **Schalter auf dem Server:** Modell und Aufwand je Art stehen in einer Konfigurationstabelle, nicht in der App. Neue Preise oder ein besseres Modell = eine Zeile ändern, kein App-Update.
 
 ## 9. Nächste Schritte
 
-[folgt]
+1. **Tests abschließen** (Befehle wiederholen, sie überspringen Fertiges): Einseiter mit Haiku „xhigh“ an den Wochen s11–s20, Übungsblätter mit Haiku „high“ am zweiten Satz (beide Reihenfolgen), Klausur-Spickzettel mit Haiku „max“ aus vollem Text, Mistral Medium 3.5 (Guthaben vorhanden). Vorher die Richter-Lücke schließen.
+2. **Server bauen:** Tabelle `ai_jobs` + Konfigurationstabelle, Funktion „Auftrag anlegen“ (prüft Plan, Credits, Fair Use), Batch abschicken/abholen per pg_cron, sofortige Aufrufe gestreamt, Ergebnisse in den Abgleich. Ersetzt `supabase/functions/ai`.
+3. **App:** `askClaude` (Claude Code, nur Demo) durch Aufträge an den Server ersetzen; gleiche Anweisungen und Schemas (`buildFileRequest`, `study-sheet.js`); Credits und „bis morgen früh“ in der Oberfläche; Daumen runter.
+4. **Beta 2–4 Wochen:** echte Kosten je Nutzer aus `ai_jobs`, dann Credits und Preis endgültig festlegen.
+5. **Später mit API-Schlüssel testen:** Denkbudget für Haiku „max“, Prompt-Caching der Anweisungen, Haiku-Einseiter in größerem Umfang.

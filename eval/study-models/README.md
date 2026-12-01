@@ -41,3 +41,29 @@ node eval/study-models/decide.mjs v3
 ```
 
 Kosten der beiden Läufe zusammen unter 1 $ (20 Dateien je ~10 000 Token rein, ~4 000 raus); der Richter läuft über das Claude-Abo.
+
+## Nachtschicht 02.12.: Aufwand, Bestätigung, Einseiter, Spickzettel
+
+Ergebnis und Konzept: `docs/ki-konzept.md`. Varianten im Datei-Test: v1 Haiku „medium“ (Standard), v2 Mistral Medium 3.5 (`mistral:mistral-medium-2604`, Large 4 ist im Tarif gesperrt), v4 Haiku „max“, v5 Haiku „high“, v6 Haiku „xhigh“.
+
+```bash
+# Aufwand wählen (nur Claude-Modelle)
+node eval/study-models/run.mjs --flow .claude/hillclimb/study-models --variant v4 --model claude-haiku-5-5 --effort max --concurrency 3
+# Richter noch einmal in umgekehrter A/B-Reihenfolge (misst Stabilität; Urteil immer über beide Reihenfolgen lesen)
+node eval/study-models/rejudge.mjs v4 --swap [--flow …]
+# Bestätigung an 20 anderen Dateien (eigener Ordner, gleicher Testaufbau)
+python3 eval/study-models/select_holdout.py
+node eval/study-models/run.mjs --flow .claude/hillclimb/study-models-holdout --variant baseline --model claude-sonnet-5-5
+# Wochen-Einseiter und Klausur-Spickzettel (wie study.js createSheet): gen, judge (+ --swap), report
+node eval/study-models/sheet-eval.mjs gen --variant v4 --model claude-haiku-5-5 --effort xhigh
+node eval/study-models/sheet-eval.mjs judge --variant v4 [--swap]
+node eval/study-models/sheet-eval.mjs report v4
+node eval/study-models/sheet-eval.mjs gen --flow .claude/hillclimb/exam-full --variant v1 --model claude-haiku-5-5 --effort max
+# Monatskosten je Studi aus allen Messungen
+node eval/study-models/costs.mjs
+```
+
+- Alle Befehle setzen nach einem Abbruch fort (Fertiges wird übersprungen, Fehlversuche stehen in `errors.jsonl` und werden wiederholt).
+- Claude Code muss angemeldet sein (`claude auth login`); läuft die Anmeldung ab, schlagen Kandidat und Richter mit `no_ai` fehl.
+- Claude Code liest lange Eingaben ein zweites Mal aus dem Cache (Antwortformat); `costs.mjs` zieht das ab, `decide.mjs` zeigt die Claude-Code-Abrechnung.
+- Lücke: Der Richter sieht bei Übungsblättern die Vorlesungsliste nicht, die das Modell für „Read up“ bekommt.

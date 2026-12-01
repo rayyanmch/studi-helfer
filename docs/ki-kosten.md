@@ -1,5 +1,7 @@
 # KI-Kosten für den bezahlten Plan (Hochrechnung)
 
+> **Neuer Stand 02.12.: `docs/ki-konzept.md`** (Regeln je Dateiart mit Haiku 5.5 „high“/„max“ im Batch, gemessen an 40 Dateien; fleißig ~2,79 €/Monat, 4,99 € mit Credits). Die Zahlen unten (Sonnet für alle Dateien, Empfehlung 7,99 €) sind damit überholt.
+
 Stand 2026-12-01. Grundlage: echte Größen aus Rayyans Semester (60 Datei-Zusammenfassungen, 30 Lernhilfen zu Übungsblättern, 15 Lernzettel), Preise von platform.claude.com (01.12.), EZB-Kurs 1 € = 1,0894 $. Keine Rechtsberatung, keine Steuerberatung.
 
 ## Annahmen
