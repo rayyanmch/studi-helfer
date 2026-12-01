@@ -7,6 +7,8 @@ Gemeinsames Gedächtnis für alle KI-Agenten und Menschen im Projekt. Wird über
 
 Wer gerade woran arbeitet (Person, Aufgabe, betroffene Dateien). Eintragen beim Start, löschen wenn fertig.
 
+- 2026-12-01, Rayyans Agent: **Stabiler Update-Kanal** (Nutzer bekommen nur freigegebene Fassungen, Rayyan/Mika weiter jede). Dateien: `desktop/lib/updater.js`, `.github/workflows/app-build.yml`, neu `.github/workflows/release-stable.yml`, `supabase/functions/latest/`, Kanal-Wahl in `Settings.tsx` (Abschnitt Updates) und `UpdateNotice.tsx`, Download-Link in `site/src/lib/links.ts`. Bitte bis zum Fertig-Eintrag nicht an diesen Stellen bauen.
+
 
 
 
