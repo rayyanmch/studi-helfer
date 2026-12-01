@@ -1,0 +1,95 @@
+{
+  "schema": "hillclimb/v2",
+  "metrics": [
+    {
+      "id": "not_worse",
+      "label": "Variant ≥ Sonnet",
+      "kind": "binary"
+    },
+    {
+      "id": "win",
+      "label": "Variant wins",
+      "kind": "float",
+      "scale": 1
+    },
+    {
+      "id": "haiku_errors",
+      "label": "Variant errors",
+      "kind": "float",
+      "scale": 10,
+      "better": "lower"
+    },
+    {
+      "id": "sonnet_errors",
+      "label": "Sonnet errors",
+      "kind": "float",
+      "scale": 10,
+      "better": "lower"
+    },
+    {
+      "id": "valid",
+      "label": "Format ok",
+      "kind": "binary"
+    }
+  ],
+  "perf_fields": [
+    {
+      "id": "cost_usd",
+      "label": "Cost (API)",
+      "unit": "$"
+    },
+    {
+      "id": "cost_claude_code",
+      "label": "Cost (CC list)",
+      "unit": "$"
+    },
+    {
+      "id": "in_tokens",
+      "label": "In tokens"
+    },
+    {
+      "id": "out_tokens",
+      "label": "Out tokens"
+    },
+    {
+      "id": "latency_s",
+      "label": "Latency",
+      "unit": "s"
+    }
+  ],
+  "prices": {
+    "claude-sonnet-5-5": {
+      "in": 2,
+      "out": 10
+    },
+    "claude-haiku-5-5": {
+      "in": 0.1,
+      "out": 0.5
+    },
+    "claude-opus-5-5": {
+      "in": 4,
+      "out": 20
+    },
+    "mistral:mistral-large-4-0": {
+      "in": 0.7,
+      "out": 2.1
+    },
+    "ovh:Qwen3.5-397B-A17B": {
+      "in": 0.71,
+      "out": 4.25
+    },
+    "mistral:mistral-medium-2604": {
+      "in": 1.5,
+      "out": 7.5
+    },
+    "mistral:mistral-medium-3-5": {
+      "in": 1.5,
+      "out": 7.5
+    }
+  },
+  "harness_paths": [
+    "desktop/lib/study.js",
+    "eval/study-models/select_cases.py"
+  ],
+  "harness_sha": "e35aca7217fed1bb8f2547101edb7c550d34514cadcfec0533a4aad95333190d"
+}
