@@ -124,13 +124,20 @@ Seit dem 02.12. gemessen: Haiku 5.5 „xhigh“ schreibt Klausur-Spickzettel bes
 - **Klausurmodus** gibt vor allem mehr „bis morgen früh“ statt mehr „sofort“: Der extremste Klausurmonat kostet dann ~2,90 € statt ~5,30 € (`pricing.mjs --haiku-night`).
 - Spickzettel über ~95 000 Token Material (große Kurse) laufen nachts mit Sonnet im Batch, weil Haiku über 100 000 Token das Fünffache kostet; alternativ das Material auf die prüfungsrelevanten Wochen kürzen.
 
-### OpenAI gpt-6.1-terra für „sofort“ (Test 02.12., über die API)
+### OpenAI gpt-6.1-terra für „sofort“ (Test 02.12., über die API, ~2,50 $)
 
-terra zählt deutsches Material mit ~45 % weniger Token als Claude und denkt kaum. Ergebnisse gegen Sonnet 5.5 (high), faire Regel:
-- **Einseiter:** 20 Siege : 19 Niederlagen, Fehler **2:12** → gleichwertig, viel genauer; **2,4 ct$ statt 9 ct$** sofort, 32 s.
-- **Klausur-Spickzettel:** 4 : 6, Fehler **0:5** → nicht unterscheidbar (5 Kurse); **7 ct$ statt 37 ct$**, 55 s.
-- **Lernzettel:** erzeugt (3,7 ct$ statt 17 ct$, 61 s), Bewertung offen (Nutzungslimit).
-Damit ist terra der stärkste Kandidat für „sofort“ (ein Viertel bis Fünftel der Sonnet-Kosten bei gleicher Wartezeit). Nachteil: zweiter Anbieter (Vertrag, Datenschutzerklärung, EU-Verarbeitung nur über OpenAI-Vertrieb, +10 %). Offen: Lernzettel bewerten, Spickzettel an mehr Kursen.
+terra zählt deutsches Material mit ~45 % weniger Token als Claude und denkt standardmäßig kaum. Gegen Sonnet 5.5 (high), faire Regel:
+
+| Blatt | terra Standard | terra Denken „xhigh“ | Kosten sofort (Sonnet → terra) |
+|---|---|---|---|
+| Einseiter | 20:19, Fehler **2:12** → gleichwertig | – | 9 → **2,4 ct$**, 32 s |
+| Klausur-Spickzettel | 4:6, Fehler 0:5 → offen | **6:4, Fehler 1:4 → gleichwertig** | 37 → **9,6 ct$**, ~2 min |
+| Lernzettel | 3:9, Fehler 0:20 → dünner | 3:9, Fehler 3:18 → dünner | 17 → 3,7–6 ct$ |
+
+- terra macht kaum Fehler, schreibt bei mehrseitigen Lernzetteln aber weniger tief als Sonnet; dort bleibt Sonnet.
+- **Kandidat:** Spickzettel „sofort“ mit terra (Denken xhigh): fleißiger Studi 1,68 € statt 2,17 € im Monat, Klausurmonat 2,33 € statt 3,57 € (`costs.mjs`, Szenario R3). Ein zusätzlicher Einseiter „sofort“ mit terra: 2,4 ct$.
+- **Preis dafür:** zweiter Anbieter (Auftragsverarbeitungsvertrag, Datenschutzerklärung, EU-Verarbeitung nur über OpenAI-Vertrieb +10 %, eigene Überwachung). Ohne terra bleibt der günstige Weg „bis morgen früh“ mit Haiku (Spickzettel 10:0, ~3,5 ct$).
+- Vorbehalt: 5 Spickzettel-Kurse sind wenig; vor dem Einsatz an mehr Kursen bestätigen.
 
 ## 6. Wartezeiten
 

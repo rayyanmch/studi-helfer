@@ -11,19 +11,20 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const CC_OVERHEAD = 2700;
 const USD_PER_EUR = 1.0894;
-const PRICE = { sonnet: [2, 10], haiku: [0.1, 0.5] }; // $ je 1 M Token (Haiku bis 100k Eingabe, darüber 5×)
+const PRICE = { sonnet: [2, 10], haiku: [0.1, 0.5], terra: [1, 5] }; // terra = OpenAI gpt-6.1-terra // $ je 1 M Token (Haiku bis 100k Eingabe, darüber 5×)
 const H = '.claude/hillclimb/';
 
 const rows = (p) => (existsSync(p) ? readFileSync(p, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 const avg = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
-const inTok = (u) => {
+const inTok = (u, model) => {
+  if (String(model || '').startsWith('openai:')) return u.input_tokens;
   const secondPass = u.cache_creation_input_tokens > 10_000 && u.cache_read_input_tokens > 0.6 * u.cache_creation_input_tokens;
   return Math.max(0, (secondPass ? u.input_tokens + u.cache_creation_input_tokens : u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens) - CC_OVERHEAD);
 };
 function measured(paths, filter = () => true) {
   const rs = [paths].flat().flatMap((p) => rows(p)).filter((r) => (r.status ? r.status === 'ok' : true)).filter(filter);
   if (!rs.length) return null;
-  return { n: rs.length, in: avg(rs.map((r) => inTok(r.usage))), out: avg(rs.map((r) => r.usage.output_tokens)), s: avg(rs.map((r) => r.latency_s)) };
+  return { n: rs.length, in: avg(rs.map((r) => inTok(r.usage, r.model))), out: avg(rs.map((r) => r.usage.output_tokens)), s: avg(rs.map((r) => r.latency_s)) };
 }
 const isHelp = (r) => r.tags[0].startsWith('help');
 const notSE = (r) => r.tags[1] !== 'Softwaretechnik';
@@ -44,6 +45,7 @@ const OPT = {
   'exam sonnet (voller Text)': ['sonnet', measured(H + 'exam-full/baseline/results.jsonl')],
   'exam haiku-max (voller Text)': ['haiku', measured(H + 'exam-full/v1/results.jsonl')],
   'exam sonnet (Auswertungen)': ['sonnet', measured(H + 'exam-models/baseline/results.jsonl')],
+  'exam terra xhigh (voller Text)': ['terra', measured(H + 'exam-full/v7/results.jsonl')],
 };
 const ct = (key, batch) => { const [model, m] = OPT[key]; if (!m) return NaN; const [i, o] = PRICE[model]; return ((m.in * i + m.out * o) / 1e6) * 100 * (batch ? 0.5 : 1); };
 const LERNZETTEL = 21; // Sonnet sofort, gemessen 01.12. an Rayyans Lernzetteln (docs/ki-kosten.md)
@@ -63,6 +65,7 @@ const SCEN = {
   'A heute: alles Sonnet sofort': { summary: ct('summary sonnet'), help: ct('help sonnet'), week: ct('week sonnet'), exam: SPICK },
   'B Sonnet, Hintergrund per Batch': { summary: ct('summary sonnet', 1), help: ct('help sonnet', 1), week: ct('week sonnet', 1), exam: SPICK },
   'R Regeln (Blatt Haiku xhigh, Lernstoff Haiku max, Einseiter Haiku xhigh)': { summary: ct('summary haiku-max', 1), help: ct('help haiku-xhigh', 1), week: ct('week haiku-xhigh', 1), exam: SPICK },
+  'R3 wie R, Spickzettel sofort mit OpenAI terra (xhigh)': { summary: ct('summary haiku-max', 1), help: ct('help haiku-xhigh', 1), week: ct('week haiku-xhigh', 1), exam: ct('exam terra xhigh (voller Text)') },
   'R0 wie R, aber Einseiter Sonnet (Stand vor der fairen Regel)': { summary: ct('summary haiku-max', 1), help: ct('help haiku-xhigh', 1), week: ct('week sonnet', 1), exam: SPICK },
 };
 console.log(`\nJe Aufgabe in ct$ (Lernzettel immer Sonnet sofort ${LERNZETTEL} ct$, Spickzettel Sonnet sofort aus vollem Text):`);
