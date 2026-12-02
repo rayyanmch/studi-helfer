@@ -491,6 +491,7 @@ Ehrliche Liste, ungefähr nach Dringlichkeit.
 **Konto und Anbieter**
 - [ ] **Rechtsform und Absprache mit Mika:** Wer ist Anbieter (Einzelperson Rayyan, GbR, UG)? Schriftlich festhalten: Rechte an Code, Name und Logo, wer Entscheidungen trifft, was bei Ausstieg passiert, Kosten (99 USD/Jahr). Davon hängen Impressum, Datenschutz-Verantwortlicher, Apple-Konto und Händlerstatus ab.
 - [ ] **Apple Developer Program** beitreten (Abschnitt 1), Mika in App Store Connect einladen.
+- [ ] **Mit Abo (Stand 02.12.):** Gewerbe, Steuern, Verträge, Händlerstatus „ja“ und Rechtstexte für Bezahl-Abos stehen in `docs/launch-formalitaeten.md`; darum kümmert sich Mika.
 - [ ] **DSA-Händlerstatus** entscheiden; falls Händler: welche Anschrift/Telefonnummer öffentlich erscheinen soll.
 
 **Erlaubnis und Rechte**
