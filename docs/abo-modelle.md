@@ -51,7 +51,8 @@ Alles Automatische (Karteikarten, Zusammenfassungen, Übungsblatt-Hilfen, Wochen
 
 | Aktion | Kosten für uns | Credits |
 |---|---|---|
-| Lernzettel sofort (Sonnet, ~5 Seiten) | ~17 ct$ | **9** (viel Material bis ~21) |
+| Lernzettel sofort (Sonnet, ~5 Seiten, 1 Woche) | ~17 ct$ | **9** |
+| Lernzettel sofort über 3–5 Wochen / ganzes Semester | ~45 / ~76 ct$ | **23 / 38** (nachts mit Sonnet-Batch: 12 / 19) |
 | Lernzettel bis morgen früh (Haiku) | ~1,9 ct$ | **1** |
 | Klausur-Spickzettel sofort (Sonnet) | ~37 ct$ | **19** (großer Mathe-Kurs ~30) |
 | Klausur-Spickzettel sofort (mit terra) | ~9,6 ct$ | **5** |

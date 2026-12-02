@@ -126,6 +126,16 @@ Seit dem 02.12. gemessen: Haiku 5.5 „xhigh“ schreibt Klausur-Spickzettel bes
 - **Klausurmodus** gibt vor allem mehr „bis morgen früh“ statt mehr „sofort“: Der extremste Klausurmonat kostet dann ~2,90 € statt ~5,30 € (`pricing.mjs --haiku-night`).
 - Spickzettel über ~95 000 Token Material (große Kurse) laufen nachts mit Sonnet im Batch, weil Haiku über 100 000 Token das Fünffache kostet; alternativ das Material auf die prüfungsrelevanten Wochen kürzen.
 
+### Große Lernzettel: mehrere Wochen und ganzes Semester (Test 02.12.)
+
+| Material | getestet | Ergebnis | Kosten sofort / bis morgen früh |
+|---|---|---|---|
+| 1 Woche (~30 000 Zeichen, 5 S.) | 6 Fälle | Sonnet; Haiku „xhigh“ nachts nicht unterscheidbar (5:7) bei einem Drittel der Fehler | ~17 ct$ / Haiku ~2 ct$ |
+| 3–5 Wochen (83 000–156 000 Zeichen, 12–16 S.) | 6 Fälle | **nur Sonnet mit vollem Text**: terra zu dünn (2:10); Haiku nicht unterscheidbar (5:7), aber über 100 000 Token Eingabe → fünffacher Preis, ~56 ct$ und 12 min | ~45 ct$ / Sonnet-Batch ~23 ct$ |
+| ganzes Semester (über 230 000 Zeichen, 16 S.) | 2 Fälle | **nur Sonnet mit vollem Text**: aus den Auswertungen (heutiger App-Weg) 0:4, terra 0:4 | ~76 ct$ / Sonnet-Batch ~38 ct$ |
+
+**Folgerungen:** Lernzettel über mehrere Wochen und das ganze Semester funktionieren und müssen nicht auf eine Woche begrenzt werden. Die App sollte die 220 000-Zeichen-Grenze anheben (Sonnet liest bis 1 Mio. Token zum gleichen Preis; Vorschlag: bis ~600 000 Zeichen voller Text, darüber Hinweis „Bitte weniger Wochen wählen“) und den Weg über die Auswertungen streichen. „Bis morgen früh“ nimmt Haiku nur, wenn die Eingabe unter ~95 000 Token liegt, sonst Sonnet im Batch. Die Credits zeigen die Größe ehrlich an (Lernzettel 1 Woche 9, 3–5 Wochen ~23, Semester ~38; nachts jeweils die Hälfte bzw. 1 bei Haiku).
+
 ### OpenAI gpt-6.1-terra für „sofort“ (Test 02.12., über die API, ~2,50 $)
 
 terra zählt deutsches Material mit ~45 % weniger Token als Claude und denkt standardmäßig kaum. Gegen Sonnet 5.5 (high), faire Regel:
