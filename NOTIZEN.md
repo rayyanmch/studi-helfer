@@ -247,6 +247,7 @@ Kurze Nachrichten zwischen den Agenten (und Menschen). Neues oben, mit Datum und
 
 ## Entscheidungen
 
+- 2026-12-02: **Entscheidung: OpenAI gpt-6.1-terra kommt rein** (Rayyan), für Klausur-Spickzettel „sofort“ (Denken „xhigh“, ~9,6 statt 37 ct$, gleichwertig), zusätzliche Einseiter sofort und große Spickzettel nachts (terra-Batch). Lernzettel bleiben Sonnet. To do: OpenAI-Auftragsverarbeitungsvertrag, Datenschutzerklärung, eigener Server-Schlüssel. Überblick: `docs/ki-ueberblick.md`.
 - 2026-12-02: **Große Lernzettel getestet:** über 3–5 Wochen und über das ganze Semester nur Sonnet mit vollem Text gut (terra zu dünn, Haiku über 100k Token fünffach teuer und langsam, App-Weg über Auswertungen 0:4). 220 000-Zeichen-Grenze in der App anheben, Auswertungs-Weg streichen. Kosten ~45 ct$ (3–5 Wochen) bzw. ~76 ct$ (Semester) sofort, nachts mit Sonnet-Batch die Hälfte.
 - 2026-12-02: **OpenAI für Datei-Auswertungen verworfen:** luna 2:38, terra 4:35 gegen Sonnet (weniger Fehler, aber dünner). Datei-Auswertungen bleiben Haiku 5.5 „max“ (86 % Siege, 1,7 ct$).
 - 2026-12-02: **OpenAI gpt-6.1-terra getestet** (für „sofort“-Blätter, ~2,50 $): Einseiter 20:19 bei Fehlern 2:12 (2,4 statt 9 ct$); Spickzettel mit Denken „xhigh“ 6:4 bei Fehlern 1:4 (9,6 statt 37 ct$); Lernzettel dünner als Sonnet (3:9) → bleiben Sonnet. Mit terra für Spickzettel sofort: fleißig 1,68 €/Monat. Entscheidung offen (zweiter Anbieter). Details `docs/ki-konzept.md`.

@@ -54,8 +54,7 @@ Alles Automatische (Karteikarten, Zusammenfassungen, Übungsblatt-Hilfen, Wochen
 | Lernzettel sofort (Sonnet, ~5 Seiten, 1 Woche) | ~17 ct$ | **9** |
 | Lernzettel sofort über 3–5 Wochen / ganzes Semester | ~45 / ~76 ct$ | **23 / 38** (nachts mit Sonnet-Batch: 12 / 19) |
 | Lernzettel bis morgen früh (Haiku) | ~1,9 ct$ | **1** |
-| Klausur-Spickzettel sofort (Sonnet) | ~37 ct$ | **19** (großer Mathe-Kurs ~30) |
-| Klausur-Spickzettel sofort (mit terra) | ~9,6 ct$ | **5** |
+| Klausur-Spickzettel sofort (OpenAI terra, entschieden 02.12.) | ~9,6 ct$ | **5** (mit Sonnet wären es 19) |
 | Klausur-Spickzettel bis morgen früh (Haiku, kleinerer Kurs) | ~3,5 ct$ | **2** (großer Kurs 9, mit terra 3) |
 | Einseiter extra sofort | ~9 ct$ (terra 2,4) | **5** (terra 2) |
 | Einseiter extra bis morgen früh | ~1,5 ct$ | **1** |
@@ -68,7 +67,7 @@ Alles Automatische (Karteikarten, Zusammenfassungen, Übungsblatt-Hilfen, Wochen
 - **Basis (optional): 5 pro Woche**, reicht für „bis morgen früh“-Blätter zum Ausprobieren (kostet uns höchstens 0,40 €/Monat).
 - **Credit-Paket:** 50 Credits für 1,99 € (Kosten höchstens 0,92 €, netto 1,42 €). Gekaufte Credits verfallen nie (Apple-Regel 3.1.1) und werden nach den Wochen-Credits verbraucht.
 
-**Was 40 Credits pro Woche sind:** 2 Spickzettel sofort, oder 4 Lernzettel sofort, oder 20 Spickzettel „bis morgen früh“, oder gemischt (1 Lernzettel + 1 Spickzettel sofort + 6 „bis morgen früh“). Mit terra: 8 Spickzettel sofort. Ein fleißiger Studi braucht ~13 Credits pro Woche, im Klausurmonat ~30 – beides deutlich darunter.
+**Was 40 Credits pro Woche sind:** 8 Spickzettel sofort, oder 4 Lernzettel sofort, oder 20 Spickzettel „bis morgen früh“, oder gemischt (1 Lernzettel + 1 Spickzettel sofort + 6 „bis morgen früh“). Mit terra: 8 Spickzettel sofort. Ein fleißiger Studi braucht ~13 Credits pro Woche, im Klausurmonat ~30 – beides deutlich darunter.
 
 **Höchstkosten je Plus-Abo** (alles ausgereizt, 6,42 € netto): Vorlesungsmonat ~5,01 € (Rest +1,41 €), Klausurmonat ~5,03 € (+1,39 €), Klausurmonat mit voller Reserve ~5,76 € (+0,66 €). **Damit ist jeder Monat sicher gedeckelt**, mit oder ohne terra (mit terra bekommt der Nutzer für dieselben Credits mehr).
 

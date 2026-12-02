@@ -32,8 +32,9 @@ Aufträge statt direkter Anfragen, weil Supabase Anfragen nach 150 s (bezahlt: 4
 | „Jetzt auswerten“ | Sonnet 5.5 sofort (25 s) | ~5,6 ct$ | schnell; billiger: „Vorziehen“ mit Haiku (4–8 min, ~3,3 ct$) |
 | Lernzettel sofort | **Sonnet 5.5**, voller Text | 1 Woche ~17 · 3–5 Wochen ~45 · Semester ~76 ct$ | einzige Wahl mit genug Tiefe |
 | Lernzettel bis morgen früh | 1 Woche: Haiku „xhigh“; größer: Sonnet im Batch | ~2 ct$ bzw. halber Sonnet-Preis | Haiku über 100 000 Token fünffach teuer |
-| Spickzettel sofort | Sonnet 5.5 **oder** OpenAI terra (Denken „xhigh“) | ~37 ct$ bzw. ~9,6 ct$ | terra gleichwertig (6:4, weniger Fehler) – Entscheidung offen |
-| Spickzettel bis morgen früh | Haiku „xhigh“ (kleinere Kurse), sonst Sonnet-/terra-Batch | ~3,5 ct$ bzw. ~18 / ~4,8 ct$ | Haiku 10:0 gegen Sonnet |
+| Spickzettel sofort | **OpenAI gpt-6.1-terra**, Denken „xhigh“ (entschieden 02.12.) | ~9,6 ct$ (~2 min) | gleichwertig zu Sonnet (6:4, weniger Fehler), ein Viertel der Kosten |
+| Spickzettel bis morgen früh | Haiku „xhigh“ (kleinere Kurse), sonst terra-Batch | ~3,5 ct$ bzw. ~4,8 ct$ | Haiku 10:0 gegen Sonnet |
+| Einseiter extra sofort | terra | ~2,4 ct$ | gleichwertig (20:19), viel weniger Fehler |
 
 **Verworfen (getestet):** Mistral (Medium und Large 4), OpenAI für Datei-Auswertungen (zu dünn), Blätter aus den gespeicherten Auswertungen (deutlich schlechter), weniger Aufwand bei Sonnet (spart nichts), Haiku auf kleinen Stufen für Vorlesungen.
 
@@ -57,15 +58,15 @@ Dazu: Credit-Paket 50 für 1,99 €; gekaufte Credits verfallen nie. Was ohne Ab
 | Lernzettel 1 Woche | 9 / 1 |
 | Lernzettel 3–5 Wochen | ~23 / ~12 |
 | Lernzettel ganzes Semester | ~38 / ~19 |
-| Klausur-Spickzettel | 19 (mit terra 5) / 2 (großer Kurs 9, mit terra 3) |
-| Einseiter extra | 5 / 1 |
+| Klausur-Spickzettel | **5** / 2 (großer Kurs 3) |
+| Einseiter extra | 2 / 1 |
 | „Jetzt auswerten“ / „Vorziehen“ | 3 / 2 |
 
-40 Credits/Woche ≈ 2 Spickzettel oder 4 Wochen-Lernzettel sofort oder 20 Spickzettel „bis morgen früh“. Ein fleißiger Studi braucht ~13/Woche, im Klausurmonat ~30.
+40 Credits/Woche ≈ 8 Spickzettel oder 4 Wochen-Lernzettel sofort oder 20 Spickzettel „bis morgen früh“. Ein fleißiger Studi braucht ~13/Woche, im Klausurmonat ~30.
 
 ## 5. Was es kostet und was bleibt (je Plus-Nutzer und Monat)
 
-| | ohne terra | mit terra |
+| | ohne terra (zum Vergleich) | **mit terra (unser Plan)** |
 |---|---|---|
 | Durchschnitt (1 Lernzettel + 1 Spickzettel sofort) | KI ~1,44 € → Rest ~4,98 € | KI ~1,18 € → Rest ~5,24 € |
 | fleißig (2 + 2 sofort) | ~2,10 € → ~4,32 € | ~1,60 € → ~4,82 € |
@@ -88,7 +89,7 @@ Basis: typisch ~0,8 € KI (Rest ~1,30 €), höchstens ~1,2 € (Rest ~0,95 €
 
 - Nur der Text der Datei geht raus, nie Passwort, Datei oder Mails.
 - Anthropic: kein Training mit Kundendaten, Löschung nach spätestens 30 Tagen, Auftragsverarbeitungsvertrag mit EU-Standardvertragsklauseln, Verarbeitung „global“ (nicht nur EU) → Datenschutzerklärung.
-- Mit terra wäre OpenAI ein zweiter Auftragsverarbeiter (eigener Vertrag, EU-Verarbeitung nur über deren Vertrieb, +10 %).
+- OpenAI (terra, nur für Spickzettel/Einseiter „sofort“) ist zweiter Auftragsverarbeiter: eigener Auftragsverarbeitungsvertrag, in die Datenschutzerklärung; API-Daten werden nicht zum Training genutzt; EU-Verarbeitung nur über den OpenAI-Vertrieb (+10 %).
 
 ## 8. Messen und nachsteuern (ab der Beta)
 
@@ -96,7 +97,7 @@ Je KI-Auftrag eine Zeile (Art, Modell, Token, Kosten, Credits, Dauer – kein In
 
 ## 9. Offen
 
-1. **terra ja oder nein** (Spickzettel sofort: ein Viertel der Kosten, aber zweiter Anbieter).
+1. **OpenAI einbinden:** Auftragsverarbeitungsvertrag abschließen, Datenschutzerklärung ergänzen, eigenen Server-Schlüssel anlegen (der Test-Schlüssel stand im Chat und wird gelöscht).
 2. **Was kostenlos ist, was Basis** (später).
 3. **Denkbudget für Haiku testen** (Anthropic-API-Schlüssel nötig, ~1 $; könnte die automatischen Kosten um ~⅓ senken).
 4. **Bauen:** Auftrags-Server mit Batch und Credit-Konto, App von Claude Code (nur Demo) auf den Server umstellen, Credits und „bis morgen früh“ in der Oberfläche, Messansichten. Dann 2–4 Wochen Beta.

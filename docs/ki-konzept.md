@@ -73,7 +73,7 @@ Eine zufällige Aufteilung (z. B. 20 % Sonnet, 80 % Haiku) mischt nur die Qualit
 | „Jetzt auswerten“ | **Sonnet 5.5 sofort** | ~25 s statt 4–8 min | ~5,6 |
 | Wochen-Einseiter | **Haiku 5.5 „xhigh“, voller Text, Batch** (~3 min, nachts egal) | an 20 Wochen 26 Siege : 13 Niederlagen, Fehler 12:10 → gleichwertig oder besser (Mathe 9/10, Softwaretechnik 3/8); Haiku „max“ 15 min und teurer; Sonnet „medium“ gleich gut, nicht billiger; aus Auswertungen 3/12 | ~1,5 (Sonnet 4,5) |
 | Lernzettel | **sofort:** Sonnet 5.5; **bis morgen früh:** Haiku 5.5 „xhigh“, Batch | Haiku: 5 Siege : 7 Niederlagen, aber ein Drittel der Fehler (6:19), deckt etwas weniger ab (6 Fälle, noch nicht unterscheidbar) | ~17–21 sofort / ~1,9 nachts |
-| Klausur-Spickzettel | **sofort:** Sonnet 5.5, voller Text; **bis morgen früh:** Haiku 5.5 „xhigh“, wenn das Material unter ~95 000 Token liegt (sonst Sonnet im Batch) | Haiku „xhigh“: 10 Siege : 0 Niederlagen, Fehler 2:5, aber ~13 min; über 100 000 Token kostet Haiku das Fünffache (dann so teuer wie Sonnet); Haiku „max“ über 25 min; aus Auswertungen 1/6 | ~37 sofort / ~3,5 nachts (Sonnet nachts ~18) |
+| Klausur-Spickzettel | **sofort:** OpenAI gpt-6.1-terra, Denken „xhigh“ (seit 02.12., ~9,6 ct$; vorher Sonnet ~37 ct$); **bis morgen früh:** Haiku 5.5 „xhigh“, wenn das Material unter ~95 000 Token liegt (sonst Sonnet im Batch) | Haiku „xhigh“: 10 Siege : 0 Niederlagen, Fehler 2:5, aber ~13 min; über 100 000 Token kostet Haiku das Fünffache (dann so teuer wie Sonnet); Haiku „max“ über 25 min; aus Auswertungen 1/6 | ~37 sofort / ~3,5 nachts (Sonnet nachts ~18) |
 
 Softwaretechnik (englische Folien) war im ersten Satz schwach für Haiku (3/10), im zweiten stark (8/10); zusammen 11/20 bei gleich vielen Fehlern (13:15). **Mistral** (EU) fällt durch: Medium 3.5 verlor alle 40 Urteile (83:24 Fehler), Large 4 (nach Freischaltung getestet, denkt vor der Antwort) war in 7 von 40 Urteilen gleich gut (Fehler 21:14 in der ersten Reihenfolge). Ein EU-Anbieter bringt also keine brauchbare Alternative. Ein Teil der Niederlagen kommt von einer Lücke des Richters (unten). Keine Sonderregel, aber im Betrieb beobachten.
 
@@ -147,7 +147,7 @@ terra zählt deutsches Material mit ~45 % weniger Token als Claude und denkt sta
 | Lernzettel | 3:9, Fehler 0:20 → dünner | 3:9, Fehler 3:18 → dünner | 17 → 3,7–6 ct$ |
 
 - terra macht kaum Fehler, schreibt bei mehrseitigen Lernzetteln aber weniger tief als Sonnet; dort bleibt Sonnet.
-- **Kandidat:** Spickzettel „sofort“ mit terra (Denken xhigh): fleißiger Studi 1,68 € statt 2,17 € im Monat, Klausurmonat 2,33 € statt 3,57 € (`costs.mjs`, Szenario R3). Ein zusätzlicher Einseiter „sofort“ mit terra: 2,4 ct$.
+- **Entschieden (02.12., Rayyan): terra kommt rein** für Spickzettel „sofort“, zusätzliche Einseiter „sofort“ und große Spickzettel „bis morgen früh“ (terra-Batch). Spickzettel „sofort“ mit terra (Denken xhigh): fleißiger Studi 1,68 € statt 2,17 € im Monat, Klausurmonat 2,33 € statt 3,57 € (`costs.mjs`, Szenario R3). Ein zusätzlicher Einseiter „sofort“ mit terra: 2,4 ct$.
 - **Preis dafür:** zweiter Anbieter (Auftragsverarbeitungsvertrag, Datenschutzerklärung, EU-Verarbeitung nur über OpenAI-Vertrieb +10 %, eigene Überwachung). Ohne terra bleibt der günstige Weg „bis morgen früh“ mit Haiku (Spickzettel 10:0, ~3,5 ct$).
 - Vorbehalt: 5 Spickzettel-Kurse sind wenig; vor dem Einsatz an mehr Kursen bestätigen.
 
