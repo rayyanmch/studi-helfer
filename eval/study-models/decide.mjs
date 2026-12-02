@@ -15,7 +15,7 @@ const rows = (v) => {
 };
 const base = rows('baseline');
 const haiku = rows(variant); // Kandidat (Name aus Gewohnheit)
-const PRICE = { 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5], 'claude-opus-5-5': [4, 20], 'mistral:mistral-large-4-0': [0.7, 2.1], 'mistral:mistral-medium-2604': [1.5, 7.5], 'mistral:mistral-medium-3-5': [1.5, 7.5], 'ovh:Qwen3.5-397B-A17B': [0.71, 4.25], 'anthropic:claude-haiku-5-5': [0.1, 0.5], 'openai:gpt-6.1-terra': [1, 5] };
+const PRICE = { 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5], 'claude-opus-5-5': [4, 20], 'mistral:mistral-large-4-0': [0.7, 2.1], 'mistral:mistral-medium-2604': [1.5, 7.5], 'mistral:mistral-medium-3-5': [1.5, 7.5], 'ovh:Qwen3.5-397B-A17B': [0.71, 4.25], 'anthropic:claude-haiku-5-5': [0.1, 0.5], 'openai:gpt-6.1-terra': [1, 5], 'openai:gpt-6-luna': [0.1, 0.5] };
 const priceOf = (m) => PRICE[m] || PRICE[Object.keys(PRICE).find((k) => String(m).startsWith(k))] || [0, 0];
 const usd = (m, u) => { const [i, o] = priceOf(m); return ((u.input_tokens + u.cache_creation_input_tokens * 1.25 + u.cache_read_input_tokens * 0.05) * i + u.output_tokens * o) / 1e6; };
 const stats = (rs, label) => {
