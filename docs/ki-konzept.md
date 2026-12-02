@@ -59,6 +59,8 @@ Von 178 Dateien in 7 Wochen (Rayyans 5 Module) sind nur ~60 % echter Lernstoff:
 
 Regel: automatisch nur die Arten mit „ja“ (Dokument-Art gibt es schon ohne KI, `web/src/lib/doctype.ts`), höchstens 100 Dateien im Monat. Alles andere auf Klick. Spart ~40 % gegenüber „alles auswerten“. Zweite Bremse (Vorschlag): automatisch nur für Module, in denen der Studi in den letzten 3 Wochen gelernt hat; für neue Nutzer die ersten 2 Wochen alle Module.
 
+**Ältere Wochen erst beim ersten Öffnen** (02.12., kostet keine Qualität): Automatisch ausgewertet wird nur, was in der laufenden und der letzten Vorlesungswoche neu dazukommt. Alles Ältere (z. B. beim ersten Einrichten mitten im Semester, oder Wochen, die man nie anschaut) wird erst ausgewertet, wenn man die Woche oder Datei öffnet bzw. eine Woche zum Lernen auswählt – im Batch (meist < 1 h) oder mit „Vorziehen“. Spart vor allem bei wenig aktiven Nutzern und beim Start mitten im Semester (dort sonst 50–100 Dateien auf einmal).
+
 ## 4. Modellwahl: feste Regeln statt Zufallsmischung
 
 Eine zufällige Aufteilung (z. B. 20 % Sonnet, 80 % Haiku) mischt nur die Qualität. Was wirkt, ist eine **feste Regel je Aufgabe und Dateiart**. Jede Regel ist eine Zeile in der Server-Konfiguration und steht bei jedem Auftrag im Feld `route` (Abschnitt 8).

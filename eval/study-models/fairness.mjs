@@ -35,6 +35,10 @@ for (const [v, name] of [['v1', 'Haiku medium'], ['v5', 'Haiku high'], ['v6', 'H
 }
 line('  Mistral Medium 3.5 – alle', fileVerdicts(['study-models'], 'v2', () => true));
 line('  Mistral Large 4 – alle', fileVerdicts(['study-models'], 'v7', () => true));
+line('  OpenAI gpt-6-luna – Vorlesung u. a.', fileVerdicts(['study-models'], 'v8', lect));
+line('  OpenAI gpt-6-luna – Übungsblätter', fileVerdicts(['study-models'], 'v8', help));
+line('  OpenAI gpt-6.1-terra – Vorlesung u. a.', fileVerdicts(['study-models'], 'v9', lect));
+line('  OpenAI gpt-6.1-terra – Übungsblätter', fileVerdicts(['study-models'], 'v9', help));
 console.log('\nWochen-Einseiter gegen Sonnet 5.5 (high):');
 for (const [v, name] of [['v2', 'Haiku high'], ['v4', 'Haiku xhigh'], ['v3', 'Sonnet aus Auswertungen'], ['v5', 'Sonnet medium'], ['v6', 'Sonnet low'], ['v7', 'OpenAI gpt-6.1-terra']]) line(`  ${name}`, sheetVerdicts('sheet-models', v));
 console.log('\nKlausur-Spickzettel gegen Sonnet 5.5 (high, voller Text):');
