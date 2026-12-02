@@ -41,3 +41,7 @@ console.log('\nKlausur-Spickzettel gegen Sonnet 5.5 (high, voller Text):');
 for (const [v, name] of [['v2', 'Sonnet aus Auswertungen'], ['v3', 'Sonnet medium'], ['v4', 'Sonnet low'], ['v5', 'Haiku xhigh'], ['v6', 'OpenAI gpt-6.1-terra'], ['v7', 'OpenAI terra, Denken xhigh']]) line(`  ${name}`, sheetVerdicts('exam-full', v));
 console.log('\nLernzettel gegen Sonnet 5.5 (high):');
 for (const [v, name] of [['v1', 'Sonnet medium'], ['v2', 'Sonnet low'], ['v3', 'Haiku xhigh'], ['v4', 'OpenAI gpt-6.1-terra'], ['v5', 'OpenAI terra, Denken xhigh']]) line(`  ${name}`, sheetVerdicts('study-sheets', v));
+console.log('\nLernzettel über 3–5 Wochen (12–16 Seiten) gegen Sonnet 5.5, voller Text:');
+for (const [v, name] of [['v1', 'OpenAI gpt-6.1-terra'], ['v2', 'Haiku xhigh (nachts)']]) line(`  ${name}`, sheetVerdicts('multi-sheets', v));
+console.log('\nLernzettel über das ganze Semester (über 220 000 Zeichen) gegen Sonnet 5.5 mit vollem Text:');
+for (const [v, name] of [['v1', 'Sonnet aus Auswertungen (App heute)'], ['v2', 'OpenAI gpt-6.1-terra, voller Text']]) line(`  ${name}`, sheetVerdicts('semester-sheets', v));

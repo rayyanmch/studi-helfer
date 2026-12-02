@@ -57,6 +57,8 @@ const flow = opt('--flow', '.claude/hillclimb/sheet-models');
 const variant = opt('--variant', 'baseline');
 const conc = +opt('--concurrency', cmd === 'judge' ? 2 : 3);
 const SOURCE = opt('--source', 'full'); // full = Volltext wie bei Einseitern; analyses = gespeicherte Auswertungen
+const MAX_CHARS = +opt('--max-chars', String(SHEET_CHARS)); // Volltext-Grenze (App: 220 000); höher = „ganzer Text“ testen
+const FILL = argv.includes('--fill-analyses'); // fehlende Auswertungen wie die App erzeugen (Sonnet), Zwischenspeicher im Flow-Ordner
 const cases = JSON.parse(readFileSync(join(flow, 'cases.json'), 'utf8'));
 const readRows = (p) => (existsSync(p) ? readFileSync(p, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 
@@ -86,20 +88,33 @@ async function weekSource(c) {
     }
   }
   const total = all.reduce((s, t) => s + t.text.length, 0);
-  const src = { input: parts.join('\n\n'), candidates: candidates.slice(0, 30).join('; '), chars: total };
+  const pdfPages = all.reduce((s, t) => s + (t.text.match(/--- Page \d+ ---/g) || []).length, 0);
+  const src = { input: parts.join('\n\n'), candidates: candidates.slice(0, 30).join('; '), chars: total, pdfPages };
   texts.set(c.id, src);
   return src;
 }
 
 // Wie study.js sourceText(): je Datei Zusammenfassung, Kernpunkte und Begriffe aus der gespeicherten Auswertung
-function analysesSource(c) {
+async function analysesSource(c) {
   const hashes = JSON.parse(readFileSync(join(DATA, 'study/hashes.json'), 'utf8'));
   const analyses = JSON.parse(readFileSync(join(DATA, 'study/analyses.json'), 'utf8'));
+  const cachePath = join(flow, 'analyses-cache.json');
+  const cache = existsSync(cachePath) ? JSON.parse(readFileSync(cachePath, 'utf8')) : {};
   const parts = [];
-  for (const [i, [rel]] of c.files.entries()) {
+  for (const [i, [rel, type]] of c.files.entries()) {
     const h = hashes[join(UNI, rel)];
-    const a = analyses[h?.hash ?? h];
-    if (!a) throw new Error(`Fall ${c.id}: keine Auswertung für ${basename(rel)}`);
+    let a = analyses[h?.hash ?? h] || cache[rel];
+    if (!a && FILL) {
+      // wie study.js analyzeOne: Datei-Auswertung mit dem App-Standardmodell (Sonnet), nur im Test-Zwischenspeicher
+      const text = await study.fileText(false, join(UNI, rel), FILE_CHARS);
+      if (!text.ok) throw new Error(`Datei nicht lesbar: ${basename(rel)}`);
+      const req = study.buildFileRequest({ name: basename(rel), moduleName: c.module, text, help: type === 'sheet', math: c.math });
+      const r = await study.askClaude({ ...req, timeoutMs: 900_000 });
+      if (!r.ok) throw new Error(`Auswertung fehlgeschlagen: ${basename(rel)} (${r.code})`);
+      a = r.data; cache[rel] = a; writeFileSync(cachePath, JSON.stringify(cache));
+      console.error(`    Auswertung erzeugt: ${basename(rel)}`);
+    }
+    if (!a) throw new Error(`Fall ${c.id}: keine Auswertung für ${basename(rel)} (--fill-analyses)`);
     parts.push(`=== F${i + 1}: ${basename(rel)} ===\nSummary: ${a.summary}\nKey points:\n${(a.keyPoints || []).map((k) => `- ${k.text} (p. ${k.page})`).join('\n')}\nTerms:\n${(a.terms || []).map((x) => `- ${x.term}: ${x.definition} (p. ${x.page})`).join('\n')}`);
   }
   const input = parts.join('\n\n');
@@ -109,10 +124,10 @@ function analysesSource(c) {
 async function buildRequest(c) {
   const length = c.length || 'short';
   let src;
-  if (c.source === 'analyses' || SOURCE === 'analyses') src = analysesSource(c);
+  if (c.source === 'analyses' || SOURCE === 'analyses') src = await analysesSource(c);
   else {
     src = await weekSource(c);
-    if (src.chars > SHEET_CHARS) throw new Error(`Fall ${c.id}: ${src.chars} Zeichen > ${SHEET_CHARS} (die App nähme dann die Auswertungen: --source analyses)`);
+    if (src.chars > MAX_CHARS) throw new Error(`Fall ${c.id}: ${src.chars} Zeichen > ${MAX_CHARS} (die App nähme dann die Auswertungen: --source analyses, oder --max-chars)`);
   }
   const isStudy = length === 'study';
   const inc = sheetLib.cleanInclude(isStudy ? (c.math ? INCLUDE.understand : INCLUDE.guide) : c.math ? INCLUDE.math : INCLUDE.plain, c.math);
@@ -121,7 +136,7 @@ async function buildRequest(c) {
   const system = study.buildFileRequest({ name: 'x', moduleName: c.module, text: { text: '' } }).system;
   const prompt = (c.math ? sheetLib.mathPrompt : sheetLib.prompt)({
     moduleName: c.module, count: c.files.length, include: inc, length, focus: null, context: c.context || `Woche ${c.week}`,
-    subject: c.subject, candidates: src.candidates, tone: 'focused', pages: isStudy ? c.pages || 5 : null, legend,
+    subject: c.subject, candidates: src.candidates, tone: 'focused', pages: isStudy ? (c.pages === 'auto' ? Math.max(2, Math.min(16, Math.round((src.pdfPages ?? (await weekSource(c)).pdfPages) / 9))) : c.pages || 5) : null, legend,
   });
   return { system, prompt, input: src.input, schema: c.math ? sheetLib.MATH_SCHEMA : sheetLib.SCHEMA, src, length };
 }
@@ -212,6 +227,7 @@ async function judge() {
       const src = await weekSource(c);
       const exam = (c.length || 'short') === 'exam';
       const isStudy = c.length === 'study';
+      const limit = exam || isStudy ? EXAM_JUDGE_CHARS : JUDGE_CHARS;
       const cand = readFileSync(join(vdir, 'out', `${c.id}.json`), 'utf8');
       const ref = readFileSync(join(flow, 'baseline', 'out', `${c.id}.json`), 'utf8');
       const aIsVariant = swap ? !variantIsA(c.id) : variantIsA(c.id);
@@ -219,8 +235,8 @@ async function judge() {
       const res = await retry(async () => {
         const r = await study.askClaude({
           model: JUDGE_MODEL, system: judgeSystem(exam, isStudy), schema: JUDGE_SCHEMA, timeoutMs: 1_800_000,
-          prompt: `Course: ${c.module}${c.math ? ' (mathematics, formulas in LaTeX)' : ''}, ${exam ? c.context || 'all weeks so far' : `week ${c.week}`}. The input has three blocks: <files> (the course files with page markers, F1…Fn${src.chars > (exam ? EXAM_JUDGE_CHARS : JUDGE_CHARS) ? ', cut at the end' : ''}), <candidate_A> and <candidate_B> (JSON of the ${exam ? 'exam cheat sheet' : isStudy ? 'study sheet' : 'one-pager'}). Count factual errors carefully against the files, then compare.`,
-          input: `<files>\n${src.input.slice(0, exam ? EXAM_JUDGE_CHARS : JUDGE_CHARS)}\n</files>\n<candidate_A>\n${A}\n</candidate_A>\n<candidate_B>\n${B}\n</candidate_B>`,
+          prompt: `Course: ${c.module}${c.math ? ' (mathematics, formulas in LaTeX)' : ''}, ${exam ? c.context || 'all weeks so far' : `week ${c.week}`}. The input has three blocks: <files> (the course files with page markers, F1…Fn${src.chars > limit ? ', cut at the end' : ''}), <candidate_A> and <candidate_B> (JSON of the ${exam ? 'exam cheat sheet' : isStudy ? 'study sheet' : 'one-pager'}). Count factual errors carefully against the files, then compare.`,
+          input: `<files>\n${src.input.slice(0, limit)}\n</files>\n<candidate_A>\n${A}\n</candidate_A>\n<candidate_B>\n${B}\n</candidate_B>`,
         });
         if (!r.ok) throw new Error(`judge ${r.code}: ${r.message}`);
         return r;
