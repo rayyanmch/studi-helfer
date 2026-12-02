@@ -1,0 +1,102 @@
+# KI in Ordo – alles Wichtige auf einen Blick
+
+Stand 2026-12-02. Details und Belege: `docs/ki-konzept.md` (Technik, Modelle, Tests) und `docs/abo-modelle.md` (Abos, Credits, Messplan). Beträge in ct$ = US-Cent (so rechnet Anthropic), Monatswerte in €. Noch nichts davon ist gebaut außer der Grenze für Lernzettel.
+
+## 1. Was die KI macht
+
+**Automatisch (keine Credits):**
+- Jede neue Vorlesungsdatei, Selbstlerneinheit, jeder Begleittext → Zusammenfassung, Kernpunkte, Begriffe, Formeln, Karteikarten.
+- Jedes neue Übungsblatt → Lernhilfe (je Aufgabe Thema, Methode, Hinweis ohne Lösung, wo nachlesen).
+- Jede Woche je Modul ein Einseiter (nur Plus).
+
+**Auf Klick (kostet Credits, nur Plus):** Lernzettel (1 Woche bis ganzes Semester), Klausur-Spickzettel, zusätzlicher Einseiter, „Jetzt auswerten“.
+
+## 2. Wie es abläuft
+
+1. Ordo holt neue Dateien aus ILIAS und liest den Text **auf dem Gerät** (Passwort und Dateien verlassen es nie, nur Text).
+2. Die App legt beim Ordo-Server (Supabase) einen **Auftrag** an.
+3. Der Server wählt nach festen Regeln das Modell und schickt den Auftrag
+   - **im Batch** (halber Preis, meist < 1 h fertig, spätestens 24 h), wenn niemand wartet,
+   - **sofort**, wenn der Studi wartet.
+4. Ergebnis kommt ins Konto und per Abgleich auf Mac und iPad.
+
+Aufträge statt direkter Anfragen, weil Supabase Anfragen nach 150 s (bezahlt: 400 s) abbricht und Haiku auf höchstem Aufwand 4–8 min braucht.
+
+## 3. Welches Modell macht was (alles in Blindtests gemessen)
+
+| Aufgabe | Modell | Kosten je Stück | Warum |
+|---|---|---|---|
+| Vorlesung u. a. auswerten | **Haiku 5.5 „max“**, Batch | ~1,6 ct$ | besser als Sonnet (86 % Siege, ein Viertel der Fehler), 40 % billiger |
+| Übungsblatt-Hilfe | **Haiku 5.5 „xhigh“**, Batch | ~0,8 ct$ | gleichwertig (75 % Siege, weniger Fehler) |
+| Wochen-Einseiter (nachts) | **Haiku 5.5 „xhigh“**, Batch | ~1,5 ct$ | gleichwertig (26:13), ein Drittel von Sonnet |
+| „Jetzt auswerten“ | Sonnet 5.5 sofort (25 s) | ~5,6 ct$ | schnell; billiger: „Vorziehen“ mit Haiku (4–8 min, ~3,3 ct$) |
+| Lernzettel sofort | **Sonnet 5.5**, voller Text | 1 Woche ~17 · 3–5 Wochen ~45 · Semester ~76 ct$ | einzige Wahl mit genug Tiefe |
+| Lernzettel bis morgen früh | 1 Woche: Haiku „xhigh“; größer: Sonnet im Batch | ~2 ct$ bzw. halber Sonnet-Preis | Haiku über 100 000 Token fünffach teuer |
+| Spickzettel sofort | Sonnet 5.5 **oder** OpenAI terra (Denken „xhigh“) | ~37 ct$ bzw. ~9,6 ct$ | terra gleichwertig (6:4, weniger Fehler) – Entscheidung offen |
+| Spickzettel bis morgen früh | Haiku „xhigh“ (kleinere Kurse), sonst Sonnet-/terra-Batch | ~3,5 ct$ bzw. ~18 / ~4,8 ct$ | Haiku 10:0 gegen Sonnet |
+
+**Verworfen (getestet):** Mistral (Medium und Large 4), OpenAI für Datei-Auswertungen (zu dünn), Blätter aus den gespeicherten Auswertungen (deutlich schlechter), weniger Aufwand bei Sonnet (spart nichts), Haiku auf kleinen Stufen für Vorlesungen.
+
+**Bewertungsregel:** Ein Kandidat ist gleichwertig, wenn er mindestens die Hälfte der entschiedenen Urteile gegen Sonnet gewinnt und höchstens ~15 % mehr Fehler macht. Richter: Opus 5.5, blind, in beiden Reihenfolgen, echte Dateien aus 5 Modulen.
+
+## 4. Die Abos
+
+| | **Basis 2,99 €/Monat** | **Plus 8,99 €/Monat** |
+|---|---|---|
+| Karteikarten, Zusammenfassungen, Glossar, Übungsblatt-Hilfen | ✓ automatisch, bis 80 Dateien/Monat | ✓ bis 100 |
+| Wochen-Einseiter | – | ✓ bis 6 Module (solange gelesen) |
+| Credits für Lernzettel, Spickzettel, „Jetzt“ | – (optional 5/Woche) | **40 pro Woche**, Reserve bis 80; Klausurmodus **60 pro Woche** |
+| Netto für uns (nach 19 % USt und 15 % Apple) | 2,14 € | 6,42 € |
+
+Dazu: Credit-Paket 50 für 1,99 €; gekaufte Credits verfallen nie. Was ohne Abo kostenlos ist (ILIAS-Abruf, Fristen, Kalender, Mail, Mensa …), klären wir noch.
+
+**Credits:** 1 Credit = höchstens 2 ct$ Kosten. Preis steht immer **vorher** an der Aktion; „bis morgen früh“ daneben ist viel billiger; Fehlschläge kosten nichts.
+
+| Aktion | Credits sofort / bis morgen früh |
+|---|---|
+| Lernzettel 1 Woche | 9 / 1 |
+| Lernzettel 3–5 Wochen | ~23 / ~12 |
+| Lernzettel ganzes Semester | ~38 / ~19 |
+| Klausur-Spickzettel | 19 (mit terra 5) / 2 (großer Kurs 9, mit terra 3) |
+| Einseiter extra | 5 / 1 |
+| „Jetzt auswerten“ / „Vorziehen“ | 3 / 2 |
+
+40 Credits/Woche ≈ 2 Spickzettel oder 4 Wochen-Lernzettel sofort oder 20 Spickzettel „bis morgen früh“. Ein fleißiger Studi braucht ~13/Woche, im Klausurmonat ~30.
+
+## 5. Was es kostet und was bleibt (je Plus-Nutzer und Monat)
+
+| | ohne terra | mit terra |
+|---|---|---|
+| Durchschnitt (1 Lernzettel + 1 Spickzettel sofort) | KI ~1,44 € → Rest ~4,98 € | KI ~1,18 € → Rest ~5,24 € |
+| fleißig (2 + 2 sofort) | ~2,10 € → ~4,32 € | ~1,60 € → ~4,82 € |
+| fleißig im Klausurmonat (4 + 5) | ~3,43 € → ~2,99 € | ~2,18 € → ~4,24 € |
+| Maximum (alle Credits, 100 Dateien, 6 Module) | ~5,01 € → ~1,41 € | ~4,85–5,01 € → ~1,41–1,57 € |
+| Maximum Klausurmonat (60/Woche + volle Reserve) | ~5,76 € → ~0,66 € | ~5,76 € → ~0,66 € |
+
+Basis: typisch ~0,8 € KI (Rest ~1,30 €), höchstens ~1,2 € (Rest ~0,95 €). Über ein Semester bleiben im Schnitt **~14–15 € je Abonnent**.
+
+**Woher die Kosten kommen:** Teuer ist das **Schreiben** (Ausgabe kostet 5× so viel wie Eingabe), vor allem das „Nachdenken“ der Modelle. Deshalb sparen Batch (−50 %) und das richtige Modell je Aufgabe viel, kürzere Eingaben dagegen wenig.
+
+## 6. Deckel und Sparregeln
+
+- Automatisch höchstens 80 (Basis) bzw. 100 (Plus) Dateien im Monat; darüber auf Tippen, höchstens 50 mehr.
+- Automatisch nur Lernstoff (keine Orga, Literaturlisten, Lösungen, Mitschriften ohne Text).
+- **Ältere Wochen erst beim ersten Öffnen**, Module ohne Nutzung pausieren (smarte Automatik).
+- Credits deckeln alles auf Klick, also ist jeder Monat sicher im Plus.
+
+## 7. Datenschutz (kurz, keine Rechtsberatung)
+
+- Nur der Text der Datei geht raus, nie Passwort, Datei oder Mails.
+- Anthropic: kein Training mit Kundendaten, Löschung nach spätestens 30 Tagen, Auftragsverarbeitungsvertrag mit EU-Standardvertragsklauseln, Verarbeitung „global“ (nicht nur EU) → Datenschutzerklärung.
+- Mit terra wäre OpenAI ein zweiter Auftragsverarbeiter (eigener Vertrag, EU-Verarbeitung nur über deren Vertrieb, +10 %).
+
+## 8. Messen und nachsteuern (ab der Beta)
+
+Je KI-Auftrag eine Zeile (Art, Modell, Token, Kosten, Credits, Dauer – kein Inhalt) und je Konto ein Credit-Konto. Jeden Montag im Dashboard: verbrauchte Credits je Woche (Median, oberste 10 %), Anteil, der vor Sonntag bei 0 ist, Kosten je Credit und Aktion, Rest je Plus-Nutzer, Anteil „sofort“ vs. „bis morgen früh“, Paketkäufe, Daumen runter. Danach Budget und Preise nachstellen, Änderungen vorher ankündigen.
+
+## 9. Offen
+
+1. **terra ja oder nein** (Spickzettel sofort: ein Viertel der Kosten, aber zweiter Anbieter).
+2. **Was kostenlos ist, was Basis** (später).
+3. **Denkbudget für Haiku testen** (Anthropic-API-Schlüssel nötig, ~1 $; könnte die automatischen Kosten um ~⅓ senken).
+4. **Bauen:** Auftrags-Server mit Batch und Credit-Konto, App von Claude Code (nur Demo) auf den Server umstellen, Credits und „bis morgen früh“ in der Oberfläche, Messansichten. Dann 2–4 Wochen Beta.

@@ -30,7 +30,9 @@ const TITLE_MODEL = process.env.STUDI_TITLE_MODEL || "haiku"; // kleine Aufgabe 
 const MODEL = process.env.STUDI_STUDY_MODEL || "sonnet";
 const PARALLEL = 2; // gleichzeitige Auswertungen (Abo-Limits schonen)
 const FILE_CHARS = 150_000; // ≈ 40k Tokens pro Datei
-const SHEET_CHARS = 220_000; // Lernzettel: darüber nur die gespeicherten Auswertungen statt Volltext
+// Lernzettel/Spickzettel immer aus dem Volltext (Blindtest 02.12.: aus den gespeicherten Auswertungen deutlich schlechter,
+// spart nur ~1/3). ~350 000 Zeichen ≈ 190 000 Token passen auch über Claude Code; der spätere Server (Sonnet, 1 Mio. Token) kann mehr.
+const SHEET_CHARS = 350_000;
 const LEITNER_DAYS = [0, 0, 1, 3, 7, 14]; // Fach 1–5 → Tage bis zur nächsten Abfrage (Fach 1 = heute nochmal)
 const SUPPORTED = /\.(pdf|txt|md|tex)$/i;
 
@@ -572,7 +574,7 @@ function createStudy({ packaged, broadcast, ...deps }) {
   let sheetProgress = null; // { startedAt, step }
 
   async function sourceText(files, moduleName) {
-    // Volltext, solange er in den Rahmen passt; sonst die gespeicherten Auswertungen (dann ggf. erst auswerten)
+    // Immer Volltext; ist es zu viel, lieber weniger Wochen/Dateien wählen lassen als aus Auswertungen bauen
     const texts = [];
     let total = 0;
     for (const p of files) {
@@ -594,21 +596,8 @@ function createStudy({ packaged, broadcast, ...deps }) {
       });
       return parts.length ? { ok: true, input: parts.join("\n\n"), candidates: candidates.slice(0, 30).join("; ") } : texts[0];
     }
-    const hashes = readJson(HASHES, {});
-    const parts = [];
-    for (const [i, p] of files.entries()) {
-      let a = readJson(ANALYSES, {})[hashOf(p, hashes)];
-      if (!a) {
-        const res = await analyzeOne(p, moduleName);
-        if (!res.ok) continue;
-        a = readJson(ANALYSES, {})[hashOf(p, hashes)];
-      }
-      parts.push(
-        `=== F${i + 1}: ${path.basename(p)} ===\nSummary: ${a.summary}\nKey points:\n${a.keyPoints.map((k) => `- ${k.text} (p. ${k.page})`).join("\n")}\nTerms:\n${a.terms.map((t) => `- ${t.term}: ${t.definition} (p. ${t.page})`).join("\n")}`,
-      );
-    }
-    writeJson(HASHES, hashes);
-    return parts.length ? { ok: true, input: parts.join("\n\n") } : fail("ai_error", "These files couldn't be read.");
+    if (!texts.some((x) => x.ok)) return texts[0] || fail("ai_error", "These files couldn't be read.");
+    return fail("too_much", `That's too much material for one sheet (about ${Math.round(total / 1000)}k characters of text). Choose fewer weeks or files.`);
   }
 
   async function createSheet({ moduleId, moduleName, paths, focus, include, length, accent, context, math, subject, weeks, kind, tone, pages, fileInfo }) {
