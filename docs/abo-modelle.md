@@ -78,6 +78,39 @@ Alles Automatische (Karteikarten, Zusammenfassungen, Übungsblatt-Hilfen, Wochen
 - Wochenbalken nur im Lernbereich („Diese Woche noch 28 Credits · neu am Montag“), kein Zähler auf jeder Seite; Hinweis erst bei unter 20 %.
 - Werte nie still ändern; Änderungen ankündigen.
 
+**Mit terra + 40 Credits pro Woche (höchstens 80) – was uns bleibt** (Plus 6,42 € netto; ein Credit kostet uns tatsächlich 1,2–1,9 ct$, gerechnet ist vorsichtig mit bis zu 2 ct$):
+
+| | KI-Kosten | Rest für uns |
+|---|---|---|
+| Durchschnitt (mäßig: 1 Lernzettel + 1 Spickzettel sofort) | ~1,18 € | ~5,24 € |
+| fleißig (2 + 2 sofort) | ~1,60 € | ~4,82 € |
+| fleißig im Klausurmonat (4 + 5) | ~2,18 € | ~4,24 € |
+| Maximum Vorlesungsmonat (alle Credits, 100 Dateien, 6 Module) | ~4,85–5,01 € | ~1,41–1,57 € |
+| Maximum Klausurmonat (60/Woche + volle Reserve) | ~5,76 € | ~0,66 € |
+
+Der Deckel ist das Wochenbudget, nicht das Modell: terra macht Aktionen für den Nutzer billiger (mehr pro Credit), am Höchstwert ändert es wenig.
+
+### Messen und nachsteuern (ab der Beta)
+
+Daten, die für die Abrechnung ohnehin nötig sind (kein Inhalt, keine Datei, nur Zahlen je Konto), in zwei Server-Tabellen:
+- `ai_jobs` (siehe `docs/ki-konzept.md` Abschnitt 8): je KI-Auftrag Art, Weg (sofort/nachts), Modell, Token, Kosten, **berechnete Credits**, Dauer, Status.
+- `credit_ledger`: je Konto und Woche gutgeschrieben, verbraucht, Reserve, gekauft.
+
+Wöchentliche Ansichten im Supabase-Dashboard (wie bei der Statistik, `docs/telemetry.md`), nur Summen und Verteilungen:
+
+| Kennzahl | Wozu | Stellschraube |
+|---|---|---|
+| Verbrauchte Credits je Woche: Median, 90. und 99. Perzentil | Ist das Budget zu knapp oder zu großzügig? | 90. Perzentil < 20 → Budget reicht dicke (bleibt als Werbeargument); > 35 → erhöhen |
+| Anteil Plus-Nutzer, die vor Sonntag bei 0 sind | Frustgefahr | > 10 % → mehr Credits oder Nacht-Variante billiger |
+| Tatsächliche Kosten je Credit, je Aktion | Stimmen die Credit-Preise? | weit unter 2 ct$ → Aktion billiger machen oder Budget erhöhen; darüber → teurer |
+| Rest je Plus-Nutzer im Monat (Kosten aus `ai_jobs`, Einnahmen aus App-Store-Benachrichtigungen) | Lohnt es sich? | Schnitt < 2 € oder Höchstwert < 0 → Budget/Preise anpassen |
+| Anteil „sofort“ vs. „bis morgen früh“ und Wartezeit der Nacht-Variante (p50/p90) | Wird die billige Variante angenommen und kommt sie rechtzeitig? | p90 > 2 h → Batch öfter abschicken |
+| Credit-Pakete: Käufe je 100 Plus-Nutzer | Zahlungsbereitschaft für mehr | viele Käufe → größeres Paket oder Pro-Stufe |
+| Daumen runter und „gleiches Material neu erzeugt“ je Aktion und Modell | Qualität | steigt bei einem Modell → Regel ändern |
+| Klausurmodus: Verbrauch in den 4 Wochen vor Klausuren | Reichen 60? | wie oben |
+
+Ablauf: 2–4 Wochen Beta mit echten Nutzern, jeden Montag die Ansichten ansehen, erst danach Budget und Credit-Preise festlegen. Änderungen immer vorher ankündigen, nie still. Für Funktionsnutzung ohne Abrechnungsbezug gilt weiter die freiwillige Statistik (Opt-in, `docs/telemetry.md`). Aufbewahrung von `ai_jobs`/`credit_ledger` vor dem Start rechtlich klären (Abrechnung vs. Datensparsamkeit).
+
 **Gegenüber der unsichtbaren Grenze (Fair Use):** Credits deckeln exakt und lassen jeden selbst mischen (viele billige Nacht-Blätter oder wenige teure sofort). Dafür sieht man eine Zahl, und die Forschung zeigt, dass sichtbare Zähler die Nutzung etwas bremsen. Die wöchentliche Erneuerung, der Preis vorab und die billige Nacht-Variante dämpfen das.
 
 ## Was die Recherche zeigt (kurz)
