@@ -17,7 +17,8 @@ const net = (priceEur) => (priceEur / 1.19) * 0.85;
 
 // Kosten je Aktion in ct$ (gemessen)
 const C = { lecture: 1.62, sheet: 0.81, week: 1.45, lzNow: 21, lzNight: 10.5, szNow: 40, szNight: 20 }; // Einseiter: Haiku xhigh im Batch (vorher Sonnet 4,52)
-if (argv.includes('--haiku-night')) { C.lzNight = 1.9; C.szNight = 5; } // „bis morgen früh“ mit Haiku xhigh im Batch (Spickzettel: Mittel aus <100k und >100k Token)
+if (argv.includes('--haiku-night')) { C.lzNight = 1.9; C.szNight = 5; }
+if (argv.includes('--terra')) { C.szNow = 9.55; C.szNight = 4.15; } // Spickzettel sofort mit OpenAI terra (xhigh); nachts Haiku (<100k) bzw. terra-Batch (>100k) // „bis morgen früh“ mit Haiku xhigh im Batch (Spickzettel: Mittel aus <100k und >100k Token)
 
 // Semester: 4 Vorlesungsmonate, 1 Klausurmonat, 1 Pause
 const MONTHS = ['lecture', 'lecture', 'lecture', 'lecture', 'exam', 'break'];

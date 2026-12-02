@@ -139,6 +139,18 @@ terra zählt deutsches Material mit ~45 % weniger Token als Claude und denkt sta
 - **Preis dafür:** zweiter Anbieter (Auftragsverarbeitungsvertrag, Datenschutzerklärung, EU-Verarbeitung nur über OpenAI-Vertrieb +10 %, eigene Überwachung). Ohne terra bleibt der günstige Weg „bis morgen früh“ mit Haiku (Spickzettel 10:0, ~3,5 ct$).
 - Vorbehalt: 5 Spickzettel-Kurse sind wenig; vor dem Einsatz an mehr Kursen bestätigen.
 
+**Mit oder ohne terra – KI-Kosten je Studi und Monat** (Plus-Regeln: 8 sofort, Rest „bis morgen früh“; Plus 8,99 € = 6,42 € netto):
+
+| | ohne terra | mit terra |
+|---|---|---|
+| Durchschnitt (mäßig) | 1,47 € | 1,22 € |
+| fleißig | 2,17 € | 1,68 € |
+| fleißig im Klausurmonat | 3,33 € | 2,28 € |
+| Maximum (100 Dateien, 6 Module, 8 Spickzettel sofort + 22 nachts) | 6,72 € (−0,30 €) | 3,37 € (+3,05 €) |
+| Rest je Abonnent und Semester (Basis 2,99 / Plus 8,99, Simulation) | 14,02 € | 15,04 € |
+
+Nachts laufen große Spickzettel (> 100 000 Token) ohne terra mit Sonnet im Batch (18 ct$), mit terra im terra-Batch (4,8 ct$); kleine immer mit Haiku (3,5 ct$).
+
 ## 6. Wartezeiten
 
 | Was | Wie lange | Wartet der Studi? |
