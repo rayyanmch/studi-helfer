@@ -34,7 +34,7 @@ for (const [v, name] of [['v1', 'Haiku medium'], ['v5', 'Haiku high'], ['v6', 'H
   line(`  ${name} – Übungsblätter`, fileVerdicts(both, v, help));
 }
 // Denkbudget (Task budget) über die API, 02.12.: zum Vergleich Haiku max auf denselben Dateien
-for (const [v, name] of [['v4', 'Haiku max (gleiche Dateien)'], ['v10', 'Haiku max, Budget 30k'], ['v11', 'Haiku max, Budget 20k']]) {
+for (const [v, name] of [['v4', 'Haiku max (gleiche Dateien)'], ['v12', 'Haiku max, Budget 45k'], ['v10', 'Haiku max, Budget 30k'], ['v11', 'Haiku max, Budget 20k']]) {
   line(`  ${name} – Vorlesung u. a.`, fileVerdicts(['study-models'], v, lect));
   line(`  ${name} – Übungsblätter`, fileVerdicts(['study-models'], v, help));
 }
