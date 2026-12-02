@@ -62,19 +62,22 @@ Dazu: Credit-Paket 50 für 1,99 €; gekaufte Credits verfallen nie. Was ohne Ab
 | Einseiter extra | 2 / 1 |
 | „Jetzt auswerten“ / „Vorziehen“ | 3 / 2 |
 
-40 Credits/Woche ≈ 8 Spickzettel oder 4 Wochen-Lernzettel sofort oder 20 Spickzettel „bis morgen früh“. Ein fleißiger Studi braucht ~13/Woche, im Klausurmonat ~30.
+40 Credits/Woche ≈ 8 Spickzettel oder 4 Wochen-Lernzettel sofort oder 20 Spickzettel „bis morgen früh“. Ein fleißiger Studi braucht ~7/Woche, im Klausurmonat ~18.
 
 ## 5. Was es kostet und was bleibt (je Plus-Nutzer und Monat)
 
-| | ohne terra (zum Vergleich) | **mit terra (unser Plan)** |
-|---|---|---|
-| Durchschnitt (1 Lernzettel + 1 Spickzettel sofort) | KI ~1,44 € → Rest ~4,98 € | KI ~1,18 € → Rest ~5,24 € |
-| fleißig (2 + 2 sofort) | ~2,10 € → ~4,32 € | ~1,60 € → ~4,82 € |
-| fleißig im Klausurmonat (4 + 5) | ~3,43 € → ~2,99 € | ~2,18 € → ~4,24 € |
-| Maximum (alle Credits, 100 Dateien, 6 Module) | ~5,01 € → ~1,41 € | ~4,85–5,01 € → ~1,41–1,57 € |
-| Maximum Klausurmonat (60/Woche + volle Reserve) | ~5,76 € → ~0,66 € | ~5,76 € → ~0,66 € |
+Ausführlich mit allen Profilen, Semester, Fixkosten und Hochrechnung: **`docs/ki-kosten.md`**.
 
-Basis: typisch ~0,8 € KI (Rest ~1,30 €), höchstens ~1,2 € (Rest ~0,95 €). Über ein Semester bleiben im Schnitt **~14–15 € je Abonnent**.
+| | KI | bleibt (von 6,42 €) |
+|---|---|---|
+| Durchschnitt (1 Lernzettel + 1 Spickzettel sofort) | ~1,18 € | ~5,24 € |
+| fleißig (2 + 2 sofort, 1× „Jetzt“, alle 5 Einseiter) | ~1,65 € | ~4,77 € |
+| fleißig im Klausurmonat (kaum neue Dateien, 4 Lernzettel, 5 Spickzettel) | ~1,61 € | ~4,81 € |
+| sehr fleißig (6 Module, viel auf Klick) | ~2,55–2,63 € | ~3,80–3,87 € |
+| Maximum Vorlesungsmonat (alle Credits, 100 Dateien, 6 Module) | ~5,01 € | ~1,41 € |
+| Maximum Klausurmonat in der Vorlesungszeit (theoretisch) | ~6,97 € | ~−0,55 € (mit Klausurmodus 50/Woche: +0,06 €) |
+
+Basis: typisch ~0,83 € KI (bleibt ~1,31 €), höchstens ~1,19 € (bleibt ~0,95 €). Über alle Abonnenten bleiben im Schnitt **~2,50 € je Abonnent und Monat** (~15 € je Semester), ein fleißiger Studi bringt ~26 € je Semester. Fixkosten ~35–95 € im Monat (plus Steuerberatung), gedeckt ab ~15–40 Abonnenten.
 
 **Woher die Kosten kommen:** Teuer ist das **Schreiben** (Ausgabe kostet 5× so viel wie Eingabe), vor allem das „Nachdenken“ der Modelle. Deshalb sparen Batch (−50 %) und das richtige Modell je Aufgabe viel, kürzere Eingaben dagegen wenig.
 
@@ -83,7 +86,7 @@ Basis: typisch ~0,8 € KI (Rest ~1,30 €), höchstens ~1,2 € (Rest ~0,95 €
 - Automatisch höchstens 80 (Basis) bzw. 100 (Plus) Dateien im Monat; darüber auf Tippen, höchstens 50 mehr.
 - Automatisch nur Lernstoff (keine Orga, Literaturlisten, Lösungen, Mitschriften ohne Text).
 - **Ältere Wochen erst beim ersten Öffnen**, Module ohne Nutzung pausieren (smarte Automatik).
-- Credits deckeln alles auf Klick, also ist jeder Monat sicher im Plus.
+- Credits deckeln alles auf Klick. Jeder Monat bleibt im Plus, außer ein theoretischer Extremmonat (Klausurmodus noch in der Vorlesungszeit, alles ausgereizt: −0,55 €); mit Klausurmodus 50 statt 60 pro Woche auch der.
 
 ## 7. Datenschutz (kurz, keine Rechtsberatung)
 

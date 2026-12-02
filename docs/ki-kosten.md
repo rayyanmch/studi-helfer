@@ -1,140 +1,187 @@
-# KI-Kosten für den bezahlten Plan (Hochrechnung)
+# KI-Kosten und was übrig bleibt (ausführlich)
 
-> **Neuer Stand 02.12.: `docs/ki-konzept.md`** (Regeln je Dateiart mit Haiku 5.5 „high“/„max“ im Batch, gemessen an 40 Dateien; fleißig ~2,79 €/Monat, 4,99 € mit Credits). Die Zahlen unten (Sonnet für alle Dateien, Empfehlung 7,99 €) sind damit überholt.
+Stand 2026-12-02. Gerechnet mit den Modellen, die wir einsetzen wollen: **Haiku 5.5** für alles Automatische, **Sonnet 5.5** für Lernzettel, **OpenAI gpt-6.1-terra** für Spickzettel „sofort“. Kosten je Aktion sind in unseren Blindtests gemessen, die Nutzerprofile sind Annahmen. Nachrechnen: `node eval/study-models/uebersicht.mjs`. Kurzfassung: `docs/ki-ueberblick.md`, Abos und Credits: `docs/abo-modelle.md`. Keine Steuer- oder Rechtsberatung. Die alte Hochrechnung vom 01.12. (Sonnet für alles) steht in der Git-Historie.
 
-Stand 2026-12-01. Grundlage: echte Größen aus Rayyans Semester (60 Datei-Zusammenfassungen, 30 Lernhilfen zu Übungsblättern, 15 Lernzettel), Preise von platform.claude.com (01.12.), EZB-Kurs 1 € = 1,0894 $. Keine Rechtsberatung, keine Steuerberatung.
+Beträge in ct$ sind US-Cent, so rechnen Anthropic und OpenAI ab. Umgerechnet ist mit 1 € = 1,0894 $.
 
-## Annahmen
+## Das Wichtigste zuerst
 
-- Token: 2,6 Zeichen je Token (deutscher Text, neuer Tokenizer erzeugt ~30 % mehr Token als früher). Unsicherheit ±20 %; mit API-Schlüssel per `count_tokens` (kostenlos) nachmessen.
-- Je Aufruf zusätzlich Anweisung + Schema: 2 000 Token (Datei), +6 000 Zeichen Kurs-Kontext (Lernhilfe), 6 000 Token (Lernzettel). 10 % Zuschlag für Wiederholungen.
-- Datei-Auswertungen ohne Denk-Token; Lernzettel mit ~25 % Denk-Anteil (als Ausgabe berechnet).
-- Preise je Million Token: Sonnet 5.5 2 $ / 10 $ (Batch 1 $ / 5 $), Haiku 5.5 0,10 $ / 0,50 $ (Batch 0,05 $ / 0,25 $, bis 100 000 Token Eingabe), Cache-Treffer 5 % des Eingabepreises.
+- Ein **Plus-Abo (8,99 €)** bringt uns **6,42 € netto**. Ein fleißiger Studi verbraucht davon **~1,65 € KI** im Monat. Uns bleiben **~4,77 €**.
+- Über **alle Abonnenten** (viele nehmen nur Basis) bleiben im Schnitt **~2,50 € je Abonnent und Monat**, also ~15 € je Semester. Das ist der Betrag vor Fixkosten und Steuern.
+- **Teuer sind nur die Blätter auf Klick** (Lernzettel, Spickzettel). Das Automatische kostet einen fleißigen Studi ~1,10 € im Monat, obwohl es ~90 Auswertungen und Einseiter sind.
+- **Die Credits sind der Deckel.** Wer im Vorlesungsmonat alles ausreizt, kostet höchstens ~5,01 €. Es bleiben also immer noch +1,41 €. Nur ein theoretischer Extremmonat liegt knapp im Minus (−0,55 €): Klausurmodus noch in der Vorlesungszeit, und jede Grenze ist voll ausgereizt. Mit **Klausurmodus 50 statt 60 Credits pro Woche** liegt auch dieser Monat bei ±0.
+- **Fixkosten** sind klein: ~35–95 € im Monat (Apple, Supabase, Domain, eventuell Wetter und Karte), dazu die Steuerberatung. Gedeckt ist das ab ~15–40 Abonnenten.
 
-## Kosten je Aktion (gemessen, Ø / Höchstwert)
+## 1. Wohin das Geld eines Abos geht
 
-| Aktion | Sonnet 5.5 sofort | Sonnet 5.5 Batch | Haiku 5.5 Batch |
+| | Plus 8,99 € (fleißiger Studi) | Basis 2,99 € (typisch) |
+|---|---|---|
+| Umsatzsteuer (19 %) | 1,44 € | 0,48 € |
+| Apple (15 %, Small Business Program) | 1,13 € | 0,38 € |
+| KI | 1,65 € | 0,83 € |
+| **bleibt uns** | **4,77 €** | **1,31 €** |
+
+Die Umsatzsteuer führt Apple ab. Die Kleinunternehmerregelung ändert daran bei App-Store-Verkäufen nichts.
+
+**Mac-Verkauf über die eigene Website** (falls wir das statt des Mac App Store wählen): Mit Paddle als „Merchant of Record“ kostet ein Verkauf 5 % + 0,50 $. Paddle führt dann auch die Steuer ab. Bei 8,99 € bleiben so ~6,65 € netto statt 6,42 €. Bei 2,99 € sind es nur ~1,90 € statt 2,14 €, weil die festen 50 Cent bei kleinen Preisen ins Gewicht fallen. Lohnt sich also eher für Plus oder für Zahlungen je Semester.
+
+## 2. Was jede Aktion kostet
+
+| Aktion | Modell | Kosten | Credits |
 |---|---|---|---|
-| Zusammenfassung + Karten einer Datei | 4,2 / 7,6 ct$ | 2,1 / 3,8 ct$ | 0,10 / 0,19 ct$ |
-| Lernhilfe zu einem Übungsblatt | 5,4 / 11,0 ct$ | 2,7 / 5,5 ct$ | 0,13 / 0,27 ct$ |
-| Lernzettel (Sonnet, sofort) | 18,6 / 30,4 ct$ | | |
-| Einseiter (Sonnet, sofort) | 8,4 / 8,8 ct$ | 4,2 (Batch) | |
-| Klausur-Spickzettel (Sonnet, sofort) | 25,9 ct$ | | |
+| Vorlesung, Selbstlerneinheit, Begleittext auswerten | Haiku 5.5 „max“, Batch | 1,6 ct$ | frei |
+| Übungsblatt-Hilfe | Haiku 5.5 „xhigh“, Batch | 0,8 ct$ | frei |
+| Wochen-Einseiter | Haiku 5.5 „xhigh“, Batch | 1,5 ct$ | frei |
+| Lernzettel 1 Woche, sofort | Sonnet 5.5 | 17 ct$ | 9 |
+| Lernzettel 1 Woche, bis morgen früh | Haiku 5.5 „xhigh“, Batch | 1,9 ct$ | 1 |
+| Lernzettel 3–5 Wochen, sofort / bis morgen früh | Sonnet 5.5 / Sonnet-Batch | 45 / 22,5 ct$ | 23 / 12 |
+| Lernzettel ganzes Semester, sofort / bis morgen früh | Sonnet 5.5 / Sonnet-Batch | 76 / 38 ct$ | 38 / 19 |
+| Klausur-Spickzettel, sofort | terra „xhigh“ | 9,6 ct$ | 5 |
+| Spickzettel bis morgen früh (normaler / großer Kurs) | Haiku-Batch / terra-Batch | 3,5 / 4,8 ct$ | 2 / 3 |
+| Einseiter extra, sofort / bis morgen früh | terra / Haiku-Batch | 2,4 / 1,5 ct$ | 2 / 1 |
+| „Jetzt auswerten“ (fertig in 25 s) | Sonnet 5.5 | 5,6 ct$ | 3 |
+| „Vorziehen“ (fertig in 4–8 min) | Haiku 5.5 „max“ einzeln | 3,3 ct$ | 2 |
 
-Lernzettel an der Obergrenze (220 000 Zeichen Material, 16 Seiten): ~41 ct$. Bei Lernzetteln macht die **Ausgabe** (Länge) den Großteil aus, nicht das Material.
+Die Credits sind so gewählt, dass ein Credit uns höchstens 2 ct$ kostet. Im Schnitt sind es 1,6–1,9 ct$.
 
-## Monat eines Erstsemesters (5–6 Module)
+**Warum es so billig ist:** Teuer ist bei allen Modellen das Schreiben, vor allem das „Nachdenken“. Ausgabe kostet fünfmal so viel wie Eingabe. Batch halbiert den Preis, und Haiku kostet ein Zwanzigstel von Sonnet. Deshalb läuft alles, worauf niemand wartet, mit Haiku im Batch. Das richtige Modell je Aufgabe spart viel, kürzere Eingaben sparen dagegen wenig.
 
-„Durchschnitt“ = so aktiv wie Rayyan: 8 Vorlesungsdateien + 4 Übungsblätter pro Woche auswerten, 1 Lernzettel + 1 Einseiter pro Woche, 1 Klausur-Spickzettel pro Monat.
+## 3. Der fleißige Studi im Detail
 
-| | alles Sonnet sofort (heute) | Auswertung Sonnet-Batch | **Empfehlung** |
-|---|---|---|---|
-| Durchschnitt | 3,49 € | 2,40 € | **1,20 €** |
-| ohne Grenzen (alles täglich) | 13,72 € | 11,53 € | durch Credits ≤ ~2 € |
+**Annahmen:** 1. oder 3. Semester, 5 Module (30 ECTS). Die Dateimengen stammen aus Rayyans echtem Semester: jede Woche ~10 neue Folien oder Texte und ~5 Übungsblätter. Liest jede Woche alle 5 Einseiter. Macht im Monat 2 Lernzettel und 2 Spickzettel sofort und nutzt einmal „Jetzt auswerten“. (Gegenüber den 1,60 € von vorhin ist nur dieses eine „Jetzt“ dazugekommen.)
 
-**Empfehlung:** Datei-Zusammenfassungen, Karten und Lernhilfen mit **Haiku 5.5 per Batch** (über Nacht bzw. innerhalb einiger Stunden nach dem Abruf), Lernzettel und Spickzettel mit **Sonnet 5.5** (Qualität sichtbar), Wochen-Einseiter nachts per Batch. Haiku vorher an 15–20 echten Dateien gegen Sonnet blind vergleichen; reicht Haiku nicht, kostet der Durchschnitt mit Sonnet-Batch 2,23 € und Auswertungen brauchen dann ebenfalls Credits.
+**Vorlesungsmonat** (Oktober bis Januar):
 
-## Credits (Vorschlag)
-
-- 1 Credit ≈ höchstens 5 ct$ API-Kosten. **+1 Credit pro Tag**, höchstens 7–14 aufsparen (Lernen kommt in Schüben: Wochenende, Klausurphase).
-- Lernzettel 4–6 Credits je nach Materialmenge (wird im Baukasten vorher angezeigt), Klausur-Spickzettel 6–8, zusätzlicher Einseiter 2. Datei-Zusammenfassungen und Lernhilfen frei bis 150 Dateien/Monat (Fair Use). Ein Wochen-Einseiter frei.
-- Höchstfall: 30 Credits (1,50 $) + Wochen-Einseiter (0,19 $) + 150 Dateien Haiku (0,41 $) = 2,10 $ ≈ **1,93 €** pro Monat. Wer Credits aufspart, kann in einem einzelnen Monat etwas mehr verbrauchen, über zwei Monate gemittelt bleibt es darunter.
-- Durchschnitt braucht ~21 Credits im Monat (bequem unter 30).
-
-## Einnahmen und Rest
-
-- 5 € im App Store: −19 % USt → 4,20 €, −15 % Apple (Small Business) → **3,57 € netto**. Mac-Verkauf direkt (z. B. Paddle) ähnlich. Bei 1,20 € KI im Schnitt bleiben ~2,37 € (Supabase < 1 ct je Nutzer); im Höchstfall ~1,60 €. Steuern, Rückerstattungen und Testphase davon abziehen.
-
-## Andere Anbieter (Preisvergleich 01.12.)
-
-Frage: Wären andere Modelle billiger? Preise von den offiziellen Seiten (Anthropic, Google AI Studio, OpenAI, Mistral) am 01.12.; Lernzettel gemessen an Rayyans 4 echten Lernzetteln (Ø 28 400 Token rein, 11 700 raus inkl. Denken).
-
-- **Über 95 % der 1,20 € sind Sonnet-Blätter** (Lernzettel, Einseiter, Spickzettel). Datei-Auswertungen mit Haiku kosten ~5 ct im Monat; dort ist nichts mehr zu holen.
-- **Haiku 5.5 (0,10 $ / 0,50 $) ist schon das untere Ende des Marktes.** Gleich teuer: OpenAI gpt-6-luna. Billiger je Token nur ältere Modelle (gpt-5-nano, Gemini 2.5 Flash-Lite), Ersparnis Bruchteile eines Cents. Googles aktuelles Flash-Lite (3.5) kostet 3×/5× so viel wie Haiku.
-- **Ein Lernzettel kostet:** Sonnet 5.5 19 ct$ (OpenAI gpt-6.2-sol gleich), Gemini 3.8 Flash 7 ct$ (bis 31.12., ab 2027 14 ct$), Gemini 3.5 Flash-Lite 4 ct$, Mistral Large 3,5 ct$, **Haiku 5.5 1 ct$**. Andere Tokenizer zählen deutschen Text evtl. bis ~25 % sparsamer, an der Reihenfolge ändert das nichts.
-- **Monat, wenn die Blätter wechseln** (Dateien bleiben Haiku): Haiku 5.5 **0,11 €**, Mistral Large 0,26 €, Gemini Flash 0,48 € (ab 2027 0,91 €), heute 1,19 €.
-- **Folge:** Der größte Hebel ist nicht der Anbieter, sondern ob Haiku 5.5 auch gute Lernzettel schreibt. Billigster Weg ohne zweiten Anbieter. Erst wenn Haiku bei Diagrammen/Mathe/Verbindungen zu schwach ist, lohnt ein Blindtest mit Mistral Large oder Gemini Flash als Mittelweg.
-- **Nicht in Frage:** DeepSeek (Daten in China), Gemini-Gratisstufe (Google nutzt die Daten), eigene GPU-Server (Fixkosten erst bei Tausenden aktiven Nutzern günstiger). Ein zweiter Anbieter heißt zweiter Auftragsverarbeitungsvertrag, eigene Prompts und Schema-Tests.
-
-## Was die Zahlen verschieben kann
-
-- Echte Nutzer sind meist weniger aktiv als Rayyan → Durchschnitt eher niedriger.
-- Token-Verhältnis ±20 % → Durchschnitt 0,96–1,44 €.
-- Preisänderungen bei Anthropic; deshalb Limits serverseitig einstellbar halten und echten Verbrauch je Nutzer aus `ai_usage` nach 2–4 Wochen Beta nachrechnen.
-- Logo auf den PDFs kostet **keine** KI-Kosten (wird lokal beim Drucken eingesetzt).
-
-Rechenweg: Messskript und Rechner lagen im Scratchpad der Sitzung vom 01.12.; Messung = Textlänge der ausgewerteten Dateien (Eingabe) und Länge der gespeicherten Ergebnisse (Ausgabe).
-
-## Messung 01.12. nachts: Haiku gegen Sonnet (eval/study-models)
-
-20 echte Dateien, App-Anweisungen, blinder Richter Opus 5.5 (Bericht: `.claude/hillclimb/study-models/report.html`, nur lokal).
-
-- **Haiku 5.5 fällt durch:** gleich gut oder besser nur in 5 von 20 Fällen (25 %, ±19 Punkte), schlechter in 15; inhaltliche Fehler Haiku 19, Sonnet 16. Zusammenfassungen 1/10, Mathe-Zusammenfassungen 0/3, Lernhilfen 4/7. Typische Haiku-Fehler: falsche Zuordnungen (BusyIcons, Radiant-Formel), weniger Prüfungsstoff, wirre Karten. **Entscheidung: Datei-Auswertung bleibt bei Sonnet 5.5.**
-- **Gemessener Verbrauch (über Claude Code):** Sonnet je Datei Ø 10 400 Token rein, 4 000 raus → 6,7 ct$ sofort, **3,4 ct$ per Batch** (Schätzung oben: 2,1 ct$; die Ausgabe hat ~1,8 Zeichen je Token, vermutlich inkl. Denk-Token). Haiku 0,5 ct$, aber zu schlecht.
-- **Neu gerechnet (Sonnet überall, Dateien per Batch):** aktiver Nutzer wie Rayyan (52 Dateien, 4,3 Lernzettel, 4,3 Einseiter, 1 Spickzettel im Monat) **≈ 2,98 €**, halb so aktiv ≈ 1,56 €. Das Ziel „5 € Abo, höchstens 2 € KI“ hält also für mäßige Nutzer, nicht für sehr aktive.
-- **Möglichkeiten:** (a) 4,99 € mit Credits, die bei 2 € deckeln → sehr Aktive bekommen ~⅔ ihrer heutigen Nutzung; (b) 5,99–6,99 € (netto 4,28–4,99 €), Deckel bei ~3 €; (c) erst messen, ob Sonnet **ohne Denken** und mit etwas kürzerer Ausgabe gleich gut bleibt (Datei-Kosten vermutlich −30 % → aktiver Nutzer ~2,50 €). Empfehlung: (c) zuerst, dann zwischen (a) und (b) mit echten Zahlen entscheiden.
-
-## Probe „ohne Denken“ und aktualisierte Empfehlung (01.12. nachts)
-
-- **Denken abschalten bringt kaum etwas:** Probe an einer Datei (Standard / Denken aus / Aufwand niedrig: 2 637 / 2 884 / 2 466 Ausgabe-Token) und Schätzung über alle 20 Fälle: Sonnet denkt bei Zusammenfassungen wenig, ohne Denken sparen wir nur **~6 % je Datei**. Großer Durchlauf deshalb nicht gemacht. Kostentreiber ist der Inhalt selbst (Karten, Begriffe, Kernpunkte).
-- **Gemessene Verhältnisse:** Eingabe 1,82 Zeichen je Token (PDF-Text mit Seitenmarken) plus ~2 500 Token fester Anteil über Claude Code, Ausgabe ~2,0 Zeichen je Token (deutsches JSON; Mathe mit LaTeX ~1,7).
-- **Kosten je Aktion (Sonnet 5.5, gemessen bzw. damit kalibriert):** Datei 3,4 ct$ (Batch), Lernzettel ~21 ct$, Einseiter ~11 ct$ (Batch ~5 ct$), Klausur-Spickzettel ~34 ct$.
-
-**Credits (ersetzt den Vorschlag oben):**
-- **2 Credits pro Tag**, aufsparen bis 30. 1 Credit ≈ eine Datei-Auswertung (3,4 ct$).
-- Datei-Zusammenfassung oder Lernhilfe 1 Credit (nachts per Batch; sofort 2), Lernzettel 6 (viel Material 8), Einseiter 3 (automatischer Wochen-Einseiter nachts 2), Klausur-Spickzettel 10.
-- **Höchstkosten je Abo: 60 Credits ≈ 1,87 € im Monat** (Ziel ≤ 2 € erfüllt). Ein mäßiger Nutzer braucht ~52–56 Credits und kommt aus. Ein sehr aktiver wie Rayyan bräuchte ~100.
-- **Credit-Paket** für Klausurphasen: 30 Credits für 1,99 € (Kosten höchstens 0,94 €, netto nach USt/Apple 1,42 €). So zahlen die Vielnutzer mehr, der Grundpreis bleibt 4,99 €.
-
-## Der fleißige Studi (01.12.)
-
-Rayyan nutzt die App selbst nicht regelmäßig; die Zahlen oben „wie Rayyan“ sind Testverbrauch. Maßstab ist deshalb dieses Profil: **5 Module, je Modul und Woche ein Merkzettel, Karteikarten zu allen Folien und Übungsblättern (~54 Dateien im Monat), 2 Klausur-Spickzettel im Monat (Klausurmonat 5).**
-
-| Merkzettel ist … | KI im Monat (Klausurmonat) | Ø Semester | Preis bei KI ≤ 65 % / ≤ 50 % des Nettoerlöses |
-|---|---|---|---|
-| Einseiter, nachts fertig (Batch) | 3,36 € (4,28 €) | 3,67 € | 7,90 € / 10,27 € |
-| Einseiter, sofort | 4,43 € (5,36 €) | 4,74 € | 10,22 € / 13,28 € |
-| mehrseitiger Lernzettel, nachts | 4,41 € (5,34 €) | 4,72 € | 10,17 € / 13,22 € |
-| mehrseitiger Lernzettel, sofort | 6,50 € (7,42 €) | 6,81 € | 14,67 € / 19,07 € |
-
-- Netto aus dem App Store = Preis / 1,19 × 0,85. Mit 4,99 € macht der fleißige Studi (Einseiter nachts) **Verlust** (−0,10 €), mit 7,99 € bleiben 2,04 € (KI 64 %), mit 9,99 € 3,47 € (KI 51 %). Semester 49,99 € ≈ 62 %, Jahr 79,99 € ≈ 77 % (Jahresrabatte vertragen sich schlecht mit Kosten pro Nutzung).
-- **Die Produktentscheidung wiegt mehr als der Preis:** Der wöchentliche Merkzettel als Einseiter, der nachts entsteht, kostet halb so viel wie ein mehrseitiger Lernzettel auf Knopfdruck. Mehrseitige Lernzettel deshalb über Credits.
-- Weitere Hebel (noch messen): Merkzettel aus den gespeicherten Auswertungen statt aus dem ganzen Dateitext (Eingabe ~−65 %, Einseiter ~3 statt 5 ct$), Lösungen/Begleittexte nicht automatisch auswerten (~−0,30 €).
-- Vergleich: StudySmarter/Vaia Premium 9,99 € im Monat (DE-App-Store, Stand 2025), Studo Pro 4,99 € (ohne KI-Erzeugung).
-- **Empfehlung:** 7,99 € im Monat oder 49,99 € pro Semester; automatisch Karteikarten zu allen Dateien und je Modul ein Einseiter pro Woche (nachts), Spickzettel und mehrseitige Lernzettel über Credits, Credit-Pakete für Klausurphasen. Weniger fleißige Nutzer bringen deutlich mehr Rest.
-
-## Andere Anbieter (Preise von den offiziellen Seiten, 01.12.2026)
-
-Gerechnet mit unserem gemessenen Verbrauch (Datei 10 400 Token rein / 4 000 raus; Einseiter 33 500 / 3 000; Spickzettel 120 000 / 6 500), Dateien und Wochen-Einseiter per Batch. Andere Tokenizer zählen deutschen Text eher mit weniger Token als Claude → ihre Kosten eher etwas niedriger.
-
-| Modell | Preis je 1 M Token (rein/raus) | je Datei (Batch) | fleißiger Studi/Monat | Einordnung |
+| Anzahl | Was | Modell | Kosten | Credits |
 |---|---|---|---|---|
-| Claude Sonnet 5.5 (heute) | 2,00 / 10,00 $ | 3,4 ct$ | 3,34 € | Qualität bekannt gut |
-| Claude Haiku 5.5 | 0,10 / 0,50 $ | 0,2 ct$ | 0,17 € | im Blindtest durchgefallen |
-| **Mistral Large 4** (Frankreich, EU) | 0,70 / 2,10 $ | 0,9 ct$ | **0,95 €** | großes Modell, EU-Anbieter, Batch −50 % |
-| Mistral Small 4 (EU) | 0,15 / 0,60 $ | 0,2 ct$ | 0,23 € | kleines Modell (Haiku-Klasse) |
-| Gemini 3.8 Flash | 0,75 / 3,75 $, **ab 1.1.2027 1,50 / 7,50 $** | 1,3 → 2,5 ct$ | 1,25 → 2,50 € | Preis verdoppelt sich im Januar |
-| Gemini 3.5 Flash-Lite | 0,30 / 2,50 $ | 0,7 ct$ | 0,66 € | Lite-Klasse |
-| OpenAI gpt-6.2-sol | 2,00 / 10,00 $ | 3,4 ct$ | 3,34 € | kein Preisvorteil |
-| OpenAI gpt-5.6-luna / gpt-6-luna | 0,20 / 1,20 $ bzw. 0,10 / 0,50 $ | 0,2–0,4 ct$ | 0,17–0,36 € | kleine Modelle |
-| DeepSeek V4 Pro (nachts) | 0,66 / 1,98 $ (tagsüber doppelt) | 1,6 ct$ | 1,61 € | Anbieter in China → Datenschutz (s. u.) |
+| 45 | Folien, Skripte, Texte auswerten (Karten, Zusammenfassung, Begriffe) | Haiku-Batch | 0,67 € | – |
+| 21 | Übungsblatt-Hilfen | Haiku-Batch | 0,16 € | – |
+| 22 | Wochen-Einseiter (5 Module × 4,3 Wochen) | Haiku-Batch | 0,29 € | – |
+| 2 | Lernzettel sofort (je 1 Woche) | Sonnet | 0,31 € | 18 |
+| 2 | Klausur-Spickzettel sofort | terra | 0,18 € | 10 |
+| 1 | „Jetzt auswerten“ | Sonnet | 0,05 € | 3 |
+| | **Summe** | | **1,65 €** | **31 (≈ 7 pro Woche)** |
 
-- **Datenschutz:** Mistral ist EU-Anbieter (Daten in der EU, AV-Vertrag) und passt am besten zur Datenschutzerklärung. Google: bezahlter Tarif nutzt Inhalte nicht zum Training (kostenloser schon! → für Kursmaterial nur bezahlt); EU-Verarbeitung über Vertex AI. OpenAI: regionale Verarbeitung +10 %. DeepSeek: Server und Firma in China, kein Angemessenheitsbeschluss, mehrere EU-Datenschutzbehörden sind dagegen vorgegangen → nicht nutzen (höchstens offene Gewichte bei einem EU-Hoster).
-- **Qualität:** Die kleinen Modelle (Haiku-, Small-, Lite-, Luna-Klasse) sind sehr billig, Haiku hat aber gezeigt, dass diese Klasse bei Zusammenfassungen und Mathe zu viele Fehler macht. Realistische Kandidaten sind große Modelle zu Mittelklassepreisen: **Mistral Large 4** (3,5× billiger als Sonnet) und Gemini 3.8 Flash (ab Januar nur noch 25 % billiger).
-- **Nächster Schritt:** derselbe Blindtest (20 Dateien, gleiche Anweisungen, Opus-Richter über das Claude-Abo) mit Mistral Large 4, optional Gemini 3.8 Flash. Braucht API-Schlüssel bei Mistral (und Google, bezahlter Tarif); Kosten des Tests unter 1 $.
+Von 40 Credits pro Woche braucht dieser Studi also nur ~7. Platz ist reichlich da.
 
-### Qwen (Alibaba, offene Gewichte)
+**Klausurmonat** (Februar): Die Vorlesungen enden in der ersten Woche, es kommt also kaum noch etwas Neues. Dafür entstehen mehr und größere Blätter.
 
-Preise aus Vergleichsseiten (Alibaba-Seite nicht direkt gelesen), Stand Nov./Dez. 2026:
+| Anzahl | Was | Modell | Kosten | Credits |
+|---|---|---|---|---|
+| 10 + 5 | letzte Vorlesungsdateien und Blätter | Haiku-Batch | 0,19 € | – |
+| 5 | Einseiter der letzten Woche | Haiku-Batch | 0,07 € | – |
+| 3 | Lernzettel sofort (je 1 Woche) | Sonnet | 0,47 € | 27 |
+| 1 | großer Lernzettel über 3–5 Wochen, sofort | Sonnet | 0,41 € | 23 |
+| 2 | Lernzettel bis morgen früh | Haiku-Batch | 0,03 € | 2 |
+| 5 | Klausur-Spickzettel sofort | terra | 0,44 € | 25 |
+| | **Summe** | | **1,61 €** | **77 (≈ 18 pro Woche)** |
 
-| Variante | Preis je 1 M Token | je Datei | fleißiger Studi/Monat |
+Der Klausurmonat ist kaum teurer als ein normaler Monat. Das Automatische fällt fast weg, dafür kommen die Blätter dazu. Die frühere Rechnung (2,18 €) hatte vorsichtig den vollen Dateistrom auch im Februar angesetzt.
+
+**Ein ganzes Semester** (Oktober bis Februar Plus, im März Basis für die Zweittermine):
+
+| | Einnahmen netto | KI | bleibt |
 |---|---|---|---|
-| Qwen3.8-Max über Alibaba (Singapur) | 2,00 / 6,00 $ | 4,9 ct$ | 4,87 € (ohne Batch teurer als Sonnet) |
-| Qwen3.7-Plus über Alibaba (Singapur) | 0,40 / 1,60 $ | 1,2 ct$ | 1,09 € |
-| Qwen3.8-Flash über Alibaba (Singapur) | 0,15 / 0,47 $ | 0,4 ct$ | 0,37 € (kleine Klasse) |
-| **Qwen3.5-397B bei OVHcloud (Frankreich)** | 0,60 / 3,60 €, Batch −50 % | 1,2 ct$ | **1,19 €** |
-| Qwen 3.8 27B bei IONOS (Deutschland) | 0,40 / 2,70 € | 1,8 ct$ | 1,55 € (mittlere Größe) |
+| Okt.–Jan. (4 × Plus) | 25,68 € | 6,61 € | 19,07 € |
+| Feb. (Plus) | 6,42 € | 1,61 € | 4,81 € |
+| März (Basis, kaum Neues) | 2,14 € | 0,01 € | 2,13 € |
+| **Semester** | **34,24 €** | **8,23 €** | **26,01 €** (≈ 4,34 € im Monat) |
 
-- **Vorteil offener Gewichte:** Qwen läuft auch bei EU-Hostern (IONOS in Deutschland, OVHcloud/Scaleway in Frankreich). Dann bleiben die Daten in der EU, und wir sind nicht an Alibaba gebunden. Alibabas eigene API läuft für Europa über Singapur (kein Angemessenheitsbeschluss, chinesischer Konzern) → für Ordo lieber EU-Hoster.
-- **Qualität:** Das große Qwen (397B, Mixture-of-Experts) gehört in die Klasse von Mistral Large 4; Deutsch ist bei Qwen erfahrungsgemäß etwas schwächer als bei europäischen Modellen. 27B ist eine mittlere Größe, bei Haiku-ähnlichem Risiko.
-- **Blindtest-Kandidaten danach:** Mistral Large 4 (EU, ~0,95 €) und Qwen3.5-397B bei OVHcloud (EU, ~1,19 €).
+Behält der Studi auch im März Plus und macht einen Lernzettel für den Zweittermin, bleiben 30,14 €.
+
+## 4. Alle Profile im Vergleich (Plus, je Monat)
+
+| Profil | Was im Monat passiert (Vorlesungsmonat) | KI Vorlesungsmonat | KI Klausurmonat | Credits/Woche | bleibt |
+|---|---|---|---|---|---|
+| Gelegenheitsnutzer | öffnet 3 von 5 Modulen, liest 2 Einseiter, 1 Lernzettel über Nacht (Klausur: 1 Lernzettel + 2 Spickzettel sofort) | 0,63 € | 0,47 € | 0–4 | 5,79–5,95 € |
+| Durchschnitt | 5 Module, liest 2 Einseiter, 1 Lernzettel + 1 Spickzettel sofort (Klausur: je 2) | 1,18 € | 0,70 € | 3–6 | 5,24–5,72 € |
+| **Fleißig** | wie oben in Abschnitt 3 | **1,65 €** | **1,61 €** | 7–18 | **4,77–4,81 €** |
+| Sehr fleißig | 6 Module, alle Einseiter, 4 Lernzettel sofort + 2 über Nacht, 3 Spickzettel, 4× „Jetzt“ (Klausur: 6 Lernzettel sofort, 2 davon groß, 4 über Nacht, 10 Spickzettel) | 2,55 € | 2,63 € | 15–30 | 3,80–3,87 € |
+
+Der Gelegenheitsnutzer ist so billig wegen der **smarten Automatik**: Module, die man nicht öffnet, werden nicht ausgewertet, und ungelesene Einseiter pausieren.
+
+## 5. Basis (2,99 €, 2,14 € netto)
+
+- **Typisch** (5 Module, 45 Dateien + 21 Blätter, keine Einseiter, keine Blätter auf Klick): KI 0,83 €, es bleiben **1,31 €**.
+- **Höchstens** (Grenze 80 Dateien): KI 1,19 €, es bleiben 0,95 €. Mit den optionalen 5 Credits pro Woche bleiben 0,55 €.
+- **Credit-Paket** (50 Credits für 1,99 €): 1,42 € netto, kostet uns höchstens 0,92 €, bleibt also mindestens 0,50 € je Paket. Gekaufte Credits verfallen nie.
+
+## 6. Was kann ein einzelnes Plus-Abo höchstens kosten?
+
+„Alles ausgereizt“ heißt: jede Woche alle Credits verbraucht, die Dateigrenze (100) voll, Einseiter für 6 Module. Jeder Credit ist zum Höchstwert von 2 ct$ gerechnet.
+
+| Fall | Credits im Monat | KI | bleibt |
+|---|---|---|---|
+| Vorlesungsmonat | 173 | 5,01 € | +1,41 € |
+| Klausurmonat nach Vorlesungsende, Klausurmodus voll (60/Woche + Reserve 80) | 280 | 5,51 € | +0,91 € |
+| Klausurmonat **noch in der Vorlesungszeit**, alles voll | 280 | 6,97 € | **−0,55 €** |
+| derselbe Monat mit Klausurmodus **50/Woche** | 247 | 6,36 € | +0,06 € |
+
+- Den Minus-Fall gibt es nur, wenn jemand im selben Monat die volle Dateigrenze, Einseiter für 6 Module und jedes Credit verbraucht. Das ist unwahrscheinlich, aber möglich: Bei Klausuren Mitte Februar beginnt der Klausurmodus schon Mitte Januar.
+- Auch dieser Extremnutzer bleibt **über das Semester im Plus**, mit ~+6 €. Das sind drei volle Vorlesungsmonate à +1,41 €, Januar −0,55 €, Februar +0,91 € und März +1,41 €.
+- **Empfehlung:** Klausurmodus mit 50 statt 60 Credits pro Woche. Dann liegt kein einziger Monat unter null. Für den fleißigen Studi (18 pro Woche im Klausurmonat) ändert das nichts.
+
+## 7. Einmalige Kosten je neuem Nutzer
+
+- **Einstieg mitten im Semester** (zum Beispiel in Woche 7): Es liegen schon ~70 Vorlesungsdateien und ~35 Blätter da. Ausgewertet werden zuerst nur die aktuelle und die letzte Woche, ältere erst beim ersten Öffnen. Öffnet jemand nach und nach alles, kostet das einmalig **~1,32 €**, verteilt über die Zeit.
+- **Testwoche Plus** (falls wir eine anbieten): Das Automatische kostet ~0,44 €. Mit **15 Test-Credits** sind es höchstens ~0,71 € je Tester, mit vollen 40 Credits ~1,17 €. Wird jeder Dritte zum Abonnenten, kostet ein neuer Abonnent ~2 € an Testkosten. Das holt der erste Monat wieder rein.
+
+## 8. Fixkosten (unabhängig von der Nutzerzahl)
+
+| Posten | im Monat | Anmerkung |
+|---|---|---|
+| Apple Developer Program | 8,25 € (99 € im Jahr) | Pflicht für App Store, Signierung und Notarisierung (auch Mac) |
+| Supabase Pro | ~23 € (25 $) | Konto, Abgleich, KI-Aufträge. Ein kleiner Server ist enthalten. Gemessen: ~0,5 MB Datenbank + 3 MB PDFs je Nutzer und Semester, Speicher und Traffic sind also lange egal. Ab einigen tausend Nutzern braucht es einen größeren Server (+15–60 $). |
+| Domain + Mail-Postfach | ~2–6 € | |
+| Anmelde-Mails (Resend) | 0 € bis 3 000 Mails/Monat (höchstens 100/Tag), danach ~18 € (20 $) | Ein Code kommt nur bei der Anmeldung eines neuen Geräts |
+| Wetter | 0 € oder ~27 € (29 $) | Open-Meteo ist nur nicht-kommerziell kostenlos. Daten des Deutschen Wetterdienstes sind nach unserem Kenntnisstand auch kommerziell frei, das prüfen wir. Das Köln-Wetter einmal am Server holen statt auf jedem Gerät. |
+| Karte (Places) | 0 € oder ~25–30 € | OpenStreetMap-Kacheln sind nur für leichte Nutzung erlaubt. Entweder einen Köln-Ausschnitt selbst bereitstellen oder einen Kachel-Dienst bezahlen. |
+| Abo-Verwaltung (RevenueCat, falls genutzt) | 0 € bis 2 500 $ Umsatz im Monat, danach 1 % vom ganzen Umsatz | Das gilt ab ~520 Abonnenten (≈ 0,04 € je Abonnent). Alternative: selbst über Apples Server-Nachrichten. |
+| Website | 0 € | statisch |
+| **Summe** | **~35–95 €** | |
+| Steuerberatung | grob 40–125 € (500–1 500 € im Jahr, Schätzung) | ab dem Start sinnvoll |
+
+**Einmalig:** Marke „Ordo“ beim DPMA 290 € (bis 3 Klassen), Gewerbeanmeldung (kleine Gebühr), Erstberatung im IT-Recht (einige hundert €), eventuell UG-Gründung (einige hundert €). Siehe `docs/launch-formalitaeten.md`.
+
+**Geld vorstrecken:** KI bezahlen wir vorab als Guthaben bei Anthropic und OpenAI. Apple zahlt erst ~1–1,5 Monate nach Monatsende aus. Zum Start müssen wir also etwa zwei Monate KI vorstrecken: bei 1 000 Abonnenten ~1 300 €, bei 100 ~130 €.
+
+## 9. Hochrechnung nach Nutzerzahl
+
+Grundlage ist die Semester-Simulation (`pricing.mjs`, zwei Abos mit terra). Angenommen sind 25 % kaum aktiv, 45 % mäßig, 22 % fleißig und 8 % sehr fleißig. Wer nicht viel macht, nimmt Basis, und in der Klausurzeit wechseln viele zu Plus. Je Abonnent und Monat: **3,16 € netto, 0,65 € KI, 2,51 € bleiben.**
+
+| Abonnenten | Einnahmen netto | KI | Fixkosten | bleibt vor Steuern |
+|---|---|---|---|---|
+| 50 | 158 € | 32 € | 35–95 € | 30–90 € |
+| 100 | 316 € | 65 € | 35–95 € | 156–216 € |
+| 500 | 1 579 € | 324 € | 45–110 € | 1 145–1 210 € |
+| 1 000 | 3 158 € | 648 € | 94–164 € (inkl. RevenueCat 44 €) | 2 346–2 416 € |
+| 5 000 | 15 792 € | 3 242 € | 331–481 € | 12 069–12 219 € |
+| 10 000 | 31 583 € | 6 483 € | 602–822 € | 24 278–24 498 € |
+
+- **Gewinnschwelle:** 14 Abonnenten bei 35 € Fixkosten, 38 bei 95 €, ~70 mit Steuerberatung.
+- „Bleibt vor Steuern“ geht noch an Einkommensteuer, eventuell Gewerbesteuer (bei GbR und Einzelperson erst ab 24 500 € Gewinn im Jahr) und wird zwischen Mika und Rayyan geteilt. Gewinn zählt bei Krankenkasse und BAföG als Einkommen.
+- Selbst bei 10 000 Abonnenten (~530 000 € Umsatz im Jahr) bleiben wir unter der Grenze von 1 Mio. $, ab der Apple 30 % statt 15 % nimmt.
+
+## 10. Was die Zahlen verschieben kann
+
+- **Echtes Nutzungsverhalten:** Die Profile sind Annahmen. Echte Nutzer sind meist weniger aktiv als Rayyan. Wir messen in der Beta über `ai_jobs` und das Credit-Konto (`docs/abo-modelle.md`, „Messen und nachsteuern“).
+- **Wechselkurs:** KI zahlen wir in Dollar. Fällt der Euro auf 1 € = 1 $, steigen die KI-Kosten um ~9 %. Beim fleißigen Studi sind das +0,15 € im Monat.
+- **Preise der Anbieter:** Die Anbieter können ihre Preise ändern. Google verdoppelt zum Beispiel am 1.1.2027 den Preis von Gemini Flash. Deshalb stellen wir Credits und Grenzen am Server ein, nicht in der App.
+- **Haiku über 100 000 Token:** Darüber kostet Haiku das Fünffache. Sehr große Wochen und Spickzettel schicken wir deshalb an terra oder Sonnet im Batch. In den Tests kam das einmal vor: ein Einseiter für 32 statt ~4 ct$.
+- **Fehlschläge:** Fehlgeschlagene Aufträge erstatten wir in Credits, bezahlen sie aber trotzdem. Rechne mit ~5–10 % Aufschlag auf die KI-Kosten.
+- **Kostenlose Stufe:** Was ohne Abo geht, ist noch offen. Ohne KI kostet ein Gratisnutzer fast nichts. Gibt es dort etwas KI, kostet das extra.
+
+## 11. Noch nicht eingerechnet (würde billiger)
+
+- **Denkbudget für Haiku:** Könnte das Automatische um ~⅓ senken. Der Test braucht einen Anthropic-API-Schlüssel (~1 $).
+- **Prompt-Caching:** Anweisungen und Antwortformat wiederholen sich bei jedem Auftrag. Gespeichert kosten sie ein Zehntel. Bei uns machen sie nur einen kleinen Teil der Kosten aus.
+- **Ältere Wochen erst beim ersten Öffnen** und **smarte Automatik** wirken stark bei wenig aktiven Nutzern. Sie stecken nur im Gelegenheitsnutzer und in der Simulation.
+
+## Quellen für Fixkosten (Stand Dezember 2026, vor dem Start auf den Seiten selbst prüfen)
+
+- Supabase: [supabase.com/pricing](https://supabase.com/pricing), [Egress](https://supabase.com/docs/guides/platform/manage-your-usage/egress)
+- Open-Meteo kommerziell: [open-meteo.com/en/pricing](https://open-meteo.com/en/pricing), [Ankündigung der Abos](https://openmeteo.substack.com/p/api-subscriptions-for-commercial)
+- RevenueCat: [revenuecat.com/pricing](https://revenuecat.com/pricing)
+- Paddle: [paddle.com/pricing](https://paddle.com/pricing)
+- Resend: [resend.com/pricing](https://resend.com/pricing)
+- MapTiler (Beispiel für einen Kachel-Dienst): [maptiler.com/cloud/pricing](https://www.maptiler.com/cloud/pricing/)

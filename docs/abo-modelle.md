@@ -67,9 +67,9 @@ Alles Automatische (Karteikarten, Zusammenfassungen, Übungsblatt-Hilfen, Wochen
 - **Basis (optional): 5 pro Woche**, reicht für „bis morgen früh“-Blätter zum Ausprobieren (kostet uns höchstens 0,40 €/Monat).
 - **Credit-Paket:** 50 Credits für 1,99 € (Kosten höchstens 0,92 €, netto 1,42 €). Gekaufte Credits verfallen nie (Apple-Regel 3.1.1) und werden nach den Wochen-Credits verbraucht.
 
-**Was 40 Credits pro Woche sind:** 8 Spickzettel sofort, oder 4 Lernzettel sofort, oder 20 Spickzettel „bis morgen früh“, oder gemischt (1 Lernzettel + 1 Spickzettel sofort + 6 „bis morgen früh“). Mit terra: 8 Spickzettel sofort. Ein fleißiger Studi braucht ~13 Credits pro Woche, im Klausurmonat ~30 – beides deutlich darunter.
+**Was 40 Credits pro Woche sind:** 8 Spickzettel sofort, oder 4 Lernzettel sofort, oder 20 Spickzettel „bis morgen früh“, oder gemischt (1 Lernzettel + 1 Spickzettel sofort + 6 „bis morgen früh“). Mit terra: 8 Spickzettel sofort. Ein fleißiger Studi braucht ~7 Credits pro Woche, im Klausurmonat ~18 – beides deutlich darunter (Rechnung: `docs/ki-kosten.md`).
 
-**Höchstkosten je Plus-Abo** (alles ausgereizt, 6,42 € netto): Vorlesungsmonat ~5,01 € (Rest +1,41 €), Klausurmonat ~5,03 € (+1,39 €), Klausurmonat mit voller Reserve ~5,76 € (+0,66 €). **Damit ist jeder Monat sicher gedeckelt**, mit oder ohne terra (mit terra bekommt der Nutzer für dieselben Credits mehr).
+**Höchstkosten je Plus-Abo** (alles ausgereizt, 6,42 € netto): Vorlesungsmonat ~5,01 € (Rest +1,41 €), Klausurmonat nach Vorlesungsende mit voller Reserve ~5,51 € (+0,91 €). Nur ein Klausurmonat noch in der Vorlesungszeit, in dem jemand zusätzlich die volle Dateigrenze und Einseiter für 6 Module ausreizt, liegt theoretisch bei ~6,97 € (−0,55 €); über das Semester bleibt auch dieser Nutzer bei ~+6 €. **Empfehlung: Klausurmodus 50 statt 60 pro Woche**, dann ist jeder einzelne Monat ≥ 0 (Rechnung: `docs/ki-kosten.md` Abschnitt 6).
 
 **Damit es sich gut anfühlt (aus der Recherche):**
 - Preis immer **vor** der Aktion zeigen, in Credits und als Vergleich („= 1 Lernzettel“). Nie nachträglich abbuchen.
@@ -83,10 +83,11 @@ Alles Automatische (Karteikarten, Zusammenfassungen, Übungsblatt-Hilfen, Wochen
 | | KI-Kosten | Rest für uns |
 |---|---|---|
 | Durchschnitt (mäßig: 1 Lernzettel + 1 Spickzettel sofort) | ~1,18 € | ~5,24 € |
-| fleißig (2 + 2 sofort) | ~1,60 € | ~4,82 € |
-| fleißig im Klausurmonat (4 + 5) | ~2,18 € | ~4,24 € |
+| fleißig (2 + 2 sofort, 1× „Jetzt“) | ~1,65 € | ~4,77 € |
+| fleißig im Klausurmonat (4 Lernzettel, davon 1 groß, + 5 Spickzettel; kaum neue Dateien) | ~1,61 € | ~4,81 € |
 | Maximum Vorlesungsmonat (alle Credits, 100 Dateien, 6 Module) | ~4,85–5,01 € | ~1,41–1,57 € |
-| Maximum Klausurmonat (60/Woche + volle Reserve) | ~5,76 € | ~0,66 € |
+| Maximum Klausurmonat nach Vorlesungsende (60/Woche + Reserve 80) | ~5,51 € | ~0,91 € |
+| Maximum Klausurmonat noch in der Vorlesungszeit (alles voll) | ~6,97 € | ~−0,55 € (mit Klausurmodus 50/Woche: +0,06 €) |
 
 Der Deckel ist das Wochenbudget, nicht das Modell: terra macht Aktionen für den Nutzer billiger (mehr pro Credit), am Höchstwert ändert es wenig.
 
