@@ -33,6 +33,11 @@ for (const [v, name] of [['v1', 'Haiku medium'], ['v5', 'Haiku high'], ['v6', 'H
   line(`  ${name} – Vorlesung u. a.`, fileVerdicts(both, v, lect));
   line(`  ${name} – Übungsblätter`, fileVerdicts(both, v, help));
 }
+// Denkbudget (Task budget) über die API, 02.12.: zum Vergleich Haiku max auf denselben Dateien
+for (const [v, name] of [['v4', 'Haiku max (gleiche Dateien)'], ['v10', 'Haiku max, Budget 30k'], ['v11', 'Haiku max, Budget 20k']]) {
+  line(`  ${name} – Vorlesung u. a.`, fileVerdicts(['study-models'], v, lect));
+  line(`  ${name} – Übungsblätter`, fileVerdicts(['study-models'], v, help));
+}
 line('  Mistral Medium 3.5 – alle', fileVerdicts(['study-models'], 'v2', () => true));
 line('  Mistral Large 4 – alle', fileVerdicts(['study-models'], 'v7', () => true));
 line('  OpenAI gpt-6-luna – Vorlesung u. a.', fileVerdicts(['study-models'], 'v8', lect));
