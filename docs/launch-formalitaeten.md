@@ -10,7 +10,7 @@ Haken setzen, wenn erledigt. Fragen an Rayyan unter „Nachrichten“ in `NOTIZE
 
 Davon hängt fast alles andere ab: Impressum, Apple-Konto, Bankkonto, Steuern.
 
-- [ ] **Rechtsform.** Wer zu zweit ein Projekt mit Gewinnabsicht betreibt, ist automatisch eine **GbR**, auch ohne Vertrag. Also bewusst entscheiden:
+- [x] **Rechtsform.** *Entschieden 02.12.2026 (Mika): Start als **GbR**, 50/50, Code und Name gehören der GbR; UG später, wenn viele zahlende Nutzer oder nennenswerter Gewinn.* Wer zu zweit ein Projekt mit Gewinnabsicht betreibt, ist automatisch eine **GbR**, auch ohne Vertrag. Also bewusst entscheiden:
   - **GbR:** formfrei, kein Startkapital, einfache Buchhaltung (Einnahmen-Überschuss-Rechnung). Aber beide haften **persönlich und unbegrenzt**, auch für Fehler des anderen.
   - **UG (haftungsbeschränkt):** Haftung nur mit dem Firmenvermögen. Dafür Notar und Handelsregister (einige hundert Euro), Bilanz, Jahresabschluss, mehr Aufwand.
   - **Einzelperson** (einer ist Anbieter, der andere bekommt per Vertrag einen Anteil): am einfachsten, aber rechtlich trägt einer alles.
@@ -40,7 +40,7 @@ Ablauf steht in `mobile/APPSTORE.md` Abschnitt 1. Neu durch das Abo:
 
 ## 4. Verträge und Rechte
 
-- [ ] **Vertrag zwischen Mika und Rayyan** (auch bei GbR schriftlich): Anteile und Gewinnverteilung, wem Code, Name „Ordo“ und Logo gehören (am besten der Gesellschaft), wer was entscheiden darf, Kosten, was beim Ausstieg eines von beiden passiert.
+- [ ] **Vertrag zwischen Mika und Rayyan** (auch bei GbR schriftlich; schon fest: 50/50, Code und Name gehören der GbR): Anteile und Gewinnverteilung, wem Code, Name „Ordo“ und Logo gehören (am besten der Gesellschaft), wer was entscheiden darf, Kosten, was beim Ausstieg eines von beiden passiert.
 - [ ] **Marke „Ordo“:** Register von DPMA, EUIPO und WIPO durchsuchen (Klassen 9 Software, 41/42). Im App Store gibt es schon Apps mit „Ordo“ im Namen. Bei Konflikt lieber vor dem Start umbenennen. Eigene Anmeldung beim DPMA kostet online 290 € für bis zu drei Klassen.
 - [ ] **Uni Köln:** Stellungnahme zu ILIAS-Zugriff und Namensnennung einholen (Mail-Entwurf in `mobile/APPSTORE.md` Abschnitt 13). **Vor dem ersten bezahlten Abo**, weil Geld die Lage ändert. Für jede weitere Uni (auch Moodle-Unis) gilt dasselbe.
 - [ ] **Datenquellen, die bei kommerzieller Nutzung etwas brauchen:**
