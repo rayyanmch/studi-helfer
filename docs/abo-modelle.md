@@ -43,6 +43,43 @@ ILIAS-Abruf, Fristen, Kalender, Stundenplan, Mail, Mensa, Places und Abgleich ko
 
 **Wahl-Annahmen der Simulation:** kaum Aktive nehmen Basis (Pause: 50 % behalten); Mäßige Basis, im Klausurmonat zur Hälfte Plus; Fleißige 60 % Plus im Semester, im Klausurmonat alle Plus; Extreme immer Plus. Änderbar in `CHOICE` in `pricing.mjs`.
 
+## Konzept: Wochen-Credits nur für aktive Aktionen (Rayyans Idee, 02.12.)
+
+Alles Automatische (Karteikarten, Zusammenfassungen, Übungsblatt-Hilfen, Wochen-Einseiter) kostet **nie** Credits. Credits gibt es nur für Dinge, die man selbst anstößt. Das Budget erneuert sich **jede Woche** (wie Claudes Wochenlimit), passend zum Rhythmus der Vorlesungswochen.
+
+**Wert:** 1 Credit = höchstens 2 ct$ API-Kosten. Jede Aktion zeigt **vorher** ihren Preis, geschätzt aus Art, Materialmenge und „sofort / bis morgen früh“; bezahlt wird der angezeigte Preis (aufgerundet, mindestens 1).
+
+| Aktion | Kosten für uns | Credits |
+|---|---|---|
+| Lernzettel sofort (Sonnet, ~5 Seiten) | ~17 ct$ | **9** (viel Material bis ~21) |
+| Lernzettel bis morgen früh (Haiku) | ~1,9 ct$ | **1** |
+| Klausur-Spickzettel sofort (Sonnet) | ~37 ct$ | **19** (großer Mathe-Kurs ~30) |
+| Klausur-Spickzettel sofort (mit terra) | ~9,6 ct$ | **5** |
+| Klausur-Spickzettel bis morgen früh (Haiku, kleinerer Kurs) | ~3,5 ct$ | **2** (großer Kurs 9, mit terra 3) |
+| Einseiter extra sofort | ~9 ct$ (terra 2,4) | **5** (terra 2) |
+| Einseiter extra bis morgen früh | ~1,5 ct$ | **1** |
+| „Jetzt auswerten“ (Sonnet, 25 s) | ~5,6 ct$ | **3** |
+| „Vorziehen“ (Haiku einzeln, 4–8 min) | ~3,3 ct$ | **2** |
+
+**Budget je Woche:**
+- **Plus: 40 Credits pro Woche**, neu jeden Montag. Nicht verbrauchte Credits bleiben bis zu einer Woche liegen (höchstens 80 auf dem Konto).
+- **Klausurmodus:** in den 4 Wochen vor den eigenen Klausuren **60 pro Woche**.
+- **Basis (optional): 5 pro Woche**, reicht für „bis morgen früh“-Blätter zum Ausprobieren (kostet uns höchstens 0,40 €/Monat).
+- **Credit-Paket:** 50 Credits für 1,99 € (Kosten höchstens 0,92 €, netto 1,42 €). Gekaufte Credits verfallen nie (Apple-Regel 3.1.1) und werden nach den Wochen-Credits verbraucht.
+
+**Was 40 Credits pro Woche sind:** 2 Spickzettel sofort, oder 4 Lernzettel sofort, oder 20 Spickzettel „bis morgen früh“, oder gemischt (1 Lernzettel + 1 Spickzettel sofort + 6 „bis morgen früh“). Mit terra: 8 Spickzettel sofort. Ein fleißiger Studi braucht ~13 Credits pro Woche, im Klausurmonat ~30 – beides deutlich darunter.
+
+**Höchstkosten je Plus-Abo** (alles ausgereizt, 6,42 € netto): Vorlesungsmonat ~5,01 € (Rest +1,41 €), Klausurmonat ~5,03 € (+1,39 €), Klausurmonat mit voller Reserve ~5,76 € (+0,66 €). **Damit ist jeder Monat sicher gedeckelt**, mit oder ohne terra (mit terra bekommt der Nutzer für dieselben Credits mehr).
+
+**Damit es sich gut anfühlt (aus der Recherche):**
+- Preis immer **vor** der Aktion zeigen, in Credits und als Vergleich („= 1 Lernzettel“). Nie nachträglich abbuchen.
+- „Bis morgen früh“ als günstige Alternative direkt daneben (1–2 statt 9–19 Credits). So gehen Credits selten aus.
+- Fehlgeschlagene oder abgebrochene Blätter kosten nichts (Credits zurück).
+- Wochenbalken nur im Lernbereich („Diese Woche noch 28 Credits · neu am Montag“), kein Zähler auf jeder Seite; Hinweis erst bei unter 20 %.
+- Werte nie still ändern; Änderungen ankündigen.
+
+**Gegenüber der unsichtbaren Grenze (Fair Use):** Credits deckeln exakt und lassen jeden selbst mischen (viele billige Nacht-Blätter oder wenige teure sofort). Dafür sieht man eine Zahl, und die Forschung zeigt, dass sichtbare Zähler die Nutzung etwas bremsen. Die wöchentliche Erneuerung, der Preis vorab und die billige Nacht-Variante dämpfen das.
+
 ## Was die Recherche zeigt (kurz)
 
 1. **Flatrates werden bevorzugt, selbst wenn sie teurer sind,** und erhöhen die Kündigungen nicht (Lambrecht & Skiera, deutsche Internettarife). Ein laufender Zähler verdirbt die Freude („Taxameter-Effekt“).
