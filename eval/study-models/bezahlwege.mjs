@@ -57,3 +57,15 @@ for (const mac of [0.5, 0.8]) {
 // Auszahlung bei Apple/Paddle (vereinfachend: Durchschnittspreis der Mischung).
 const avgPrice = plusShare * 8.99 + (1 - plusShare) * 2.99;
 console.log(`\n## Kleinunternehmer-Grenze 25 000 €/Jahr ≈ ${Math.round(25000 / 12 / avgPrice)} Abonnenten im Jahresschnitt (Mischung, Ø ${e(avgPrice)}), nur Plus ≈ ${Math.round(25000 / 12 / 8.99)}`);
+
+// PayPal über Stripe (docs.stripe.com/payments/paypal, stripe.com/de/pricing/local-payment-methods, 02.12.2026):
+// Stripe 0,2 % + 0,10 € zusätzlich zur PayPal-Gebühr; PayPal Händler 2,99 % + 0,39 € oder Kleinbetrag-Tarif 4,99 % + 0,09 € (auf Antrag);
+// Abo-Verwaltung wie bei Karte ~0,7 %. Geht auch für Abos (wiederkehrende PayPal-Zahlungen im Dashboard aktivieren, PayPal prüft bis 5 Werktage).
+console.log('\n## PayPal über Stripe: Gebühr je Zahlung und was vor KI bleibt (Kleinunternehmer / normale USt)');
+for (const [tarif, pct, fix] of [['PayPal Standard', 0.0299, 0.39], ['PayPal Kleinbetrag', 0.0499, 0.09]]) {
+  for (const price of [8.99, 2.99]) {
+    const fee = price * (pct + 0.002 + 0.007) + fix + 0.10;
+    const card = price * 0.022 + 0.25;
+    console.log(`  ${tarif.padEnd(19)} ${e(price)}: Gebühr ${e(fee)} (Karte ${e(card)}) → bleibt ${e(price - fee)} als Kleinunternehmer, ${e(price / (1 + VAT) - fee)} mit USt`);
+  }
+}

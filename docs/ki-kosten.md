@@ -184,7 +184,9 @@ Rechnung: `node eval/study-models/bezahlwege.mjs`. Faustrechnung, keine Steuerbe
 **Die drei Wege:**
 - **Apple:** Pflicht in der iPad-App, auch im Mac App Store. Apple verkauft selbst, führt die Umsatzsteuer ab und nimmt 15 %.
 - **Paddle:** Kasse auf unserer Website für die Mac-App. Paddle verkauft selbst („Merchant of Record“), führt die Umsatzsteuer ab und nimmt 5 % + 0,50 $. PayPal, Karte und Apple Pay sind enthalten.
-- **Stripe:** Kasse auf unserer Website. Wir verkaufen selbst und kümmern uns um Umsatzsteuer, Rechnungen, Kündigungsknopf, Widerruf und Rückbuchungen (~20 € je Fall). Stripe nimmt 1,5 % + 0,25 € (Karte im EWR) und ~0,7 % für die Abo-Verwaltung (nicht offiziell bestätigt). Karte, Link, Apple Pay und SEPA sind enthalten, PayPal nur teilweise.
+- **Stripe:** Kasse auf unserer Website. Wir verkaufen selbst und kümmern uns um Umsatzsteuer, Rechnungen, Kündigungsknopf, Widerruf und Rückbuchungen (~20 € je Fall). Stripe nimmt 1,5 % + 0,25 € (Karte im EWR) und ~0,7 % für die Abo-Verwaltung (nicht offiziell bestätigt). Karte, Link, Apple Pay, SEPA und PayPal sind enthalten (PayPal siehe unten).
+
+**PayPal über Stripe (geprüft 02.12.):** Geht für Firmen in Deutschland, auch für Abos, mit Bezahlseite und Kundenseite zum Kündigen. Dafür verbinden wir ein PayPal-Geschäftskonto mit Stripe und schalten im Stripe-Dashboard „wiederkehrende PayPal-Zahlungen“ ein. PayPal prüft das (bis zu 5 Werktage, eventuell mit Fragen zur Firma). Das Geld landet auf Wunsch direkt im Stripe-Guthaben. Kosten: PayPals eigene Gebühr (2,99 % + 0,39 €, oder auf Antrag der Kleinbetrag-Tarif 4,99 % + 0,09 €, der unter ~15 € günstiger ist) plus 0,2 % + 0,10 € für Stripe und ~0,7 % Abo-Verwaltung. Eine PayPal-Zahlung kostet bei Plus also ~0,72–0,84 € statt 0,45 € mit Karte, bei Basis ~0,37–0,61 € statt 0,32 €. Als Kleinunternehmer bleiben bei PayPal vom Plus-Abo ~8,15–8,27 € vor KI, immer noch weit mehr als bei Paddle (6,65 €). Kündigt ein Kunde die Abbuchungserlaubnis direkt bei PayPal, schlagen weitere Zahlungen fehl, bis er eine andere Zahlart wählt. Ob der Kleinbetrag-Tarif auch für Zahlungen über Stripe gilt, steht nicht in Stripes Doku, das fragen wir bei PayPal nach.
 
 **Bleibt je Abo vor KI:**
 
@@ -219,7 +221,7 @@ Paddle ist bei Basis schlechter als Apple, weil die festen 50 Cent bei 2,99 € 
 Kaufen 80 % auf dem Mac, steigt der letzte Wert auf 3,12 €. Mac über Paddle als Kleinunternehmer wäre mit 2,32 € der schlechteste Weg.
 
 **Was das für uns heißt:**
-- **Paddle bringt kaum mehr als Apple,** weil die meisten Abonnenten Basis haben. Paddle lohnt sich nur wegen der einfachen Abwicklung oder bei Semester- und Jahrespreisen, bei denen die 50 Cent nur einmal anfallen.
+- **Paddle bringt kaum mehr als Apple,** weil die meisten Abonnenten Basis haben. Paddle lohnt sich nur wegen der einfachen Abwicklung oder bei Semester- und Jahrespreisen, bei denen die 50 Cent nur einmal anfallen. PayPal ist kein Grund mehr für Paddle, das geht auch über Stripe.
 - **Stripe bringt je Abonnent ~0,10–0,25 € mehr,** kostet aber Arbeit: Rechnungen, Kündigungsknopf, Widerruf, Rückbuchungen.
 - **Kleinunternehmer + Stripe bringt am meisten,** ~0,30–0,60 € je Abonnent gegenüber nur Apple, solange wir unter der Umsatzgrenze bleiben. Davon gehen die ~19 % höheren Fixkosten ab: bei 100 Abonnenten ~0,15–0,40 € je Abonnent, bei 400 nur noch ~0,04–0,10 €. Ganz am Anfang mit wenigen Abonnenten ist der Vorteil also klein. Ob das für uns gilt (auch Kunden im EU-Ausland, Auszahlungen von Apple als Umsatz), muss die Steuerberatung prüfen.
 
@@ -233,3 +235,4 @@ Kaufen 80 % auf dem Mac, steigt der letzte Wert auf 3,12 €. Mac über Paddle a
 - MapTiler (Beispiel für einen Kachel-Dienst): [maptiler.com/cloud/pricing](https://www.maptiler.com/cloud/pricing/)
 - Stripe: [stripe.com/de/pricing](https://stripe.com/de/pricing), Kartenpreis bestätigt über [Sellfy-Gebührenrechner](https://sellfy.com/de/tools/stripe-gebuehrenrechner/); Gebühr für Stripe Billing nicht offiziell gefunden
 - PayPal (falls direkt): [paypal.com/de/webapps/mpp/merchant-fees](https://www.paypal.com/de/webapps/mpp/merchant-fees), laut [finanz.de](https://www.finanz.de/konto/paypal-gebuehren/) 2,99 % + 0,39 € (Kleinbetrag-Tarif 4,99 % + 0,09 €)
+- PayPal über Stripe: [docs.stripe.com/payments/paypal](https://docs.stripe.com/payments/paypal), [Abos mit PayPal](https://docs.stripe.com/billing/subscriptions/paypal), [Gebühren](https://stripe.com/de/pricing/local-payment-methods)
