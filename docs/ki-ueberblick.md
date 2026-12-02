@@ -36,7 +36,7 @@ Aufträge statt direkter Anfragen, weil Supabase Anfragen nach 150 s (bezahlt: 4
 | Spickzettel bis morgen früh | Haiku „xhigh“ (kleinere Kurse), sonst terra-Batch | ~3,5 ct$ bzw. ~4,8 ct$ | Haiku 10:0 gegen Sonnet |
 | Einseiter extra sofort | terra | ~2,4 ct$ | gleichwertig (20:19), viel weniger Fehler |
 
-**Verworfen (getestet):** Mistral (Medium und Large 4), OpenAI für Datei-Auswertungen (zu dünn), Blätter aus den gespeicherten Auswertungen (deutlich schlechter), weniger Aufwand bei Sonnet (spart nichts), Haiku auf kleinen Stufen für Vorlesungen.
+**Verworfen (getestet):** Mistral (Medium und Large 4), OpenAI für Datei-Auswertungen (zu dünn), Blätter aus den gespeicherten Auswertungen (deutlich schlechter), weniger Aufwand bei Sonnet (spart nichts), Haiku auf kleinen Stufen für Vorlesungen, Denkbudget für Haiku (spart ~⅔, aber Vorlesungen gewinnen nur noch 35–40 % statt 80 %; Reserve-Hebel, falls Kosten steigen).
 
 **Bewertungsregel:** Ein Kandidat ist gleichwertig, wenn er mindestens die Hälfte der entschiedenen Urteile gegen Sonnet gewinnt und höchstens ~15 % mehr Fehler macht. Richter: Opus 5.5, blind, in beiden Reihenfolgen, echte Dateien aus 5 Modulen.
 
@@ -102,5 +102,4 @@ Je KI-Auftrag eine Zeile (Art, Modell, Token, Kosten, Credits, Dauer – kein In
 
 1. **OpenAI einbinden:** Auftragsverarbeitungsvertrag abschließen, Datenschutzerklärung ergänzen, eigenen Server-Schlüssel anlegen (der Test-Schlüssel stand im Chat und wird gelöscht).
 2. **Was kostenlos ist, was Basis** (später).
-3. **Denkbudget für Haiku testen** (Anthropic-API-Schlüssel nötig, ~1 $; könnte die automatischen Kosten um ~⅓ senken).
-4. **Bauen:** Auftrags-Server mit Batch und Credit-Konto, App von Claude Code (nur Demo) auf den Server umstellen, Credits und „bis morgen früh“ in der Oberfläche, Messansichten. Dann 2–4 Wochen Beta.
+3. **Bauen:** Auftrags-Server mit Batch und Credit-Konto, App von Claude Code (nur Demo) auf den Server umstellen, Credits und „bis morgen früh“ in der Oberfläche, Messansichten. Dann 2–4 Wochen Beta.

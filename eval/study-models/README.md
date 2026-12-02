@@ -24,6 +24,7 @@ Bericht: `node <claude-api-skill>/shared/evals/report/build-report-lite.mjs .cla
 ## Ergebnisse
 
 - **v1 Haiku 5.5** (01.12.): durchgefallen, gleich gut nur 5/20, mehr Fehler (19 vs. 16).
+- **v10–v12 Haiku „max“ mit Denkbudget** (02.12., über die API, `--model anthropic:claude-haiku-5-5 --effort max --task-budget N`, Schlüssel `ANTHROPIC_API_KEY` in `web/.env.local`): v11 = 20 000, v10 = 30 000, v12 = 45 000 Token. Spart ~⅔, Siegquote gegen Sonnet aber nur 13 % / 35 % / 40 % (Vorlesungen) statt 80 % ohne Budget → nicht übernommen (`docs/ki-konzept.md`). Kosten der drei Läufe zusammen ~0,60 $ (Guthaben aus dem Max-Abo).
 
 ## Andere Anbieter (v2 Mistral Large 4, v3 Qwen3.5-397B bei OVHcloud)
 
