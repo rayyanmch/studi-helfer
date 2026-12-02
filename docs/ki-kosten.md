@@ -23,7 +23,7 @@ Beträge in ct$ sind US-Cent, so rechnen Anthropic und OpenAI ab. Umgerechnet is
 
 Die Umsatzsteuer führt Apple ab. Die Kleinunternehmerregelung ändert daran bei App-Store-Verkäufen nichts.
 
-**Mac-Verkauf über die eigene Website** (falls wir das statt des Mac App Store wählen): Mit Paddle als „Merchant of Record“ kostet ein Verkauf 5 % + 0,50 $. Paddle führt dann auch die Steuer ab. Bei 8,99 € bleiben so ~6,65 € netto statt 6,42 €. Bei 2,99 € sind es nur ~1,90 € statt 2,14 €, weil die festen 50 Cent bei kleinen Preisen ins Gewicht fallen. Lohnt sich also eher für Plus oder für Zahlungen je Semester.
+**Mac-Verkauf über die eigene Website** (Paddle oder Stripe statt Apple): siehe Abschnitt 12.
 
 ## 2. Was jede Aktion kostet
 
@@ -177,6 +177,52 @@ Grundlage ist die Semester-Simulation (`pricing.mjs`, zwei Abos mit terra). Ange
 - **Prompt-Caching:** Anweisungen und Antwortformat wiederholen sich bei jedem Auftrag. Gespeichert kosten sie ein Zehntel. Bei uns machen sie nur einen kleinen Teil der Kosten aus.
 - **Ältere Wochen erst beim ersten Öffnen** und **smarte Automatik** wirken stark bei wenig aktiven Nutzern. Sie stecken nur im Gelegenheitsnutzer und in der Simulation.
 
+## 12. Bezahlwege: was bei Apple, Paddle und Stripe bleibt
+
+Rechnung: `node eval/study-models/bezahlwege.mjs`. Faustrechnung, keine Steuerberatung. Kunde in Deutschland, monatliche Zahlung.
+
+**Die drei Wege:**
+- **Apple:** Pflicht in der iPad-App, auch im Mac App Store. Apple verkauft selbst, führt die Umsatzsteuer ab und nimmt 15 %.
+- **Paddle:** Kasse auf unserer Website für die Mac-App. Paddle verkauft selbst („Merchant of Record“), führt die Umsatzsteuer ab und nimmt 5 % + 0,50 $. PayPal, Karte und Apple Pay sind enthalten.
+- **Stripe:** Kasse auf unserer Website. Wir verkaufen selbst und kümmern uns um Umsatzsteuer, Rechnungen, Kündigungsknopf, Widerruf und Rückbuchungen (~20 € je Fall). Stripe nimmt 1,5 % + 0,25 € (Karte im EWR) und ~0,7 % für die Abo-Verwaltung (nicht offiziell bestätigt). Karte, Link, Apple Pay und SEPA sind enthalten, PayPal nur teilweise.
+
+**Bleibt je Abo vor KI:**
+
+| | Apple | Paddle | Stripe | Stripe als Kleinunternehmer |
+|---|---|---|---|---|
+| Plus 8,99 € | 6,42 € | 6,65 € | 7,11 € | 8,54 € |
+| Basis 2,99 € | 2,14 € | 1,90 € | 2,20 € | 2,67 € |
+
+Paddle ist bei Basis schlechter als Apple, weil die festen 50 Cent bei 2,99 € schwer wiegen. Stripe ist auf beiden Stufen am günstigsten.
+
+**Kleinunternehmerregelung (§ 19 UStG):** Sie gilt für die ganze GbR, nicht nur für einen Bezahlweg.
+- **Nur beim Direktverkauf ein Gewinn:** Bei Stripe berechnen wir dann keine Umsatzsteuer. Bei Apple und Paddle ändert sich nichts, weil dort der Händler verkauft und die Steuer immer draufschlägt.
+- **Laufende Kosten werden teurer:** Auf ausländische Leistungen (Anthropic, OpenAI, Supabase) müssen wir 19 % selbst abführen (§ 13b UStG) und bekommen sie nicht zurück. Inländische Rechnungen (z. B. Steuerberatung) zahlen wir ohne Vorsteuerabzug. KI und Fixkosten werden so ~19 % teurer, auch für iPad- und Paddle-Kunden.
+- **Umsatzgrenze:** 25 000 € Umsatz im Vorjahr, im laufenden Jahr höchstens 100 000 €. Bei unserer Mischung aus Plus und Basis sind das grob 470 Abonnenten im Jahresschnitt, bei nur Plus ~230.
+- **Fazit:** Kleinunternehmer lohnt sich nur zusammen mit Stripe. Mit Paddle oder nur Apple wäre sie ein Verlust.
+
+**Bleibt nach KI:**
+
+| | Apple | Paddle | Stripe |
+|---|---|---|---|
+| Plus fleißig, normale USt | 4,77 € | 5,00 € | 5,46 € |
+| Plus fleißig, Kleinunternehmer | 4,46 € | 4,68 € | 6,58 € |
+| Basis typisch, normale USt | 1,31 € | 1,07 € | 1,37 € |
+| Basis typisch, Kleinunternehmer | 1,15 € | 0,92 € | 1,69 € |
+
+**Ganze GbR** (Mischung wie in Abschnitt 9: ~24 % Plus, 76 % Basis, KI im Schnitt 0,65 €; iPad-Käufer zahlen immer über Apple). Je Abonnent und Monat, wenn die Hälfte auf dem Mac kauft:
+- **nur Apple:** 2,51 €
+- **Mac über Paddle:** 2,45 €
+- **Mac über Stripe:** 2,61 €
+- **Mac über Stripe als Kleinunternehmer:** 2,84 €
+
+Kaufen 80 % auf dem Mac, steigt der letzte Wert auf 3,12 €. Mac über Paddle als Kleinunternehmer wäre mit 2,32 € der schlechteste Weg.
+
+**Was das für uns heißt:**
+- **Paddle bringt kaum mehr als Apple,** weil die meisten Abonnenten Basis haben. Paddle lohnt sich nur wegen der einfachen Abwicklung oder bei Semester- und Jahrespreisen, bei denen die 50 Cent nur einmal anfallen.
+- **Stripe bringt je Abonnent ~0,10–0,25 € mehr,** kostet aber Arbeit: Rechnungen, Kündigungsknopf, Widerruf, Rückbuchungen.
+- **Kleinunternehmer + Stripe bringt am meisten,** ~0,30–0,60 € je Abonnent gegenüber nur Apple, solange wir unter der Umsatzgrenze bleiben. Davon gehen die ~19 % höheren Fixkosten ab: bei 100 Abonnenten ~0,15–0,40 € je Abonnent, bei 400 nur noch ~0,04–0,10 €. Ganz am Anfang mit wenigen Abonnenten ist der Vorteil also klein. Ob das für uns gilt (auch Kunden im EU-Ausland, Auszahlungen von Apple als Umsatz), muss die Steuerberatung prüfen.
+
 ## Quellen für Fixkosten (Stand Dezember 2026, vor dem Start auf den Seiten selbst prüfen)
 
 - Supabase: [supabase.com/pricing](https://supabase.com/pricing), [Egress](https://supabase.com/docs/guides/platform/manage-your-usage/egress)
@@ -185,3 +231,5 @@ Grundlage ist die Semester-Simulation (`pricing.mjs`, zwei Abos mit terra). Ange
 - Paddle: [paddle.com/pricing](https://paddle.com/pricing)
 - Resend: [resend.com/pricing](https://resend.com/pricing)
 - MapTiler (Beispiel für einen Kachel-Dienst): [maptiler.com/cloud/pricing](https://www.maptiler.com/cloud/pricing/)
+- Stripe: [stripe.com/de/pricing](https://stripe.com/de/pricing), Kartenpreis bestätigt über [Sellfy-Gebührenrechner](https://sellfy.com/de/tools/stripe-gebuehrenrechner/); Gebühr für Stripe Billing nicht offiziell gefunden
+- PayPal (falls direkt): [paypal.com/de/webapps/mpp/merchant-fees](https://www.paypal.com/de/webapps/mpp/merchant-fees), laut [finanz.de](https://www.finanz.de/konto/paypal-gebuehren/) 2,99 % + 0,39 € (Kleinbetrag-Tarif 4,99 % + 0,09 €)
