@@ -277,7 +277,7 @@ Begründung (für euch und falls Apple fragt):
 - Apple definiert „erheben“ (collect) als Übertragen von Daten vom Gerät, **sodass ihr oder eure Drittanbieter-Partner darauf länger zugreifen können**, als für die Anfrage in Echtzeit nötig ist. Partner meint Analyse-, Werbe- und SDK-Anbieter, deren Code ihr einbaut. Ordo hat keinen eigenen Server, keine Analyse, keine Werbung, kein SDK eines Dritten mit Datenübertragung.
 - Daten, die **nur auf dem Gerät** verarbeitet werden, gelten ausdrücklich nicht als erhoben. Das gilt für Dateien, Fristen, Stundenplan, eigene Termine, Einstellungen und den Mail-Zwischenspeicher.
 - Kennung und Passwort gehen nur an die Universität zu Köln (ILIAS, Uni-Postfach), so wie bei einem Browser oder einer Mail-App. Die Uni ist der Dienst der Nutzerin bzw. des Nutzers, nicht euer Partner; ihr habt keinen Zugriff.
-- Speiseplan (CloudMensa), Wetter (Open-Meteo), Karte (OpenStreetMap): Es gehen nur Anfragen ohne Personenbezug raus (Mensa und Zeitraum, feste Koordinaten der Uni, Kartenausschnitt). Die IP-Adresse wird von euch nicht gespeichert; Apple: Eine IP-Adresse, die bei einem Aufruf mitgeht und nicht gespeichert wird, muss nicht angegeben werden.
+- Speiseplan (CloudMensa), Wetter (Bright Sky, Daten des DWD): Es gehen nur Anfragen ohne Personenbezug raus (Mensa und Zeitraum, feste Koordinaten der Uni). Karte und Lernorte sind seit 05.12. in die App eingebaut (keine Abrufe). Die IP-Adresse wird von euch nicht gespeichert; Apple: Eine IP-Adresse, die bei einem Aufruf mitgeht und nicht gespeichert wird, muss nicht angegeben werden.
 - Daten, die **Apple** erhebt (Absturzberichte und Statistik bei Einwilligung der Nutzer, TestFlight), müsst ihr laut Apple nicht angeben.
 - Graubereich, ehrlich: Apple schreibt bei In-App-Nachrichten „E-Mails oder Textnachrichten angeben“. Das zielt auf Apps, die Nachrichten über eigene Server laufen lassen. Bei Ordo laufen Mails nur zwischen Gerät und Mailserver der Uni. „Keine Daten erfasst“ ist daher vertretbar; fragt Apple nach, so erklären.
 - Das Datenschutz-Manifest (`PrivacyInfo.xcprivacy`) sagt dasselbe: kein Tracking, keine erhobenen Datentypen. Ergänzung Speicherplatz siehe Abschnitt 3.
@@ -305,7 +305,7 @@ Erwartetes Ergebnis: **4+**. (Wer Mail nicht als „Chat“ wertet, kann Nein an
 
 ## 9. Exportkontrolle (Verschlüsselung)
 
-**Befund (wichtig, erledigt: Schlüssel entfernt):** In `Info.plist` stand `ITSAppUsesNonExemptEncryption = NO`. Das passt laut Apple, wenn die App **nur die Verschlüsselung des Betriebssystems** nutzt (z. B. HTTPS über `URLSession`). Ordo enthält aber im eingebetteten Python ein **eigenes OpenSSL** (im `_ssl`-Modul fest eingebaut, Version 3.5.9, geprüft am `Python.xcframework`). Darüber laufen die Anmeldung bei ILIAS, die Downloads und das Uni-Postfach (IMAP/SMTP mit TLS). Die WebView (Mensa, Wetter, Karte) nutzt dagegen die Verschlüsselung von iOS.
+**Befund (wichtig, erledigt: Schlüssel entfernt):** In `Info.plist` stand `ITSAppUsesNonExemptEncryption = NO`. Das passt laut Apple, wenn die App **nur die Verschlüsselung des Betriebssystems** nutzt (z. B. HTTPS über `URLSession`). Ordo enthält aber im eingebetteten Python ein **eigenes OpenSSL** (im `_ssl`-Modul fest eingebaut, Version 3.5.9, geprüft am `Python.xcframework`). Darüber laufen die Anmeldung bei ILIAS, die Downloads und das Uni-Postfach (IMAP/SMTP mit TLS). Die WebView (Mensa, Wetter) nutzt dagegen die Verschlüsselung von iOS.
 
 Laut Apples Tabelle gilt für „Industriestandard-Algorithmus, nicht vom Apple-Betriebssystem bereitgestellt“: **französische Verschlüsselungs-Erklärung hochladen, aber nur bei Vertrieb in Frankreich.** Eine US-Klassifizierung (CCATS) ist nur bei eigenen, nicht standardisierten Verfahren nötig, was bei Ordo nicht der Fall ist. Die meisten jährlichen Selbstklassifizierungs-Berichte an die US-Behörde BIS sind seit einer Regeländerung im März 2021 entfallen; Apples Dokumentation erwähnt sie trotzdem noch („might be required“).
 
@@ -348,7 +348,7 @@ SIGN-IN
 THIRD-PARTY CONTENT (5.2.2)
 - ILIAS: Ordo only accesses the signed-in student's own account and the same pages and files the student can open in a browser, for their own studies. Files are stored only on the device and never uploaded or shared. [Attached: statement from the University of Cologne, [STELLE], dated [DATUM].]
 - University email: standard IMAP/SMTP with the student's own account, using the server settings the university publishes for mail apps.
-- Canteen menu: public menu of the Kölner Studierendenwerk (via CloudMensa). Map data © OpenStreetMap contributors (attribution shown in the app). Weather: Open-Meteo.
+- Canteen menu: public menu of the Kölner Studierendenwerk (via CloudMensa), shown with their written permission. [Attached: permission from the Kölner Studierendenwerk, dated [DATUM].] Map data © OpenStreetMap contributors, built into the app (attribution shown in the app). Weather: Deutscher Wetterdienst open data (CC BY 4.0) via Bright Sky.
 - Ordo is an independent student project and is not affiliated with the University of Cologne; the app and its listing say so.
 
 NATIVE FUNCTIONALITY (4.2)
@@ -369,7 +369,7 @@ CONTACT
 | Richtlinie | Worum es geht | Stand bei Ordo | Risiko / was vorher tun |
 |---|---|---|---|
 | **2.1** App-Vollständigkeit | Demo-Konto bei Login; Demo-Modus nur mit vorheriger Zustimmung von Apple, muss alle Funktionen zeigen | Demo-Modus geplant | **hoch**, bis Prüf-Konto oder Zustimmung da ist. Prüf-Konto bei der Uni anfragen; sonst Apple vorher fragen. Demo-Modus vollständig testen. |
-| **5.2.2** Dienste Dritter | Wer Inhalte eines fremden Dienstes nutzt oder zeigt, braucht dessen ausdrückliche Erlaubnis nach dessen Nutzungsbedingungen; Nachweis auf Anfrage | ILIAS-Nutzungsvereinbarung der Uni regelt Apps/automatischen Zugriff nicht, verbietet aber Weitergabe von Zugangsdaten an Dritte (tut Ordo nicht) und private oder kommerzielle Nutzung außerhalb der Uni-Zwecke | **hoch**. Schriftliche Stellungnahme der Uni (CompetenceCenter E-Learning, ggf. ITCC) einholen und als Anhang beilegen. Ordo kostenlos und fürs Studium lassen. Für den Speiseplan Erlaubnis von Kölner Studierendenwerk/CloudMensa (die Schnittstelle ist nicht öffentlich dokumentiert). OSM-Kachelregeln und Open-Meteo-Bedingungen einhalten (Abschnitt 14). |
+| **5.2.2** Dienste Dritter | Wer Inhalte eines fremden Dienstes nutzt oder zeigt, braucht dessen ausdrückliche Erlaubnis nach dessen Nutzungsbedingungen; Nachweis auf Anfrage | ILIAS-Nutzungsvereinbarung der Uni regelt Apps/automatischen Zugriff nicht, verbietet aber Weitergabe von Zugangsdaten an Dritte (tut Ordo nicht) und private oder kommerzielle Nutzung außerhalb der Uni-Zwecke | **hoch**. Schriftliche Stellungnahme der Uni (CompetenceCenter E-Learning, ggf. ITCC) einholen und als Anhang beilegen. Ordo kostenlos und fürs Studium lassen. Für den Speiseplan schriftliche Erlaubnis vom Kölner Studierendenwerk (die CloudMensa-Schnittstelle ist nicht öffentlich dokumentiert, Fotos sind geschützt; Mail-Entwurf Abschnitt 13). Wetter und Karte sind seit 05.12. ohne Erlaubnis nutzbar (DWD-Daten CC BY 4.0, Karte eingebaut). |
 | **5.2.1** Geistiges Eigentum | keine fremden Marken/Namen ohne Erlaubnis, keine irreführenden Namen | „ILIAS“, „Universität zu Köln“, „Kölner Studierendenwerk“ werden beschreibend genannt; Hinweis „nicht offiziell“ steht in Beschreibung und Impressum | mittel. Kein Uni-Logo verwenden; in der Mail an die Uni fragen, ob „for students of the University of Cologne“ in Ordnung ist. |
 | **4.2** Mindestfunktion | mehr als eine verpackte Website, „app-like“ | Capacitor-Hülle, aber mit eingebettetem Python-Abruf, Dateien-App, Hintergrund-Abruf, lokalen Mitteilungen, Schlüsselbund, Quick Look, Teilen | gering bis mittel. Die nativen Teile in den Notizen und Bildschirmfotos zeigen (Dateien-App, Mitteilung). |
 | **2.5.2** Code im Bundle | kein Nachladen/Ausführen von Code, der Funktionen ändert | Python und alle Pakete liegen im Bundle, nichts wird nachgeladen | gering. So in den Notizen sagen. |
@@ -468,18 +468,31 @@ Viele Grüße
 
 ### An das Kölner Studierendenwerk (Speiseplan)
 
+Empfänger: Kölner Studierendenwerk (Hochschulgastronomie bzw. Kommunikation, Adresse auf kstw.de), in Kopie CloudMensa (`info@cloudmensa.io`, Deutsche Hochschulwerbung und -vertriebs GmbH, Siegen), weil der Speiseplan über deren Software kommt. Stand 05.12.: Ordo plant ein Abo, deshalb steht das so in der Mail (nicht „kostenlos“). Apple verlangt nach 5.2.2 eine Erlaubnis, die man auf Nachfrage vorlegen kann, also um eine **schriftliche** Antwort bitten.
+
 ```
-Betreff: Speiseplan in der Studierenden-App „Ordo“
+Betreff: Speiseplan und Mensa-Fotos in der Studierenden-App „Ordo“ – Bitte um Erlaubnis
 
 Guten Tag,
 
-wir sind zwei Studierende der Uni Köln und entwickeln die kostenlose App „Ordo“. Darin zeigen wir den Speiseplan Ihrer Mensen an, so wie er auf kstw.de über CloudMensa veröffentlicht wird (mit Quellenangabe „Kölner Studierendenwerk“ und dem Hinweis, dass Allergene und Preise ohne Gewähr sind). Die App ruft den Plan direkt vom Gerät ab, höchstens etwa alle 30 Minuten, und schickt keine Daten über die Nutzer.
+wir sind zwei Studierende der Universität zu Köln und entwickeln „Ordo“, eine App für Mac und iPad, die Studierenden den Überblick über Kurse, Fristen und den Uni-Alltag gibt. Ein Teil davon ist der Speiseplan Ihrer Mensen.
 
-Ist das für Sie in Ordnung? Falls Sie dafür eine bestimmte Schnittstelle oder Bedingungen vorsehen, passen wir die App gern an.
+So nutzt Ordo den Speiseplan heute:
+- Die App zeigt die Gerichte, Preise, Ausgaben, Kennzeichnungen (vegan, vegetarisch, Allergene) und die Fotos der Gerichte, so wie Sie sie auf kstw.de/speiseplan über CloudMensa veröffentlichen.
+- Die Daten werden direkt auf dem Gerät der Studierenden abgerufen, höchstens etwa alle 30 Minuten, und dort zwischengespeichert. Über die Nutzer wird nichts übertragen.
+- Als Quelle nennen wir das Kölner Studierendenwerk, mit dem Hinweis, dass Allergene und Preise ohne Gewähr sind.
+
+Ordo soll künftig über ein Abo finanziert werden. Bevor es so weit ist, möchten wir sicher sein, dass die Nutzung für Sie in Ordnung ist. Apple verlangt außerdem für den App Store eine Erlaubnis des Anbieters, die wir auf Nachfrage vorlegen können. Deshalb unsere Fragen:
+
+1. Dürfen wir den Speiseplan (Gerichte, Preise, Kennzeichnungen) in Ordo anzeigen?
+2. Dürfen wir die Fotos der Gerichte zeigen? Falls die Rechte bei CloudMensa oder einem Fotografen liegen: An wen sollen wir uns wenden?
+3. Gibt es einen Weg, den Sie für Apps bevorzugen (z. B. eine offizielle Schnittstelle oder einen Export), und Bedingungen, etwa zur Abrufhäufigkeit oder zur Quellenangabe?
+
+Über eine kurze schriftliche Antwort würden wir uns sehr freuen. Gern zeigen wir Ihnen die App auch persönlich.
 
 Viele Grüße
 [NAME]
-[E-MAIL]
+[E-MAIL] · [TELEFON]
 ```
 
 ---
@@ -496,7 +509,7 @@ Ehrliche Liste, ungefähr nach Dringlichkeit.
 
 **Erlaubnis und Rechte**
 - [ ] **Stellungnahme der Uni** (ILIAS, Name im Eintrag) und möglichst **Prüf-Konto** (Mail-Entwurf Abschnitt 13). Ohne das ist eine Ablehnung nach 5.2.2/2.1 wahrscheinlich.
-- [ ] **Speiseplan:** Zustimmung Kölner Studierendenwerk/CloudMensa.
+- [ ] **Speiseplan:** schriftliche Erlaubnis Kölner Studierendenwerk (in Kopie CloudMensa), vor allem für die **Fotos** (Mail-Entwurf Abschnitt 13). Ohne Erlaubnis zum Start: Fotos ausschalten (die App hat Symbole als Ersatz), nur Gerichte, Preise und Kennzeichnungen zeigen.
 - [ ] **Markenprüfung „Ordo“:** Register von DPMA, EUIPO und WIPO für Klassen 9 (Software) und 41/42 durchsehen; im App Store gibt es bereits Apps mit „Ordo“ im Namen, darunter eine Kalender-/To-do-App. Bei Konflikt lieber vor dem Start umbenennen.
 - [x] **Open-Meteo:** kostenloser Zugang nur für nicht-kommerzielle Nutzung (Ordo: kostenlos, ohne Werbung, passt); Quellenangabe nach CC BY 4.0 steht jetzt in Settings › Acknowledgements („Weather data by Open-Meteo.com (CC BY 4.0)“). Bei Geld mit Ordo: bezahlter Zugang nötig.
 - [ ] **OpenStreetMap-Kacheln:** Quellenangabe ist da, die WebView hängt jetzt „Ordo/1.0“ an ihre Kennung (`appendUserAgent` in `mobile/capacitor.config.json`; mit Domain ergänzen: „Ordo/1.0 (+https://[DOMAIN])“). Kein Offline-Vorladen. Für viele Nutzer langfristig einen eigenen oder bezahlten Kachel-Dienst nehmen.

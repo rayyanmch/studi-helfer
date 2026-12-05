@@ -44,9 +44,9 @@ Ablauf steht in `mobile/APPSTORE.md` Abschnitt 1. Neu durch das Abo:
 - [ ] **Marke „Ordo“:** Register von DPMA, EUIPO und WIPO durchsuchen (Klassen 9 Software, 41/42). Im App Store gibt es schon Apps mit „Ordo“ im Namen. Bei Konflikt lieber vor dem Start umbenennen. Eigene Anmeldung beim DPMA kostet online 290 € für bis zu drei Klassen.
 - [ ] **Uni Köln:** Stellungnahme zu ILIAS-Zugriff und Namensnennung einholen (Mail-Entwurf in `mobile/APPSTORE.md` Abschnitt 13). **Vor dem ersten bezahlten Abo**, weil Geld die Lage ändert. Für jede weitere Uni (auch Moodle-Unis) gilt dasselbe.
 - [ ] **Datenquellen, die bei kommerzieller Nutzung etwas brauchen:**
-  - Speiseplan: Zustimmung von Kölner Studierendenwerk bzw. CloudMensa.
-  - Wetter: Open-Meteo ist nur nicht-kommerziell kostenlos → bezahlter Zugang oder andere Quelle.
-  - Karte: OpenStreetMap-Kacheln nur für leichte Nutzung → eigener oder bezahlter Kachel-Dienst.
+  - Speiseplan: **schriftliche Erlaubnis** vom Kölner Studierendenwerk, in Kopie CloudMensa (Mail-Entwurf in `mobile/APPSTORE.md` Abschnitt 13). Stand 05.12.: Ordo liest die nicht dokumentierte Schnittstelle von CloudMensa (Deutsche Hochschulwerbung und -vertriebs GmbH, Siegen; keine Nutzungsbedingungen, keine öffentliche API). Gerichte und Preise sind Fakten (eher geringes Risiko), die **Fotos sind geschützt** (§ 72 UrhG) und das größte Risiko. Ohne Erlaubnis zum bezahlten Start die Fotos ausschalten. OpenMensa ist keine Alternative: Der Kölner Feed liest dieselbe Schnittstelle (Freiwilligen-Projekt).
+  - ~~Wetter~~ erledigt 05.12.: Bright Sky mit Daten des Deutschen Wetterdienstes (frei, auch kommerziell, CC BY 4.0).
+  - ~~Karte~~ erledigt 05.12.: eigene Kartendatei in der App (OpenStreetMap über Protomaps, ODbL), Orte aus mitgelieferter Liste.
   - Gmail: Für alle Nutzer braucht die Google-Anmeldung Googles Prüfung (heute Testmodus, höchstens 100 Testnutzer). Bei Gmail-Zugriff gelten strenge Regeln; ob zusätzlich ein kostenpflichtiges Sicherheitsgutachten nötig ist, hängt davon ab, ob Mail-Daten über einen Server laufen (bei Ordo nicht). Bei Google klären oder Gmail zum Start weglassen.
 
 ## 5. Rechtstexte
