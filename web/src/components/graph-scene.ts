@@ -588,10 +588,8 @@ export class GraphScene {
     return w;
   }
 
-  /** Runder, weicher Schein in einer Farbe (128 px, Mitte kräftig, Rand durchsichtig). Als Bild gecacht: billig zu zeichnen.
-   *  Im Hellen aufgehellt: eine kräftige Farbe auf hellem Grund sähe aus wie ein Schatten, nicht wie Licht. */
-  private glowOf(base: string): HTMLCanvasElement {
-    const color = this.theme?.dark ? base : mix(base, "#ffffff", 0.5);
+  /** Runder, weicher Schein in einer Farbe (128 px, Mitte kräftig, Rand durchsichtig). Als Bild gecacht: billig zu zeichnen. */
+  private glowOf(color: string): HTMLCanvasElement {
     let c = this.glows.get(color);
     if (c) return c;
     c = document.createElement("canvas");
@@ -723,7 +721,7 @@ export class GraphScene {
       if (lit && this.style.glow) {
         ctx.globalAlpha = a * 0.18;
         const glowLine = l.kind === "solution" || l.kind === "tree" ? t.course[s.color ?? "blue"].solid : color;
-        ctx.strokeStyle = t.dark ? glowLine : mix(glowLine, "#ffffff", 0.5);
+        ctx.strokeStyle = t.dark ? glowLine : "#ffffff";
         ctx.lineWidth = 5 / k;
         ctx.setLineDash([]);
         ctx.beginPath();
@@ -746,7 +744,8 @@ export class GraphScene {
     // Stärker bei Kursen, Hervorgehobenem und Treffern; Punkte, die gerade erscheinen, blitzen kurz auf.
     if (this.style.glow) {
       ctx.globalCompositeOperation = t.dark ? "lighter" : "source-over";
-      const base = t.dark ? 1 : 0.85;
+      // Im Hellen weiß: farbiger Schein auf hellem Grund wirkt immer wie ein Schatten, weißer ist heller als der Grund
+      const base = t.dark ? 1 : 1.6;
       for (const n of model.nodes) {
         if (n.x == null || n.kind === "term") continue;
         const a = alpha(n);
@@ -761,7 +760,7 @@ export class GraphScene {
         if (this.hovered?.id === n.id || this.focus.selected === n.id || this.focus.hover === n.id) strength = Math.max(strength, 0.75);
         const size = r * (n.kind === "course" ? 2.9 : 3.5) + 2 / k;
         ctx.globalAlpha = Math.min(1, (strength + flash) * base * a);
-        ctx.drawImage(this.glowOf(this.fill(n, t)), n.x - size, n.y! - size, size * 2, size * 2);
+        ctx.drawImage(this.glowOf(t.dark ? this.fill(n, t) : "#ffffff"), n.x - size, n.y! - size, size * 2, size * 2);
       }
       if (hits) {
         for (const [id, heat] of hits) {
@@ -770,7 +769,7 @@ export class GraphScene {
           const r = Math.max(radius(n, this.style.sizeBy), 1.3 / k);
           const size = r * (3.4 + heat * 1.8) + 4 / k;
           ctx.globalAlpha = Math.min(1, (0.35 + heat * 0.45) * base * alpha(n) * scale(n));
-          ctx.drawImage(this.glowOf(t.focus), n.x - size, n.y! - size, size * 2, size * 2);
+          ctx.drawImage(this.glowOf(t.dark ? t.focus : mix(t.focus, "#ffffff", 0.55)), n.x - size, n.y! - size, size * 2, size * 2);
         }
       }
       ctx.globalCompositeOperation = "source-over";
