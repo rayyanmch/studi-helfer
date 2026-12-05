@@ -3,7 +3,7 @@
 # Die App zeichnet sie selbst (MapLibre, components/PlacesMap.tsx): kein Kachelserver, keine Kosten, geht offline.
 # Neu ausschneiden ein-, zweimal im Jahr reicht (Campus ändert sich kaum). Lädt nur den Ausschnitt (~5 MB), nicht den Planeten.
 #
-#   bash web/scripts/map-extract.sh                 # Köln, neuester Build
+#   npm run map-extract --prefix web                # Köln, neuester Build
 #   bash web/scripts/map-extract.sh koeln 20261201  # bestimmter Build
 #
 # Braucht: pmtiles (brew install pmtiles). Neue Uni: Zeile unten und in MAPS in PlacesMap.tsx ergänzen (gleiche bounds).

@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "refresh-places": "node --no-warnings scripts/refresh-places.mjs",
+    "map-extract": "bash scripts/map-extract.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",
