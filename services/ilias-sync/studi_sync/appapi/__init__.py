@@ -19,6 +19,7 @@ Aufteilung:
                 Benachrichtigungen; Abruf in diesem Prozess statt als Unterprozess (iOS)
   syncfiles.py  Abgleich zwischen Geräten (window.studi.sync, docs/sync.md): Datendateien, Lernzettel-PDFs
   study.py      Lernbereich ohne KI (window.studi.study): Karten lernen, Lernzettel öffnen, Glossar
+  graph.py      Graph-Ansicht (window.studi.graph): Volltext und Themenwörter der PDFs (textindex.py)
 """
 
 from __future__ import annotations
@@ -93,6 +94,11 @@ _METHODS: dict[str, tuple[str, str]] = {
     "study.cancel": ("study", "cancel"),
     "study.analyze": ("study", "analyze"),
     "study.createSheet": ("study", "create_sheet"),
+    # graph.py (window.studi.graph, Volltext und Themen der PDFs, ohne KI)
+    "graph.topics": ("graph", "topics"),
+    "graph.index": ("graph", "index"),
+    "graph.build": ("graph", "build"),
+    "graph.progress": ("graph", "progress"),
     # Selbsttest der Brücke
     "ping": ("", "ping"),
     # Wie watchDeadlineFiles in main.js: Oberfläche lädt Fristen neu, wenn sich diese Dateien ändern

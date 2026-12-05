@@ -30,6 +30,7 @@ import { Button, Notice, Spinner, Swatch, colorOf, examLabel, examPart, nameOf, 
 import { CheckButton, FileRow, Highlight, displayName } from "./files";
 import { CoursesView } from "./CoursesView";
 import { ModuleView } from "./ModuleView";
+import { GraphView } from "./GraphView";
 import { openEvent, openNewEvent } from "./EventDialog";
 import { MensaView } from "./MensaView";
 import { StudyHub, useStudyDue } from "./StudyHub";
@@ -74,7 +75,7 @@ const LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 // Titel ohne „Submit “ vorne, für enge Stellen
 const bare = (t: string) => t.replace(/^Submit /, "");
 
-type View = "week" | "calendar" | "places" | "new" | "courses" | "mail" | "mensa" | "study" | "progress" | string; // string = Modul-Id
+type View = "week" | "calendar" | "places" | "new" | "courses" | "mail" | "mensa" | "study" | "progress" | string; // string = Modul-Id; "graph" / "graph:<Modul-Id>" = Graph-Ansicht
 
 function parseDay(iso: string) {
   const [y, m, d] = iso.split("-").map(Number);
@@ -206,13 +207,21 @@ export function Overview({
       setQuery("");
       setView("mail");
     };
+    // „Graph“ auf der Kursseite: Graph nur mit diesem Kurs
+    const goGraph = (e: Event) => {
+      const id = (e as CustomEvent<string | null>).detail;
+      setQuery("");
+      setView(id ? `graph:${id}` : "graph");
+    };
     window.addEventListener("studi:open-study", go);
     window.addEventListener("studi:open-progress", goProgress);
     window.addEventListener("studi:open-mail", goMail);
+    window.addEventListener("studi:open-graph", goGraph);
     return () => {
       window.removeEventListener("studi:open-study", go);
       window.removeEventListener("studi:open-progress", goProgress);
       window.removeEventListener("studi:open-mail", goMail);
+      window.removeEventListener("studi:open-graph", goGraph);
     };
   }, []);
   // Ordo-Konto: „Open Settings“ aus Study (iPad ohne Konto) und der Sync-Hinweis unten links
@@ -232,7 +241,8 @@ export function Overview({
   useEffect(() => trackView(settingsOpen ? "settings" : searching ? "search" : course ? "course" : view), [settingsOpen, searching, course, view]);
 
   // Seitenleiste: welcher Eintrag ist markiert? Die dunkle Markierung gleitet vom alten zum neuen Eintrag.
-  const activeNav = view === "mail" ? "mail" : searching ? null : course ? "courses" : view;
+  const graph = view === "graph" || view.startsWith("graph:");
+  const activeNav = view === "mail" ? "mail" : graph ? "courses" : searching ? null : course ? "courses" : view;
   const navRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Neuer Tab beginnt oben (sonst bleibt die Scrollposition des vorigen und der Titel ist verdeckt)
@@ -329,6 +339,10 @@ export function Overview({
         {view === "mail" && !searching ? (
           <div className="min-h-0 flex-1">
             <MailView onOpenAccounts={() => setAccountsOpen(true)} />
+          </div>
+        ) : graph ? (
+          <div className="view-in min-h-0 flex-1">
+            <GraphView key={view} courseId={view.startsWith("graph:") ? view.slice(6) : null} onBack={() => open("courses")} onOpenCourse={open} />
           </div>
         ) : (
           <>

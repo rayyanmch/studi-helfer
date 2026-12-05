@@ -17,6 +17,7 @@ const { startBundledUi } = require("./lib/ui-server");
 const updater = require("./lib/updater");
 const google = require("./lib/google");
 const unimail = require("./lib/unimail");
+const graphIndex = require("./lib/graph");
 const mailtools = require("./lib/mailtools");
 const vpn = require("./lib/vpn");
 const places = require("./lib/places");
@@ -28,6 +29,12 @@ const { createReminders, todayCount } = require("./lib/reminders");
 const { createLearnmods } = require("./lib/learnmods");
 const mensa = createMensa({ dataDir: backend.DATA_DIR });
 const learnmods = createLearnmods({ backend, BrowserWindow });
+const graph = graphIndex.create({
+  packaged: () => app.isPackaged,
+  broadcast: (channel, data) => {
+    for (const win of windows) win.webContents.send(channel, data);
+  },
+});
 
 /** Selbstlerneinheiten aus dem letzten Sync als PDF in die Kursordner drucken, danach Dateien neu laden. */
 async function renderLearnmods() {
@@ -46,6 +53,8 @@ async function refreshShapes() {
   } catch (e) {
     console.error("[pdf-shapes]", e);
   }
+  // Danach Volltext/Themen für den Graph, nur neue Dateien (erstmals gebaut wird er erst, wenn jemand den Graph öffnet)
+  graph.refreshIfBuilt();
 }
 
 /**
@@ -430,6 +439,8 @@ updater.register(handle, () => windows);
 google.register(handle);
 // Uni-Postfach mit dem ILIAS-Login (lib/unimail.js → Python-Helfer)
 unimail.register(handle, packaged);
+// Graph-Ansicht: Volltext + Themenwörter der PDFs (lib/graph.js → Python-Helfer textindex.py)
+graph.register(handle);
 mailtools.register(handle, packaged); // Newsletter abbestellen, Anhang in den Kursordner
 // Uni-VPN-Assistent (lib/vpn.js)
 vpn.register(handle, packaged);

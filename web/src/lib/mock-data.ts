@@ -17,6 +17,7 @@ export interface CourseFile {
   where?: string; // Ordner in ILIAS, z. B. „Woche 3/Vorlesung“
   modifiedAt?: number; // ms, zum Sortieren nach Datum
   shape?: "landscape" | "portrait"; // nur PDFs in der Mac-App: Format der ersten Seite (Querformat = Folien)
+  pages?: number; // nur PDFs in der Mac-App: Seitenzahl (pdfshape.py), Größe der Punkte in der Graph-Ansicht
 }
 
 export interface Folder {

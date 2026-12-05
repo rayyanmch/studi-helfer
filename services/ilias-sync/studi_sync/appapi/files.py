@@ -551,6 +551,7 @@ def get_files() -> list[dict[str, Any]]:
                 prev = nullish(changed.get(key), UNDEF)
                 sh = shapes.get(f["full"])
                 shape = nullish(js_get(sh, "shape"), UNDEF)
+                pages = nullish(js_get(sh, "pages"), UNDEF)
                 cats.setdefault(cat, []).append(drop_undef({
                     "id": fid,
                     "name": name,
@@ -562,6 +563,7 @@ def get_files() -> list[dict[str, Any]]:
                     "previousVersion": prev,
                     "path": f["full"],
                     "shape": shape,
+                    "pages": pages,
                     "modifiedAt": f["mtime"],
                     "part": part["label"] if len(m["parts"]) > 1 else None,
                     "where": folder,

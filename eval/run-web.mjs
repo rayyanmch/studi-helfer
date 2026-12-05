@@ -78,7 +78,7 @@ class Score {
 
 // Seitenformat wie in der App (pdfshape.py): echte PDFs über den Python-Helfer, ausgedachte Fälle über „shapes“.
 const PY = join(REPO, "services/ilias-sync/.venv/bin/python");
-const SHAPE_CODE = "import sys, json\nfrom pathlib import Path\nfrom studi_sync.pdfshape import shape_of\nroot = Path(sys.argv[1])\nprint(json.dumps({r: shape_of(root / r) for r in json.load(sys.stdin)}))";
+const SHAPE_CODE = "import sys, json\nfrom pathlib import Path\nfrom studi_sync.pdfshape import shape_of\nroot = Path(sys.argv[1])\nprint(json.dumps({r: shape_of(root / r)[0] for r in json.load(sys.stdin)}))";
 function shapesOf(c, root, rels) {
   if (c.kind !== "real") return c.shapes ?? {};
   const pdfs = rels.filter((r) => r.toLowerCase().endsWith(".pdf"));

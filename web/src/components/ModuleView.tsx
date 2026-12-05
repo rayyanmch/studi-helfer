@@ -5,7 +5,7 @@
 // Dann Dateien nach Art („Lecture slides“, „Exercises“ …) mit Filter, Suche und Sortierung.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarPlus, Check, GraduationCap, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FolderOpen, Pencil, RotateCcw, Search, X } from "lucide-react";
+import { CalendarPlus, Check, GraduationCap, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FolderOpen, Pencil, RotateCcw, Search, Waypoints, X } from "lucide-react";
 import { Button, Swatch, colorOf, examPart, tone } from "./ui";
 import { CheckButton, DocTile, FileRow, FolderBadge, displayName } from "./files";
 import { linkSolutions } from "@/lib/solutions";
@@ -99,6 +99,11 @@ export function ModuleView({
           <Button onClick={() => store.revealFile(course.folder)}>
             <FolderOpen size={14} aria-hidden /> {isIos() ? "Show in Files" : "Show in Finder"}
           </Button>
+          {files.length > 0 && (
+            <Button onClick={() => window.dispatchEvent(new CustomEvent("studi:open-graph", { detail: course.id }))} title="This course’s files as a graph">
+              <Waypoints size={14} aria-hidden /> Graph
+            </Button>
+          )}
         </div>
       </header>
 

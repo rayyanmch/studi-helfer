@@ -37,6 +37,7 @@ const MODES: Record<string, Mode> = {
   "studi.welcomeSeen": "value", // "1"
   "studi.reviewSince": "value", // Datum als roher Text
   "studi.calendars": "value", // { ilias, google } (Kalender-Haken, nicht die Kalender-Abos)
+  "studi.graph": "value", // Graph-Ansicht: Farbe, Größe, Filter (graph-data.ts)
 };
 const PREFIXES = ["studi.math.", "studi.glossarySeen."]; // je Modul, Wert
 

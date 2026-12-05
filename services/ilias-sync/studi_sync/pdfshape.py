@@ -1,7 +1,8 @@
 """Seitenformat der PDFs in den Kursordnern: Querformat = Folien, Hochformat = Blatt.
 
 Hilft der App bei mehrdeutigen Namen („Uebung03.pdf“ kann Übungsfolien oder Übungsblatt sein; doctype.ts).
-Gelesen wird nur die Größe der ersten Seite (pypdf, wenige Millisekunden je Datei, keine Texte).
+Gelesen wird nur die Größe der ersten Seite und die Seitenzahl (pypdf, wenige Millisekunden je Datei, keine Texte).
+Die Seitenzahl bestimmt in der Graph-Ansicht die Größe der Punkte.
 Ergebnis in <App-Daten>/pdf-shapes.json, je Pfad mit Größe und Änderungszeit, damit nur neue oder
 geänderte Dateien gelesen werden.
 """
@@ -12,28 +13,30 @@ from typing import Any
 from .common import DATA_DIR, load_config, read_json, write_json
 
 SHAPES = DATA_DIR / "pdf-shapes.json"
-VERSION = 1
+VERSION = 2  # 2: mit Seitenzahl
 # Fast quadratische Seiten (Poster, Scans mit Rand) bleiben ohne Angabe.
 RATIO = 1.1
 
 
-def shape_of(path: Path) -> str | None:
-    """„landscape“, „portrait“ oder None (quadratisch, kaputt, verschlüsselt)."""
+def shape_of(path: Path) -> tuple[str | None, int | None]:
+    """(„landscape“, „portrait“ oder None, Seitenzahl). None bei quadratischen, kaputten, verschlüsselten PDFs."""
     from pypdf import PdfReader
 
     try:
-        page = PdfReader(str(path)).pages[0]
+        reader = PdfReader(str(path))
+        pages = len(reader.pages)
+        page = reader.pages[0]
         box = page.mediabox
         w, h = float(box.width), float(box.height)
         if int(page.get("/Rotate", 0) or 0) % 180:
             w, h = h, w
     except Exception:  # noqa: BLE001 – kaputte oder verschlüsselte PDFs haben kein Format
-        return None
+        return None, None
     if w > h * RATIO:
-        return "landscape"
+        return "landscape", pages
     if h > w * RATIO:
-        return "portrait"
-    return None
+        return "portrait", pages
+    return None, pages
 
 
 def course_pdfs(cfg: dict[str, Any]) -> list[Path]:
@@ -67,7 +70,8 @@ def refresh() -> dict[str, Any]:
         if prev and prev.get("size") == st.st_size and prev.get("mtime") == int(st.st_mtime):
             files[key] = prev
             continue
-        files[key] = {"size": st.st_size, "mtime": int(st.st_mtime), "shape": shape_of(p)}
+        shape, pages = shape_of(p)
+        files[key] = {"size": st.st_size, "mtime": int(st.st_mtime), "shape": shape, "pages": pages}
         read += 1
     changed = files != known
     if changed or old.get("version") != VERSION:

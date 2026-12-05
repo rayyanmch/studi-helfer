@@ -105,6 +105,23 @@ contextBridge.exposeInMainWorld("studi", {
       return () => ipcRenderer.removeListener("studi:study:state", listener);
     },
   },
+  // Graph-Ansicht: Volltext und Themenwörter der PDFs (desktop/lib/graph.js), ohne KI
+  graph: {
+    topics: call("studi:graph:topics"),
+    index: call("studi:graph:index"),
+    build: call("studi:graph:build"),
+    progress: call("studi:graph:progress"),
+    onProgress(callback) {
+      const listener = (_event, p) => callback(p);
+      ipcRenderer.on("studi:graph:progress", listener);
+      return () => ipcRenderer.removeListener("studi:graph:progress", listener);
+    },
+    onChanged(callback) {
+      const listener = () => callback();
+      ipcRenderer.on("studi:graph:changed", listener);
+      return () => ipcRenderer.removeListener("studi:graph:changed", listener);
+    },
+  },
   // Abgleich zwischen Geräten (desktop/lib/sync-files.js, Vertrag docs/sync.md)
   sync: {
     stamps: call("studi:sync:stamps"),

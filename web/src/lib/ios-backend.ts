@@ -25,6 +25,8 @@ import type {
   DesktopDeadline,
   DesktopStatus,
   Fail,
+  GraphBackendApi,
+  GraphTopicFile,
   IliasCourse,
   Ok,
   SecureStoreApi,
@@ -341,6 +343,38 @@ function createSecure(): SecureStoreApi {
   };
 }
 
+/** window.studi.graph: wie desktop/lib/graph.js; Zwischenstände per Abfrage (die Brücke kennt keine Ereignisse). */
+function createGraph(): GraphBackendApi {
+  const progressListeners = new Set<(p: { done: number; total: number } | null) => void>();
+  const changedListeners = new Set<() => void>();
+  return {
+    topics: () =>
+      callOr<{ built: number | null; files: Record<string, GraphTopicFile> }>("graph.topics", { built: null, files: {} }, isObject),
+    index: () => callOr<{ built: number | null; files: Record<string, string> }>("graph.index", { built: null, files: {} }, isObject),
+    build: async () => {
+      // Während des Baus alle 500 ms nach dem Stand fragen
+      const timer = setInterval(async () => {
+        const p = await call<{ done: number; total: number } | null>("graph.progress");
+        if (!isFail(p)) for (const cb of progressListeners) cb(p);
+      }, 500);
+      try {
+        const res = (await call<Ok<{ count: number; read: number }>>("graph.build")) as Ok<{ count: number; read: number }> | Fail;
+        if (!isFail(res) && res.read > 0) for (const cb of changedListeners) cb();
+        return res;
+      } finally {
+        clearInterval(timer);
+        for (const cb of progressListeners) cb(null);
+      }
+    },
+    progress: async () => {
+      const p = await call<{ done: number; total: number } | null>("graph.progress");
+      return isFail(p) ? null : p;
+    },
+    onProgress: (cb) => listen(progressListeners, cb),
+    onChanged: (cb) => listen(changedListeners, cb),
+  };
+}
+
 /**
  * Sign in with Apple über das native Plugin. nonce = Rohwert: Apple bekommt dessen SHA-256 (macht das Plugin),
  * Supabase signInWithIdToken den Rohwert. Fehler: "cancelled" (abgebrochen), "unsupported" (Fähigkeit fehlt, kommt
@@ -519,6 +553,7 @@ function createIosBackend(): IosDesktop {
     study: createStudy(),
     sync: createSync(),
     secure: createSecure(),
+    graph: createGraph(),
   };
 }
 

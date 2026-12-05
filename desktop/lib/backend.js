@@ -551,6 +551,7 @@ async function listFiles() {
           previousVersion: changed.get(key) ?? undefined,
           path: f.full,
           shape: shapes[f.full]?.shape ?? undefined,
+          pages: shapes[f.full]?.pages ?? undefined,
           modifiedAt: f.mtime.getTime(),
           part: m.parts.length > 1 ? part.label : null,
           where: dir,

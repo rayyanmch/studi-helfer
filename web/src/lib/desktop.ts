@@ -266,6 +266,31 @@ export interface StudiDesktop {
   sync?: SyncBackendApi;
   /** Sicherer Speicher für die Anmeldung beim Ordo-Konto (Mac: safeStorage, iPad: Schlüsselbund). Fehlt in älteren Fassungen. */
   secure?: SecureStoreApi;
+  /** Graph-Ansicht: Volltext und Themenwörter der PDFs (textindex.py), ohne KI. Fehlt in älteren Fassungen. */
+  graph?: GraphBackendApi;
+}
+
+// ------------------------------------------------------------------ Graph-Ansicht (textindex.py)
+
+/** Themen einer PDF: [stem, Schreibweise, Gewicht] (L2-normiert) und ähnliche PDFs [Pfad, Ähnlichkeit, gemeinsame Begriffe]. */
+export interface GraphTopicFile {
+  pages: number;
+  words: number;
+  top: [string, string, number][];
+  near: [string, number, string[]][];
+}
+
+export interface GraphBackendApi {
+  /** Themen je Pfad (klein, sofort). built = null: noch nie gebaut. */
+  topics(): Promise<{ built: number | null; files: Record<string, GraphTopicFile> }>;
+  /** Volltext je Pfad: Zeilen „stem\tAnzahl\tSeiten\tSchreibweise“ (ca. 2 MB, erst bei der Suche laden). */
+  index(): Promise<{ built: number | null; files: Record<string, string> }>;
+  /** Neue/geänderte PDFs lesen (erstmals ca. 30 s für ein Semester). Zwischenstände über onProgress. */
+  build(): Promise<Ok<{ count: number; read: number }> | Fail>;
+  progress(): Promise<{ done: number; total: number } | null>;
+  onProgress(callback: (p: { done: number; total: number } | null) => void): () => void;
+  /** Index hat sich geändert (nach einem Abruf mit neuen Dateien): neu laden. */
+  onChanged(callback: () => void): () => void;
 }
 
 // ------------------------------------------------------------------ Abgleich (docs/sync.md)

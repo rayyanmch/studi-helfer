@@ -25,6 +25,8 @@
     vpn-trusted                  Darf der Helfer die Bedienungshilfen nutzen? stdin: {"prompt"?} (macOS fragt nach).
     vpn-inspect                  Fehlersuche: Aufbau der Cisco-Fenster (ohne Feldinhalte).
     file-text                    Text einer Kursdatei mit Seitenmarken (Lernbereich); stdin: {"path", "maxChars"?}
+    text-index                   Volltext + Themenwörter aller PDFs für die Graph-Ansicht (→ text-index.json,
+                                 text-topics.json); nur neue/geänderte Dateien. Zwischenstände {"type": "progress"}.
     pferd-run --config DATEI     Intern: PFERD mit Köln-Korrekturen starten.
 
 Ergebnis: {"type": "result", ...} oder {"type": "error", "code": ..., "message": ...} (Exit 1).
@@ -142,6 +144,12 @@ def cmd_pdf_shapes(args: argparse.Namespace) -> None:
     from .pdfshape import refresh
 
     emit({"type": "result", **refresh()})
+
+
+def cmd_text_index(args: argparse.Namespace) -> None:
+    from .textindex import refresh
+
+    emit({"type": "result", **refresh(progress=lambda done, total: emit({"type": "progress", "done": done, "total": total}))})
 
 
 def cmd_sheet_deadlines(args: argparse.Namespace) -> None:
@@ -266,6 +274,7 @@ def main() -> int:
     p = sub.add_parser("calendars"); p.set_defaults(fn=cmd_calendars)
     p = sub.add_parser("orga"); p.set_defaults(fn=cmd_orga)
     p = sub.add_parser("pdf-shapes"); p.set_defaults(fn=cmd_pdf_shapes)
+    p = sub.add_parser("text-index"); p.set_defaults(fn=cmd_text_index)
     p = sub.add_parser("calendar-test"); p.add_argument("--url", required=True); p.set_defaults(fn=cmd_calendar_test)
     p = sub.add_parser("sync"); p.add_argument("--auto", action="store_true"); p.set_defaults(fn=cmd_sync)
     for name, fn in (("mail-check", cmd_mail_check), ("mail-list", cmd_mail_list), ("mail-modify", cmd_mail_modify), ("mail-send", cmd_mail_send), ("mail-attachment", cmd_mail_attachment), ("file-text", cmd_file_text),

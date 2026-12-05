@@ -2,7 +2,7 @@
 
 // „Courses“: alle Module als Kacheln. Ein Klick öffnet die Modulseite.
 
-import { AlertTriangle, FolderOpen, Settings2 } from "lucide-react";
+import { AlertTriangle, FolderOpen, Settings2, Waypoints } from "lucide-react";
 import { Button, Swatch, colorOf, folderName, inDays, tone } from "./ui";
 import type { Course, Deadline } from "@/lib/mock-data";
 import * as store from "@/lib/app-store";
@@ -38,6 +38,11 @@ export function CoursesView({ onOpen, onEditCourses }: { onOpen: (id: string) =>
           </p>
         </div>
         <div className="flex gap-2">
+          {courses.length > 0 && (
+            <Button onClick={() => onOpen("graph")} title="All your files as a graph" className="whitespace-nowrap">
+              <Waypoints size={14} aria-hidden /> Graph
+            </Button>
+          )}
           {app.mode === "desktop" && app.targetPath && (
             <Button onClick={() => store.revealFile(app.targetPath ?? undefined)} title={isIos() ? "Show in the Files app" : `Show ${app.targetDir} in Finder`} className="whitespace-nowrap">
               <FolderOpen size={14} aria-hidden /> Open “{folderName(app.targetDir)}” folder
