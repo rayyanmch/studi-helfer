@@ -2,7 +2,8 @@
 
 /* Designsprache „Wochenstreifen“: kühles Hellgrau, weiße Flächen, Tinte als Hauptfarbe,
    jeder Kurs hat eine eigene Farbe (--c-<farbe>). Schrift: Instrument Sans. */
-:root {
+:root,
+[data-graph-theme="light"] {
   --bg: #f2f4f7;
   --sidebar: #ffffff;
   --surface: #ffffff;
@@ -98,8 +99,10 @@
   }
 }
 
-/* In der App „Dark“ gewählt: immer dunkel, egal was der Mac sagt. */
-:root[data-theme="dark"] {
+/* In der App „Dark“ gewählt: immer dunkel, egal was der Mac sagt. Auch für die Graph-Ansicht, die standardmäßig
+   dunkel ist (data-graph-theme an ihrem Bereich, GraphView.tsx); „light“ dort nutzt die Werte von :root oben. */
+:root[data-theme="dark"],
+[data-graph-theme="dark"] {
   --bg: #15191e;
   --sidebar: #1b2026;
   --surface: #20262d;
@@ -148,10 +151,12 @@
 :root {
   color-scheme: light dark;
 }
-:root[data-theme="light"] {
+:root[data-theme="light"],
+[data-graph-theme="light"] {
   color-scheme: light;
 }
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+[data-graph-theme="dark"] {
   color-scheme: dark;
 }
 

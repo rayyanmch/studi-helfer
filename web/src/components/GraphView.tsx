@@ -34,6 +34,7 @@ import {
   type GNode,
   type GraphModel,
   type GraphPrefs,
+  type GraphTheme,
   type LabelMode,
   type LinkMode,
   type SizeBy,
@@ -62,8 +63,8 @@ const DAY = 86_400_000;
 
 // ------------------------------------------------------------------ Farben aus dem CSS (hell/dunkel)
 
-function readTheme(): Theme {
-  const cs = getComputedStyle(document.documentElement);
+function readTheme(el: HTMLElement): Theme {
+  const cs = getComputedStyle(el);
   const v = (n: string) => cs.getPropertyValue(n).trim();
   const bg = v("--bg");
   const [r, g, b] = (bg.match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((x) => parseInt(x, 16));
@@ -85,11 +86,12 @@ function readTheme(): Theme {
   };
 }
 
-/** Farben neu lesen, wenn Hell/Dunkel wechselt (Mac-Einstellung oder „Appearance“ in der App). */
-function useTheme(): Theme | null {
+/** Farben am Graph-Bereich lesen (eigenes Hell/Dunkel), neu bei Wechsel der Einstellung, des Macs oder der App. */
+function useTheme(el: HTMLElement | null, mode: GraphTheme): Theme | null {
   const [theme, setTheme] = useState<Theme | null>(null);
   useEffect(() => {
-    const update = () => setTheme(readTheme());
+    if (!el) return;
+    const update = () => setTheme(readTheme(el));
     update();
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     mq.addEventListener("change", update);
@@ -99,7 +101,7 @@ function useTheme(): Theme | null {
       mq.removeEventListener("change", update);
       mo.disconnect();
     };
-  }, []);
+  }, [el, mode]);
   return theme;
 }
 
@@ -108,7 +110,8 @@ function useTheme(): Theme | null {
 export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string | null; onBack: () => void; onOpenCourse: (id: string) => void }) {
   const app = useApp();
   const prefs = useGraphPrefs();
-  const theme = useTheme();
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const theme = useTheme(root, prefs.theme);
   const [only, setOnly] = useState<string | null>(courseId); // von der Kursseite: nur dieser Kurs (nicht gespeichert)
   const [query, setQuery] = useState("");
   const [searchOn, setSearchOn] = useState(false); // Suchfeld schon benutzt → Volltext laden
@@ -306,7 +309,11 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
   const building = topics.progress;
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col bg-bg">
+    <div
+      ref={setRoot}
+      data-graph-theme={prefs.theme === "app" ? undefined : prefs.theme}
+      className="relative flex h-full min-h-0 flex-col bg-bg text-text"
+    >
       <header className="drag flex h-[52px] shrink-0 items-center gap-3 pl-4 pr-4">
         <button
           onClick={onBack}
@@ -619,6 +626,17 @@ function ToolPopover({
 function DisplayButton({ prefs }: { prefs: GraphPrefs }) {
   return (
     <ToolPopover label="Display" icon={<SlidersHorizontal size={14} aria-hidden />} width={300}>
+          <Heading>Background</Heading>
+          <Seg<GraphTheme>
+            label="Background"
+            value={prefs.theme}
+            onChange={(theme) => setGraphPrefs({ theme })}
+            options={[
+              ["dark", "Dark"],
+              ["light", "Light"],
+              ["app", "Like app"],
+            ]}
+          />
           <Heading>Color by</Heading>
           <Seg<ColorBy>
             label="Color by"
@@ -677,6 +695,7 @@ function DisplayButton({ prefs }: { prefs: GraphPrefs }) {
                 labels: DEFAULT_PREFS.labels,
                 terms: DEFAULT_PREFS.terms,
                 glow: DEFAULT_PREFS.glow,
+                theme: DEFAULT_PREFS.theme,
               })
             }
             className="mt-2 text-[12px] font-semibold text-muted hover:text-text"

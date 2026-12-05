@@ -20,6 +20,7 @@ export type ColorBy = "course" | "type" | "week" | "age";
 export type SizeBy = "pages" | "bytes" | "equal";
 export type LinkMode = "off" | "strong" | "more";
 export type LabelMode = "auto" | "all" | "none";
+export type GraphTheme = "dark" | "light" | "app"; // app = folgt dem Erscheinungsbild von Ordo
 
 export interface GraphPrefs {
   colorBy: ColorBy;
@@ -28,6 +29,7 @@ export interface GraphPrefs {
   terms: boolean; // gemeinsame Begriffe als Knoten
   glow: boolean; // weicher Schein um die Punkte
   keyOpen: boolean; // Farbschlüssel oben rechts ausgeklappt
+  theme: GraphTheme; // Graph-Bereich standardmäßig dunkel, unabhängig von der App
   labels: LabelMode;
   hiddenCourses: string[];
   hiddenTypes: DocType[];
@@ -42,6 +44,7 @@ export const DEFAULT_PREFS: GraphPrefs = {
   terms: true,
   glow: true,
   keyOpen: false,
+  theme: "dark",
   labels: "auto",
   hiddenCourses: [],
   hiddenTypes: [],
