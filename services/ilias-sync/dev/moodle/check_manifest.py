@@ -287,6 +287,11 @@ def main() -> int:
                       and int(a["id"]) == d["instance"],
                       f"{mc['key']}: Rohwerte {d['name']!r}: Moodle duedate={a['duedate']} cutoff={a['cutoffdate']} "
                       f"ext={ext} id={a['id']} ≠ Manifest {raw}, id={d['instance']}")
+                own = (last.get("submission") or {}).get("status")
+                check((own if own not in (None, "new") else None) == raw.get("submissionstatus")
+                      and bool(int(a.get("teamsubmission") or 0)) == bool(raw.get("teamsubmission")),
+                      f"{mc['key']}: Abgabestand {d['name']!r}: Moodle eigene={own} team={a.get('teamsubmission')} "
+                      f"≠ Manifest {raw.get('submissionstatus')}/{raw.get('teamsubmission')}")
                 effective = ext or int(a["duedate"])
                 # erledigt: eigene Abgabe oder (bei Gruppenabgabe) die der Gruppe
                 done = any((last.get(k) or {}).get("status") == "submitted" for k in ("submission", "teamsubmission"))
@@ -342,15 +347,19 @@ def main() -> int:
                 one = ws("core_calendar_get_calendar_event_by_id", eventid=ev["id"]).get("event", {})
                 got_e["location"] = one.get("location")
             check(got_e == e["expected"], f"{mc['key']}: Termin {e['name']!r}: Moodle → {got_e} ≠ Manifest {e['expected']}")
-        if mc.get("announcements"):
-            forums = ws("mod_forum_get_forums_by_courses", **{"courseids[0]": mc["id"]})
-            news = next((f for f in forums if f["type"] == "news"), None)
-            discussions = ws("mod_forum_get_forum_discussions", forumid=news["id"]).get("discussions", []) if news else []
-            for a in mc["announcements"]:
-                hit = next((x for x in discussions if html.unescape(x["subject"]) == a["subject"]), None)
-                plain = lambda s: re.sub(r"<[^>]+>", "", s).strip()  # noqa: E731
-                check(hit is not None and plain(hit["message"]) == plain(a["message"]),
-                      f"{mc['key']}: Ankündigung {a['subject']!r} fehlt oder Text anders")
+        # Ankündigungen immer prüfen: auch solche, die nur in Moodle stehen, sollen auffallen
+        forums = ws("mod_forum_get_forums_by_courses", **{"courseids[0]": mc["id"]})
+        news = next((f for f in forums if f["type"] == "news"), None)
+        discussions = ws("mod_forum_get_forum_discussions", forumid=news["id"]).get("discussions", []) if news else []
+        subjects = {a["subject"] for a in mc.get("announcements", [])}
+        for x in discussions:
+            check(html.unescape(x["subject"]) in subjects,
+                  f"{mc['key']}: Ankündigung {x['subject']!r} in Moodle, aber nicht im Manifest")
+        for a in mc.get("announcements", []):
+            hit = next((x for x in discussions if html.unescape(x["subject"]) == a["subject"]), None)
+            plain = lambda s: re.sub(r"<[^>]+>", "", s).strip()  # noqa: E731
+            check(hit is not None and plain(hit["message"]) == plain(a["message"]),
+                  f"{mc['key']}: Ankündigung {a['subject']!r} fehlt oder Text anders")
         # Zeitleiste lässt Abgegebenes weg (darum taugt sie nicht als einzige Quelle für Fristen)
         if any(d["expected"] != "none" and d["expected"].get("done") for d in mc.get("deadlines", [])):
             tl = ws("core_calendar_get_action_events_by_timesort", timesortfrom=int(datetime.now().timestamp()) - 30 * 86400,
@@ -420,4 +429,11 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except RuntimeError as e:
+        if "invalidrecord" in str(e):
+            # z. B. nach „moodle.sh reset“: das Manifest nennt Kurse, die es im Test-Moodle nicht mehr gibt
+            print(f"Manifest passt nicht zum Test-Moodle ({e}): bash moodle.sh testdata neu ausführen", file=sys.stderr)
+            sys.exit(1)
+        raise

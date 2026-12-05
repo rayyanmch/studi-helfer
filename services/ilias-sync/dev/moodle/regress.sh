@@ -4,7 +4,8 @@
 #
 #   bash services/ilias-sync/dev/moodle/regress.sh <Log-Ordner> [--build]
 #
-# --build baut zusätzlich den Helfer (services/ilias-sync/build.sh) und startet ihn mit leerem Datenordner.
+# --build baut zusätzlich den Helfer (services/ilias-sync/build.sh) und startet ihn mit leerem Datenordner
+# (Befehl pdf-shapes: lädt Module, fragt aber den Schlüsselbund nicht ab; LOOP.md Regel 7).
 set -uo pipefail
 
 OUT="${1:?Log-Ordner fehlt}"
@@ -43,6 +44,6 @@ if [ "$BUILD" = "--build" ]; then
   mkdir -p "$EMPTY/Uni"
   : > "$EMPTY/schedule-set"
   printf '{"schedule":{"enabled":false},"notifications":false,"targetDir":"%s","courses":[]}\n' "$EMPTY/Uni" > "$EMPTY/config.json"
-  step helper-run env STUDI_DATA_DIR="$EMPTY" services/ilias-sync/dist/studi-sync/studi-sync has-credentials --username x
+  step helper-run env STUDI_DATA_DIR="$EMPTY" services/ilias-sync/dist/studi-sync/studi-sync pdf-shapes
 fi
 echo "Ergebnis: $(grep -c ' rc=0 ' "$OUT/summary.txt") grün, $(grep -c ' rc=[1-9]' "$OUT/summary.txt") rot" | tee -a "$OUT/summary.txt"

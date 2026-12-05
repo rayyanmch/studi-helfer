@@ -391,7 +391,7 @@ $manifest['courses'][] = ordo_course(
             'deadline' => ['date' => $day('+1 week'), 'time' => 'by 10:00', 'kind' => 'abgabe', 'done' => false],
         ]],
         // von student1 abgegeben → erledigt
-        [4, 'assign', 'Übungsblatt 1', [], [
+        [4, 'assign', 'Übungsblatt 1', [['/', 'Blatt01.pdf', $sheet(1, $duefmt('-1 week'))]], [
             'record' => ['duedate' => $at('-1 week 10:00'), 'submissiondrafts' => 0, 'assignsubmission_onlinetext_enabled' => 1],
             'after' => function($cm) use ($aGen, $student) {
                 $aGen->create_submission(['cmid' => $cm->cmid, 'userid' => $student->id,
@@ -405,7 +405,7 @@ $manifest['courses'][] = ordo_course(
             'deadline' => ['date' => $day('+2 weeks -1 day'), 'time' => 'by midnight', 'kind' => 'abgabe', 'done' => false],
         ]],
         // persönliche Verlängerung (steht nur im Abgabestand, nicht in mod_assign_get_assignments)
-        [7, 'assign', 'Übungsblatt 5', [], [
+        [7, 'assign', 'Übungsblatt 5', [['/', 'Blatt05.pdf', $sheet(5, $duefmt('+3 weeks'))]], [
             'record' => ['duedate' => $at('+3 weeks 10:00')],
             'after' => function($cm) use ($aGen, $student, $at) {
                 $aGen->create_extension(['cmid' => $cm->cmid, 'userid' => $student->id,

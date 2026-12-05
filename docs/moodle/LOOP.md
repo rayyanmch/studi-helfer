@@ -214,7 +214,7 @@ Gefunden am 05.12. Jede davon bricht Moodle still, bis sie behoben ist:
 ## Prüfrunde (jede 3. Runde, ersetzt die normale Aufgabe)
 
 - **Volle Regression** gegen die Ausgangslage.
-- **Helfer bauen und Imports prüfen:** `services/ilias-sync/build.sh`, dann mit leerem Datenordner `dist/studi-sync/studi-sync has-credentials --username x` (Pfad im Build nachsehen). Muss ohne Import-Fehler antworten.
+- **Helfer bauen und Imports prüfen:** `services/ilias-sync/build.sh`, dann mit leerem Datenordner `dist/studi-sync/studi-sync pdf-shapes` (Pfad im Build nachsehen; geändert in R6: vorher `has-credentials --username x`, das den Dienst `Studi-Helfer ILIAS` abfragt und damit Regel 7 widersprach). Muss ohne Import-Fehler antworten. Sobald es Moodle-Befehle gibt, zusätzlich einen davon (lazy Imports).
 - **Ende-zu-Ende**, sobald M3 steht:
   - Electron mit leerem Datenordner (Regeln 5–7) gegen das Test-Moodle, Schalter an: verbinden, Kurse wählen, abrufen.
   - Abnahme gegen `manifest.json` des Testdaten-Skripts: Dateien auf der Platte = Manifest, `getFiles()` meldet sie mit `isNew: true` (nach dem ersten Import: beim zweiten Lauf neu hinzugefügte), Fristen = Manifest.
