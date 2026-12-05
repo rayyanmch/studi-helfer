@@ -27,6 +27,7 @@ export interface GraphPrefs {
   links: LinkMode;
   terms: boolean; // gemeinsame Begriffe als Knoten
   glow: boolean; // weicher Schein um die Punkte
+  keyOpen: boolean; // Farbschlüssel oben rechts ausgeklappt
   labels: LabelMode;
   hiddenCourses: string[];
   hiddenTypes: DocType[];
@@ -40,6 +41,7 @@ export const DEFAULT_PREFS: GraphPrefs = {
   links: "more",
   terms: true,
   glow: true,
+  keyOpen: false,
   labels: "auto",
   hiddenCourses: [],
   hiddenTypes: [],

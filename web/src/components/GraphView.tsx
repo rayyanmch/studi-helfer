@@ -26,7 +26,7 @@ import { GraphScene, type Theme, typeColor, weekColor } from "./graph-scene";
 import * as store from "@/lib/app-store";
 import { realCourses, useApp } from "@/lib/app-store";
 import type { Course, CourseColor } from "@/lib/mock-data";
-import { DOC_LABEL, DOC_TYPES, type DocType } from "@/lib/doctype";
+import { DOC_LABEL, DOC_TYPES, type DocType, docTypeOf } from "@/lib/doctype";
 import { displayName, shortWhere } from "@/lib/names";
 import { isIos } from "@/lib/platform";
 import {
@@ -294,7 +294,6 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
 
   // ---------------------------------------------------------------- Oberfläche
 
-  const onlyCourse = only ? all.find((c) => c.id === only) : null;
   const filtersOn =
     !only &&
     (prefs.hiddenCourses.length > 0 || prefs.hiddenTypes.length > 0 || prefs.onlyNew || (hasPast && prefs.earlier));
@@ -352,7 +351,7 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
             <kbd className="font-sans text-[12px] text-muted">⌘F</kbd>
           )}
         </label>
-        <FilterButton all={all} prefs={prefs} hasPast={hasPast} active={filtersOn} disabled={Boolean(only)} model={model} />
+        <FilterButton prefs={prefs} hasPast={hasPast} active={filtersOn} model={model} />
         <DisplayButton prefs={prefs} />
       </header>
 
@@ -364,15 +363,12 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
           className="absolute inset-0 h-full w-full touch-none select-none"
         />
 
-        {/* Oben links: nur ein Kurs (von der Kursseite) */}
-        {onlyCourse && (
-          <div className="absolute left-4 top-3 flex items-center gap-2 rounded-full bg-surface py-1 pl-3 pr-1 text-[13px] shadow-[0_0_0_1px_var(--line)]">
-            <Swatch color={onlyCourse.color!} size={9} />
-            <span className="font-semibold">{onlyCourse.name}</span>
-            <button onClick={() => setOnly(null)} className="rounded-full px-2 py-0.5 text-[12px] font-semibold text-muted hover:bg-hover hover:text-text">
-              Show all courses
-            </button>
-          </div>
+        {/* Oben links: immer die Kurse, zugleich Filter */}
+        <CourseFilter all={all} prefs={prefs} only={only} setOnly={setOnly} />
+
+        {/* Oben rechts: was die Farben bedeuten (ausfahrbar), nicht bei Farbe nach Kurs */}
+        {theme && prefs.colorBy !== "course" && model.stats.files > 0 && (
+          <ColorKey prefs={prefs} theme={theme} courses={visible} model={model} right={panelOpen ? PANEL + 28 : 16} />
         )}
 
         {/* Oben Mitte: Index wird gebaut */}
@@ -416,7 +412,6 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
           </div>
         )}
 
-        {!onlyCourse && <Legend prefs={prefs} model={model} theme={theme} all={visible} />}
 
         {/* Unten rechts: Zoom */}
         <div
@@ -686,36 +681,15 @@ function DisplayButton({ prefs }: { prefs: GraphPrefs }) {
   );
 }
 
-function FilterButton({ all, prefs, hasPast, active, disabled, model }: { all: Course[]; prefs: GraphPrefs; hasPast: boolean; active: boolean; disabled: boolean; model: GraphModel }) {
+function FilterButton({ prefs, hasPast, active, model }: { prefs: GraphPrefs; hasPast: boolean; active: boolean; model: GraphModel }) {
   const types = useMemo(() => {
     const present = new Set<DocType>(prefs.hiddenTypes);
     for (const n of model.nodes) if (n.type) present.add(n.type);
     return DOC_TYPES.filter((d) => present.has(d.type));
   }, [model, prefs.hiddenTypes]);
-  const shownCourses = all.filter((c) => prefs.earlier || c.semester !== "past");
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   return (
-    <ToolPopover label="Filter" icon={<ListFilter size={14} aria-hidden />} width={300} disabled={disabled} title={disabled ? "Showing one course" : undefined} badge={active}>
-          <Heading>Courses</Heading>
-          <div className="flex flex-col">
-            {shownCourses.map((c) => {
-              const on = !prefs.hiddenCourses.includes(c.id);
-              const files = c.folders.reduce((n, f) => n + f.files.length, 0);
-              return (
-                <label key={c.id} className="flex cursor-default items-center gap-2.5 rounded-md px-1 py-1 text-[13px] hover:bg-hover">
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    onChange={() => setGraphPrefs({ hiddenCourses: toggle(prefs.hiddenCourses, c.id) })}
-                    className="size-3.5 accent-[var(--accent)]"
-                  />
-                  <Swatch color={c.color!} size={9} />
-                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                  <span className="tabular-nums text-[12px] text-muted">{files}</span>
-                </label>
-              );
-            })}
-          </div>
+    <ToolPopover label="Filter" icon={<ListFilter size={14} aria-hidden />} width={300} badge={active}>
           <Heading>Types</Heading>
           <div className="flex flex-wrap gap-1.5">
             {types.map((d) => {
@@ -747,84 +721,180 @@ function FilterButton({ all, prefs, hasPast, active, disabled, model }: { all: C
   );
 }
 
-/** Legende unten links. Bei Farbe nach Kurs/Art zugleich Filter: Klick blendet aus und ein. */
-function Legend({ prefs, model, theme, all }: { prefs: GraphPrefs; model: GraphModel; theme: Theme | null; all: Course[] }) {
-  const files = model.nodes.filter((n) => n.kind === "file");
-  const box = "absolute left-4 top-3 max-h-[calc(100%-90px)] overflow-y-auto rounded-[10px] bg-surface/95 p-1 text-[12px] shadow-[0_0_0_1px_var(--line)] backdrop-blur-sm";
-  if (!theme || !files.length) return null;
-  if (prefs.colorBy === "course") {
-    return (
-      <div className={`${box} flex flex-col`}>
-        {all.map((c) => {
-          const n = files.filter((f) => f.courseId === c.id).length;
-          return (
-            <button
-              key={c.id}
-              onClick={() => setGraphPrefs({ hiddenCourses: [...prefs.hiddenCourses, c.id] })}
-              title={`Hide ${c.name}`}
-              className="flex items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-hover"
-            >
-              <Swatch color={c.color!} size={8} />
-              <span className="min-w-0 max-w-[180px] flex-1 truncate font-medium">{c.name}</span>
-              <span className="pl-2 tabular-nums text-muted">{n}</span>
-            </button>
-          );
-        })}
-        {prefs.hiddenCourses.length > 0 && (
-          <button onClick={() => setGraphPrefs({ hiddenCourses: [] })} className="rounded-md px-2 py-1 text-left font-semibold text-muted hover:bg-hover hover:text-text">
-            Show {prefs.hiddenCourses.length} hidden
-          </button>
-        )}
-      </div>
-    );
-  }
-  if (prefs.colorBy === "type") {
-    const counts = new Map<DocType, number>();
-    for (const f of files) if (f.type) counts.set(f.type, (counts.get(f.type) ?? 0) + 1);
-    return (
-      <div className={`${box} flex flex-col`}>
-        {DOC_TYPES.filter((d) => counts.has(d.type)).map((d) => (
-          <button
-            key={d.type}
-            onClick={() => setGraphPrefs({ hiddenTypes: [...prefs.hiddenTypes, d.type] })}
-            title={`Hide ${DOC_LABEL[d.type].toLowerCase()} files`}
-            className="flex items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-hover"
-          >
-            <span aria-hidden className="size-2 rounded-full" style={{ background: typeColor(theme, d.type) }} />
-            <span className="min-w-0 flex-1 font-medium">{d.label}</span>
-            <span className="pl-2 tabular-nums text-muted">{counts.get(d.type)}</span>
-          </button>
-        ))}
-        {prefs.hiddenTypes.length > 0 && (
-          <button onClick={() => setGraphPrefs({ hiddenTypes: [] })} className="rounded-md px-2 py-1 text-left font-semibold text-muted hover:bg-hover hover:text-text">
-            Show {prefs.hiddenTypes.length} hidden
-          </button>
-        )}
-      </div>
-    );
-  }
-  if (prefs.colorBy === "week") {
-    const max = Math.max(1, ...files.map((f) => f.weekN ?? 0));
-    const stops = Array.from({ length: 6 }, (_, i) => weekColor(theme, 1 + ((max - 1) * i) / 5));
-    return (
-      <div className={`${box} flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-3 py-2`}>
-        <span className="text-muted">Week 1</span>
-        <span aria-hidden className="h-2 w-28 rounded-full" style={{ background: `linear-gradient(90deg, ${stops.join(", ")})` }} />
-        <span className="text-muted">Week {max}</span>
-        <span className="ml-1 flex items-center gap-1.5 text-muted">
-          <span aria-hidden className="size-2 rounded-full" style={{ background: theme.muted }} /> Course info
-        </span>
-        <span className="flex items-center gap-1.5 text-muted">
-          <span aria-hidden className="size-2 rounded-full" style={{ background: theme.course.rose.solid }} /> Exam prep
-        </span>
-      </div>
-    );
-  }
+/**
+ * Oben links, immer: die Kurse als Filter. Klick blendet ein/aus, „Only“ (beim Überfahren) zeigt nur diesen Kurs.
+ * Von der Kursseite kommt man mit einem Kurs (only); ein Klick auf einen anderen macht daraus normale Filter.
+ */
+function CourseFilter({ all, prefs, only, setOnly }: { all: Course[]; prefs: GraphPrefs; only: string | null; setOnly: (id: string | null) => void }) {
+  const shown = all.filter((c) => prefs.earlier || c.semester !== "past" || c.id === only);
+  if (!shown.length) return null;
+  const isOn = (id: string) => (only ? id === only : !prefs.hiddenCourses.includes(id));
+  const hidden = shown.filter((c) => !isOn(c.id)).length;
+  const others = (keep: string[]) => shown.map((c) => c.id).filter((id) => !keep.includes(id));
+  const toggle = (id: string) => {
+    if (only) {
+      if (id === only) return;
+      setOnly(null);
+      setGraphPrefs({ hiddenCourses: others([only, id]) });
+      return;
+    }
+    const next = prefs.hiddenCourses.includes(id) ? prefs.hiddenCourses.filter((x) => x !== id) : [...prefs.hiddenCourses, id];
+    if (next.length >= shown.length) return; // nie alles ausblenden
+    setGraphPrefs({ hiddenCourses: next });
+  };
+  const solo = (id: string) => {
+    setOnly(null);
+    setGraphPrefs({ hiddenCourses: others([id]) });
+  };
   return (
-    <div className={`${box} flex items-center gap-2.5 px-3 py-2`}>
-      <span className="text-muted">New</span>
-      <span aria-hidden className="h-2 w-28 rounded-full" style={{ background: `linear-gradient(90deg, ${theme.text}, ${theme.line})` }} />
-      <span className="text-muted">3 months ago</span>
+    <div
+      role="group"
+      aria-label="Courses"
+      className="absolute left-4 top-3 max-h-[calc(100%-90px)] w-[236px] overflow-y-auto rounded-[10px] bg-surface/95 p-1 text-[12px] shadow-[0_0_0_1px_var(--line)] backdrop-blur-sm"
+    >
+      {shown.map((c) => {
+        const on = isOn(c.id);
+        const files = c.folders.reduce((n, f) => n + f.files.length, 0);
+        return (
+          <div key={c.id} className="group flex items-center rounded-md hover:bg-hover">
+            <button
+              onClick={() => toggle(c.id)}
+              aria-pressed={on}
+              title={on ? `Hide ${c.name}` : `Show ${c.name}`}
+              className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-1 text-left transition-opacity ${on ? "" : "opacity-45"}`}
+            >
+              <span
+                aria-hidden
+                className="size-2 shrink-0 rounded-[3px]"
+                style={on ? { background: tone(c.color!) } : { boxShadow: `inset 0 0 0 1.5px ${tone(c.color!)}` }}
+              />
+              <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+              <span className="tabular-nums text-muted group-hover:hidden">{files}</span>
+            </button>
+            <button
+              onClick={() => solo(c.id)}
+              title={`Show only ${c.name}`}
+              className="mr-1 hidden rounded px-1.5 py-0.5 text-[11px] font-semibold text-muted hover:bg-surface hover:text-text focus-visible:inline-block group-hover:inline-block"
+            >
+              Only
+            </button>
+          </div>
+        );
+      })}
+      {hidden > 0 && (
+        <button
+          onClick={() => {
+            setOnly(null);
+            setGraphPrefs({ hiddenCourses: [] });
+          }}
+          className="mt-0.5 w-full rounded-md px-2 py-1 text-left font-semibold text-muted hover:bg-hover hover:text-text"
+        >
+          Show all courses
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Oben rechts, ausfahrbar: was die Farben bedeuten (Art, Woche, Alter). Bei „Art“ zugleich Filter. */
+function ColorKey({ prefs, theme, courses, model, right }: { prefs: GraphPrefs; theme: Theme; courses: Course[]; model: GraphModel; right: number }) {
+  const open = prefs.keyOpen;
+  const title = prefs.colorBy === "type" ? "Types" : prefs.colorBy === "week" ? "Weeks" : "Age";
+  // Arten aller Dateien der sichtbaren Kurse (auch ausgeblendete, damit man sie zurückholen kann)
+  const types = useMemo(() => {
+    const counts = new Map<DocType, number>();
+    for (const c of courses) for (const f of c.folders) for (const file of f.files) {
+      const t = docTypeOf(file, f);
+      counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
+    return DOC_TYPES.filter((d) => counts.has(d.type)).map((d) => ({ ...d, n: counts.get(d.type)! }));
+  }, [courses]);
+  const maxWeek = Math.max(1, ...model.nodes.map((n) => n.weekN ?? 0));
+  const weekStops = Array.from({ length: 6 }, (_, i) => weekColor(theme, 1 + ((maxWeek - 1) * i) / 5));
+  const preview =
+    prefs.colorBy === "type"
+      ? types.filter((t) => !prefs.hiddenTypes.includes(t.type)).slice(0, 5).map((t) => typeColor(theme, t.type))
+      : prefs.colorBy === "week"
+        ? weekStops.filter((_, i) => i % 2 === 0)
+        : [theme.text, theme.muted, theme.line];
+  return (
+    <div className="absolute top-3 flex flex-col items-end transition-[right] duration-200" style={{ right }}>
+      <button
+        onClick={() => setGraphPrefs({ keyOpen: !open })}
+        aria-expanded={open}
+        className="press flex h-8 items-center gap-2 rounded-[10px] bg-surface/95 px-3 text-[12px] font-semibold shadow-[0_0_0_1px_var(--line)] backdrop-blur-sm hover:bg-surface"
+      >
+        <span aria-hidden className="flex -space-x-0.5">
+          {preview.map((c, i) => (
+            <span key={i} className="size-2 rounded-full ring-[1.5px] ring-[var(--surface)]" style={{ background: c }} />
+          ))}
+        </span>
+        {title}
+        <ChevronLeft size={14} aria-hidden className={`text-muted transition-transform duration-200 ${open ? "-rotate-90" : ""}`} />
+      </button>
+      {open && (
+        <div className="card-in mt-1.5 max-h-[calc(100vh-260px)] w-[220px] overflow-y-auto rounded-[10px] bg-surface/95 p-1 text-[12px] shadow-[0_0_0_1px_var(--line)] backdrop-blur-sm">
+          {prefs.colorBy === "type" && (
+            <>
+              {types.map((d) => {
+                const on = !prefs.hiddenTypes.includes(d.type);
+                return (
+                  <button
+                    key={d.type}
+                    onClick={() =>
+                      setGraphPrefs({ hiddenTypes: on ? [...prefs.hiddenTypes, d.type] : prefs.hiddenTypes.filter((t) => t !== d.type) })
+                    }
+                    aria-pressed={on}
+                    title={on ? `Hide ${DOC_LABEL[d.type].toLowerCase()} files` : `Show ${DOC_LABEL[d.type].toLowerCase()} files`}
+                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left transition-opacity hover:bg-hover ${on ? "" : "opacity-45"}`}
+                  >
+                    <span
+                      aria-hidden
+                      className="size-2 shrink-0 rounded-full"
+                      style={on ? { background: typeColor(theme, d.type) } : { boxShadow: `inset 0 0 0 1.5px ${typeColor(theme, d.type)}` }}
+                    />
+                    <span className="min-w-0 flex-1 font-medium">{d.label}</span>
+                    <span className="pl-2 tabular-nums text-muted">{d.n}</span>
+                  </button>
+                );
+              })}
+              {prefs.hiddenTypes.length > 0 && (
+                <button
+                  onClick={() => setGraphPrefs({ hiddenTypes: [] })}
+                  className="mt-0.5 w-full rounded-md px-2 py-1 text-left font-semibold text-muted hover:bg-hover hover:text-text"
+                >
+                  Show all types
+                </button>
+              )}
+            </>
+          )}
+          {prefs.colorBy === "week" && (
+            <div className="flex flex-col gap-2 px-2 py-1.5">
+              <span aria-hidden className="h-2 w-full rounded-full" style={{ background: `linear-gradient(90deg, ${weekStops.join(", ")})` }} />
+              <span className="flex justify-between text-muted">
+                <span>Week 1</span>
+                <span>Week {maxWeek}</span>
+              </span>
+              <span className="flex items-center gap-1.5 text-muted">
+                <span aria-hidden className="size-2 rounded-full" style={{ background: theme.muted }} /> Course info
+              </span>
+              <span className="flex items-center gap-1.5 text-muted">
+                <span aria-hidden className="size-2 rounded-full" style={{ background: theme.course.rose.solid }} /> Exam prep
+              </span>
+            </div>
+          )}
+          {prefs.colorBy === "age" && (
+            <div className="flex flex-col gap-2 px-2 py-1.5">
+              <span aria-hidden className="h-2 w-full rounded-full" style={{ background: `linear-gradient(90deg, ${theme.text}, ${theme.line})` }} />
+              <span className="flex justify-between text-muted">
+                <span>New</span>
+                <span>3 months ago</span>
+              </span>
+              <span className="text-muted">Each course keeps its color, older files fade.</span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

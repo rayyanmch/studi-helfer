@@ -550,8 +550,10 @@ export class GraphScene {
     return w;
   }
 
-  /** Runder, weicher Schein in einer Farbe (128 px, Mitte kräftig, Rand durchsichtig). Als Bild gecacht: billig zu zeichnen. */
-  private glowOf(color: string): HTMLCanvasElement {
+  /** Runder, weicher Schein in einer Farbe (128 px, Mitte kräftig, Rand durchsichtig). Als Bild gecacht: billig zu zeichnen.
+   *  Im Hellen aufgehellt: eine kräftige Farbe auf hellem Grund sähe aus wie ein Schatten, nicht wie Licht. */
+  private glowOf(base: string): HTMLCanvasElement {
+    const color = this.theme?.dark ? base : mix(base, "#ffffff", 0.5);
     let c = this.glows.get(color);
     if (c) return c;
     c = document.createElement("canvas");
@@ -682,7 +684,8 @@ export class GraphScene {
       }
       if (lit && this.style.glow) {
         ctx.globalAlpha = a * 0.18;
-        ctx.strokeStyle = l.kind === "solution" || l.kind === "tree" ? t.course[s.color ?? "blue"].solid : color;
+        const glowLine = l.kind === "solution" || l.kind === "tree" ? t.course[s.color ?? "blue"].solid : color;
+        ctx.strokeStyle = t.dark ? glowLine : mix(glowLine, "#ffffff", 0.5);
         ctx.lineWidth = 5 / k;
         ctx.setLineDash([]);
         ctx.beginPath();
@@ -705,7 +708,7 @@ export class GraphScene {
     // Stärker bei Kursen, Hervorgehobenem und Treffern; Punkte, die gerade erscheinen, blitzen kurz auf.
     if (this.style.glow) {
       ctx.globalCompositeOperation = t.dark ? "lighter" : "source-over";
-      const base = t.dark ? 1 : 0.55;
+      const base = t.dark ? 1 : 0.85;
       for (const n of model.nodes) {
         if (n.x == null || n.kind === "term") continue;
         const a = alpha(n);
