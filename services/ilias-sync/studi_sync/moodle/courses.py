@@ -10,7 +10,10 @@ Je Kurs: {id: "mdl-<Moodle-Kurs-Id>", kind: "crs", refId, title, semester, paren
        Ordo oft vor Vorlesungsbeginn ein);
     2. ohne Ende: Beginn im laufenden Semester → „current“, sonst Dauerkurs (Fachschaft, Studienberatung) → „unknown“;
     3. länger als 400 Tage (Sammlungen wie „Studiengang Informatik“) → „unknown“;
-    4. Ende nicht vorbei → „current“;
+    4. Ende nicht vorbei → „current“, aber nicht, wenn der Kurs vor dem laufenden Semester begann und länger als
+       ein Semester (200 Tage) dauert: Moodle setzt das Ende neuer Kurse standardmäßig auf Beginn + 1 Jahr
+       (`courseduration`, außer im Wochenformat), ein Kurs aus dem Sommersemester liefe sonst bis ins nächste Frühjahr
+       als „laufend“ → „unknown“ (ergänzt R12, Skeptiker);
     5. Ende vorbei, aber Wochenformat und Beginn im laufenden Semester → „current“ (das Wochenformat setzt das Ende
        oft zu früh selbst, `automaticenddate`); sonst „past“.
   „Laufendes Semester“ beginnt am 1. September bzw. 1. März (mit Vorlauf vor Vorlesungsbeginn).
@@ -30,6 +33,7 @@ BERLIN = ZoneInfo("Europe/Berlin")
 _ORDER = {"current": 0, "unknown": 1, "past": 2}
 SOON_DAYS = 30
 LONG_DAYS = 400
+SEMESTER_DAYS = 200  # länger dauert kein Semester samt Prüfungszeit; Moodles Standard-Kursdauer ist 1 Jahr
 _MAX_TS = 4102444800  # 2100-01-01: größere Werte sind kaputt (z. B. Millisekunden statt Sekunden)
 
 
@@ -78,6 +82,8 @@ def classify(course: dict[str, Any], today: date) -> str:
     if start is not None and (end - start).days > LONG_DAYS:
         return "unknown"
     if end >= today:
+        if start is not None and start < sem0 and (end - start).days > SEMESTER_DAYS:
+            return "unknown"  # Moodles Standard-Ende (Beginn + 1 Jahr) sagt nichts über das Semester
         return "current"
     if course.get("format") == "weeks" and start is not None and start >= sem0:
         return "current"  # Ende vorbei, aber Wochenformat und in diesem Semester begonnen (automaticenddate)
@@ -103,7 +109,7 @@ def to_courses(raw: Any, today: date) -> list[dict[str, Any]]:
     for c in courses:
         fits = c["semester"] == "current" or (not any_current and c["semester"] == "unknown")
         c["suggested"] = fits and not hidden[c["id"]]
-    courses.sort(key=lambda c: (_ORDER[c["semester"]], c["title"].lower(), c["id"]))
+    courses.sort(key=lambda c: (_ORDER[c["semester"]], c["title"].lower(), int(c["refId"])))
     return courses
 
 

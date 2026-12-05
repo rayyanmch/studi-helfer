@@ -171,7 +171,8 @@ class ListAndPathsTest(unittest.TestCase):
                 got = files.safe_part(text, is_html, is_file)
                 self.assertEqual(got, want)
                 self.assertTrue(files.rel_ok(got))
-        for bad in ("../x", "/abs", "a//b", "a/./b", " a", "a.", "a\\b", "a:b", "U\u0308bung", "a\u202eb"):
+        self.assertEqual(files.safe_part("Code &amp;lt;b&amp;gt;", is_html=True), "Code &lt;b&gt;")  # genau einmal
+        for bad in ("../x", "/abs", "a//b", "a/./b", " a", "a.", "a\\b", "a:b", "U\u0308bung", "a\u202eb", "a\ud800b"):
             with self.subTest(bad=bad):
                 self.assertFalse(files.rel_ok(bad))
 
@@ -179,6 +180,7 @@ class ListAndPathsTest(unittest.TestCase):
         d = tmpdir(self)
         (d / "s.json").write_text(json.dumps({"version": 1, "course": 3, "sections": {"1": "../x", "2": "Gut"},
                                               "files": [{"cmid": 1, "filepath": "/", "filename": "a", "path": "../../etc/a"},
+                                                        {"cmid": 3, "filepath": "/", "filename": "c", "path": "Gut/c\ud800"},
                                                         {"cmid": 2, "filepath": "/", "filename": "b", "path": "Gut/b"}]}))
         state = files.load_state(d / "s.json", 3)
         self.assertEqual(state["sections"], {"2": "Gut"})
@@ -491,6 +493,88 @@ class SyncOfflineTest(unittest.TestCase):
         r2 = self.run_sync()  # danach holt der nächste Lauf den Rest
         self.assertEqual(len(r2["added"]), len(self.c["files"]) - 3)
 
+    def test_in_moodle_geloescht_bleibt_lokal(self) -> None:
+        self.run_sync()
+        rel = "Allgemeines/Orga_ADS.pdf"
+        cmid = next(f["cmid"] for f in self.c["files"] if f["path"] == rel)
+
+        class Gone(FileSession):
+            def post(self, url: str, data: Optional[dict[str, Any]] = None, **kw: Any) -> Resp:
+                resp = super().post(url, data, **kw)
+                if (data or {}).get("wsfunction") == "core_course_get_contents":
+                    res = json.loads(resp._body)
+                    for sec in res:
+                        sec["modules"] = [m for m in sec["modules"] if m["id"] != cmid]
+                    resp = Resp(200, json.dumps(res).encode(), "application/json")
+                return resp
+
+        self.session = Gone("ads")
+        self.client = MoodleClient(BASE, MoodleToken(DUMMY_TOKEN), session=self.session)  # type: ignore[arg-type]
+        r = self.run_sync()
+        self.assertEqual((r["added"], r["changed"], r["downloads"]), ([], [], 0))
+        self.assertTrue((self.dir / rel).is_file())  # nicht gelöscht (wie PFERD mit no-delete)
+        state = json.loads((self.state / f"mdl-{self.c['id']}.json").read_text())
+        self.assertIn(rel, [e["path"] for e in state["files"]])  # Name bleibt belegt
+
+    def test_netzfehler_ohne_adresse_im_log(self) -> None:
+        import requests
+
+        class Broken(FileSession):
+            def post(self, url: str, data: Optional[dict[str, Any]] = None, **kw: Any) -> Resp:
+                if "pluginfile.php" in url:
+                    raise requests.ConnectionError(f"Max retries exceeded with url: {urlsplit(url).path}")
+                return super().post(url, data, **kw)
+
+        self.session = Broken("ads")
+        self.client = MoodleClient(BASE, MoodleToken(DUMMY_TOKEN), session=self.session)  # type: ignore[arg-type]
+        r = self.run_sync()
+        self.assertEqual(r["added"], [])
+        self.assertIn("Moodle: couldn't download Allgemeines/Orga_ADS.pdf (unreachable)", r["problems"])
+        log = self.err.getvalue()
+        self.assertIn("ConnectionError", log)
+        self.assertNotIn("pluginfile.php", log)
+
+    def test_zu_lange_pfade(self) -> None:
+        """Kursordner so tief, dass nur kurze Pfade unter 1023 Byte bleiben: lange werden übersprungen, nichts halb."""
+        deep = self.root
+        while len(os.fsencode(str(deep))) < 1023 - 60:
+            deep = deep / ("x" * min(200, 1023 - 60 - len(os.fsencode(str(deep)))))
+        self.dir = deep / "K"
+        r = self.run_sync()
+        temp = len(".0123456789abcdef.ordo-part")  # die Temp-Datei neben dem Ziel muss auch passen
+        real = self.dir.resolve()  # macOS zählt nach dem Auflösen von Symlinks (/var → /private/var)
+        short = [f["path"] for f in self.c["files"] if len(os.fsencode(str(real / f["path"]))) <= 1023
+                 and len(os.fsencode(str((real / f["path"]).parent))) + 1 + temp <= 1023]
+        long_ = [f["path"] for f in self.c["files"] if f["path"] not in short]
+        self.assertTrue(short and long_)
+        self.assertEqual(sorted(r["added"]), sorted(short))
+        for rel in long_:
+            self.assertIn(f"Moodle: skipped {rel} (unsafe or too long path)", r["problems"])
+        self.assertEqual(len(r["problems"]), len(long_))  # nicht „couldn't save“ für knappe Fälle
+
+    def test_gesperrte_aufgabe_ohne_blatt(self) -> None:
+        """Moodle filtert gesperrte Aufgaben selbst; Ordo lädt das Blatt zusätzlich nur, wenn die Aktivität sichtbar ist."""
+        rel = "2. November - 8. November/Blatt03.pdf"
+        cmid = next(f["cmid"] for f in self.c["files"] if f["path"] == rel)
+
+        class Locked(FileSession):
+            def post(self, url: str, data: Optional[dict[str, Any]] = None, **kw: Any) -> Resp:
+                resp = super().post(url, data, **kw)
+                if (data or {}).get("wsfunction") == "core_course_get_contents":
+                    res = json.loads(resp._body)
+                    for sec in res:
+                        for m in sec["modules"]:
+                            if m["id"] == cmid:
+                                m["uservisible"] = False
+                    resp = Resp(200, json.dumps(res).encode(), "application/json")
+                return resp
+
+        self.session = Locked("ads")
+        self.client = MoodleClient(BASE, MoodleToken(DUMMY_TOKEN), session=self.session)  # type: ignore[arg-type]
+        r = self.run_sync()
+        self.assertNotIn(rel, r["added"])
+        self.assertEqual(len(r["added"]), len(self.c["files"]) - 1)
+
     def test_vorhandene_datei_ohne_stand(self) -> None:
         """Stand verloren, Dateien liegen da: gleiche Bytes → nichts melden; andere → sichern und ersetzen."""
         self.run_sync()
@@ -501,6 +585,193 @@ class SyncOfflineTest(unittest.TestCase):
         self.assertEqual(r["added"], [])
         self.assertEqual([c["path"] for c in r["changed"]], [rel])
         self.assertEqual(Path(r["changed"][0]["previous"]).read_bytes(), b"eigene Notizen")
+
+
+class Patched(FileSession):
+    """FileSession, deren Inhalte (nach dem Anpassen der Größen) noch verändert werden: `edit(res)`."""
+
+    edit = staticmethod(lambda res: None)
+
+    def post(self, url: str, data: Optional[dict[str, Any]] = None, **kw: Any) -> Resp:
+        resp = super().post(url, data, **kw)
+        if (data or {}).get("wsfunction") == "core_course_get_contents":
+            res = json.loads(resp._body)
+            type(self).edit(res)
+            resp = Resp(200, json.dumps(res).encode(), "application/json")
+        return resp
+
+
+class GapTest(unittest.TestCase):
+    """Lücken aus dem Test der Tests in Prüfrunde 12 (vorgeschlagen vom Agenten, jeder mit seinem Fehler rot)."""
+
+    def setUp(self) -> None:
+        self.root = tmpdir(self)
+        self.dir = self.root / "Uni" / "ADS"
+        self.cid = course("ads")["id"]
+        self.use(FileSession("ads"))
+        self.err = io.StringIO()
+
+    def use(self, session: FileSession) -> None:
+        self.session = session
+        self.client = MoodleClient(BASE, MoodleToken(DUMMY_TOKEN), session=session)  # type: ignore[arg-type]
+
+    def use_edit(self, edit: Any) -> None:
+        class S(Patched):
+            pass
+        S.edit = staticmethod(edit)
+        self.use(S("ads"))
+
+    def run_sync(self) -> dict[str, Any]:
+        with contextlib.redirect_stderr(self.err):
+            return files.sync_course(self.client, self.cid, self.dir, state_dir=self.root / "state",
+                                     versions=self.root / "versions")
+
+    def remote_of(self, filename: str) -> files.RemoteFile:
+        remote, _ = files.list_remote(self.client, self.cid)
+        return next(f for f in remote if f.filename == filename)
+
+    def test_geloeschte_datei_bleibt_belegt_ueber_drei_laeufe(self) -> None:
+        """Lauf 1: Blatt.pdf; Lauf 2: in Moodle gelöscht; Lauf 3: neue Aktivität mit gleichem Namen → Zusatz."""
+        d = tmpdir(self)
+        state = files.load_state(d / "s.json", 1)
+        files.assign_paths([files.RemoteFile(5, "resource", 1, "Woche 1", "A", "/", "Blatt.pdf", 10, 1, "")], state)
+        files.save_state(d / "s.json", state)
+        state = files.load_state(d / "s.json", 1)
+        files.assign_paths([], state)
+        files.save_state(d / "s.json", state)
+        state = files.load_state(d / "s.json", 1)
+        paths, _ = files.assign_paths([files.RemoteFile(6, "resource", 1, "Woche 1", "A", "/", "Blatt.pdf", 10, 1, "")],
+                                      state)
+        self.assertEqual(paths[(6, "/", "Blatt.pdf")], "Woche 1/Blatt (6).pdf")
+
+    def test_geloeschte_datei_abruf_drei_laeufe(self) -> None:
+        """Lauf 2: Aktivität „Übungsblatt 2“ in Moodle gelöscht; Lauf 3: neue Aktivität mit gleichem Dateinamen im
+        selben Abschnitt → eigener Name, die lokale alte Datei bleibt, nichts als geändert gemeldet."""
+        rel = "12. Oktober - 18. Oktober/Übungsblatt_2.pdf"
+        old_cmid = next(f["cmid"] for f in course("ads")["files"] if f["path"] == rel)
+        section = next(f["sectionId"] for f in course("ads")["files"] if f["path"] == rel)
+        mode = {"n": 0}
+
+        def edit(res: Any) -> None:
+            for sec in res:
+                if sec["id"] == section:
+                    sec["modules"] = [m for m in sec["modules"] if m["id"] != old_cmid or mode["n"] == 0]
+                    if mode["n"] == 2:
+                        url = f"{BASE}/webservice/pluginfile.php/999/mod_resource/content/1/Übungsblatt_2.pdf"
+                        sec["modules"].append({"id": 9999, "modname": "resource", "name": "Blatt 2 neu",
+                                               "uservisible": True,
+                                               "contents": [{"type": "file", "filename": "Übungsblatt_2.pdf",
+                                                             "filepath": "/",
+                                                             "filesize": len((urlsplit(url).path + "|v1").encode()),
+                                                             "timemodified": 1800000000, "fileurl": url}]})
+
+        self.use_edit(edit)
+        self.run_sync()
+        old = (self.dir / rel).read_bytes()
+        mode["n"] = 1
+        self.run_sync()
+        mode["n"] = 2
+        r = self.run_sync()
+        self.assertEqual(r["changed"], [])
+        self.assertEqual(r["added"], ["12. Oktober - 18. Oktober/Übungsblatt_2 (9999).pdf"])
+        self.assertEqual((self.dir / rel).read_bytes(), old)
+
+    def test_temp_datei_ist_versteckt(self) -> None:
+        """Während des Ladens und als Ergebnis von download() nur Namen mit Punkt vorn."""
+        seen: list[list[str]] = []
+        folder = tmpdir(self)
+
+        class Peek(Resp):
+            def iter_content(self, size: int) -> Any:
+                for chunk in super().iter_content(size):
+                    seen.append(sorted(os.listdir(folder)))
+                    yield chunk
+
+        f = self.remote_of("Orga_ADS.pdf")
+        path = urlsplit(f.fileurl).path
+        self.session.override[path] = Peek(200, self.session.body(path), "application/pdf")
+        tmp = files.download(self.client, f, folder)
+        self.assertTrue(tmp.name.startswith("."), tmp.name)
+        self.assertTrue(seen)
+        for names in seen:
+            self.assertTrue(all(n.startswith(".") for n in names), names)
+        tmp.unlink()
+
+    def test_aenderungsdatum_bei_geaenderter_datei(self) -> None:
+        self.run_sync()
+        path = urlsplit(self.remote_of("Übungsblatt_2.pdf").fileurl).path
+        self.session.version[path] = 2
+        self.session.bump_time[path] = 3600
+        r = self.run_sync()
+        rel = "12. Oktober - 18. Oktober/Übungsblatt_2.pdf"
+        self.assertEqual([c["path"] for c in r["changed"]], [rel])
+        self.assertEqual(int((self.dir / rel).stat().st_mtime), self.remote_of("Übungsblatt_2.pdf").timemodified)
+
+    def test_nur_groesse_anders(self) -> None:
+        """Moodle meldet gleiche Zeit, aber andere Größe → laden und als geändert melden."""
+        self.run_sync()
+        self.session.version[urlsplit(self.remote_of("Übungsblatt_2.pdf").fileurl).path] = 10  # ein Byte länger
+        r = self.run_sync()
+        self.assertEqual([c["path"] for c in r["changed"]], ["12. Oktober - 18. Oktober/Übungsblatt_2.pdf"])
+
+    def test_reihenfolge_egal(self) -> None:
+        """Neue Dateien in umgekehrter Reihenfolge gemeldet: die kleinere Aktivitäts-Id bekommt den Namen."""
+        mk = lambda cmid, name: files.RemoteFile(cmid, "resource", 1, "Woche 1", "A", "/", name, 10, 1, "")  # noqa: E731
+        paths, _ = files.assign_paths([mk(20, "notizen.pdf"), mk(10, "Notizen.pdf")],
+                                      files.load_state(Path("/nicht/da.json"), 1))
+        self.assertEqual(paths[(10, "/", "Notizen.pdf")], "Woche 1/Notizen.pdf")
+        self.assertEqual(paths[(20, "/", "notizen.pdf")], "Woche 1/notizen (20).pdf")
+
+    def test_modul_nicht_sichtbar_trotz_inhalt(self) -> None:
+        """Modul mit uservisible false, aber Inhalt in der Antwort (fremder oder älterer Server): nicht laden."""
+        cmid = next(f["cmid"] for f in course("ads")["files"] if f["path"] == "5. Oktober - 11. Oktober/Folien.pdf")
+
+        def edit(res: Any) -> None:
+            for sec in res:
+                for mod in sec["modules"]:
+                    if mod["id"] == cmid:
+                        mod["uservisible"] = False
+
+        self.use_edit(edit)
+        remote, _ = files.list_remote(self.client, self.cid)
+        self.assertNotIn(cmid, {f.cmid for f in remote})
+        self.assertIn("Orga_ADS.pdf", {f.filename for f in remote})
+
+    def test_abschnitt_nicht_sichtbar(self) -> None:
+        rels = ("12. Oktober - 18. Oktober/Folien.pdf", "12. Oktober - 18. Oktober/Übungsblatt_2.pdf")
+        info = [f for f in course("ads")["files"] if f["path"] in rels]
+        section = info[0]["sectionId"]
+
+        def edit(res: Any) -> None:
+            for sec in res:
+                if sec["id"] == section:
+                    sec["uservisible"] = False
+
+        self.use_edit(edit)
+        remote, _ = files.list_remote(self.client, self.cid)
+        self.assertFalse({f["cmid"] for f in info} & {f.cmid for f in remote})
+
+    def test_zu_langer_pfad_einer_datei(self) -> None:
+        """Ein Moodle-Pfad über 1023 Byte: übersprungen mit Meldung, Rest läuft, nichts übrig."""
+        deep = "/" + "/".join(["Ä" * 110] * 6) + "/"
+        cmid = next(f["cmid"] for f in course("ads")["files"] if f["modname"] == "folder")
+
+        def edit(res: Any) -> None:
+            for sec in res:
+                for mod in sec["modules"]:
+                    if mod["id"] == cmid:
+                        url = f"{BASE}/webservice/pluginfile.php/999/mod_folder/content/0/deep/x.pdf"
+                        mod["contents"].append({"type": "file", "filename": "x.pdf", "filepath": deep,
+                                                "filesize": len((urlsplit(url).path + "|v1").encode()),
+                                                "timemodified": 1700000000, "fileurl": url})
+
+        self.use_edit(edit)
+        r = self.run_sync()
+        long = [p for p in r["problems"] if "x.pdf" in p]
+        self.assertEqual(len(long), 1)
+        self.assertTrue(long[0].startswith("Moodle: skipped "), long)
+        self.assertEqual(len(r["added"]), len(course("ads")["files"]))
+        self.assertEqual(list(self.dir.rglob(".*")), [])
 
 
 class LiveTest(unittest.TestCase):

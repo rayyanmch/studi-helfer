@@ -46,6 +46,7 @@ STATE_VERSION = 1
 FILE_MODS = ("resource", "folder")
 MAX_PART = 120          # Codepunkte je Pfadteil (README, Regel 7)
 MAX_PATH_BYTES = 1023   # macOS: PATH_MAX 1024 Byte inklusive Nullbyte
+TEMP_NAME_BYTES = len(".0123456789abcdef.ordo-part")  # Temp-Datei neben dem Ziel, oft länger als der Dateiname
 CHUNK = 1 << 16
 ERROR_PROBE_BYTES = 1 << 20  # Fehler-JSON ist klein; größere Antworten sind nie eine Fehlermeldung
 
@@ -86,7 +87,7 @@ def rel_ok(rel: Any) -> bool:
             return False
         if "\\" in part or ":" in part or not unicodedata.is_normalized("NFC", part):
             return False
-        if any(unicodedata.category(ch) in ("Cc", "Cf") for ch in part):
+        if any(unicodedata.category(ch) in ("Cc", "Cf", "Cs") for ch in part):
             return False
     return True
 
@@ -429,6 +430,13 @@ def _set_time(path: Path, timemodified: int) -> None:
         os.utime(path, (timemodified, timemodified))
 
 
+def _short_enough(target: Path) -> bool:
+    """Ziel und Temp-Datei daneben passen in PATH_MAX (sonst scheitert schon das Anlegen der Temp-Datei).
+    Mit dem aufgelösten Pfad aufrufen: macOS zählt nach dem Auflösen von Symlinks (/var → /private/var)."""
+    return (len(os.fsencode(str(target))) <= MAX_PATH_BYTES
+            and len(os.fsencode(str(target.parent))) + 1 + TEMP_NAME_BYTES <= MAX_PATH_BYTES)
+
+
 def _inside(root: Path, target: Path) -> bool:
     try:
         resolved = target.resolve()
@@ -477,7 +485,7 @@ def sync_course(client: MoodleClient, course_id: int, course_dir: Path, *,
         f, rel = by_key[key], paths[key]
         entry = state["files"][key]
         target = course_dir / rel
-        if not _inside(root, target) or len(os.fsencode(str(target))) > MAX_PATH_BYTES:
+        if not _inside(root, target) or not _short_enough(root / rel):  # aufgelöst: macOS prüft nach Symlinks
             problems.append(f"Moodle: skipped {rel} (unsafe or too long path)")
             continue
         exists = target.is_file()

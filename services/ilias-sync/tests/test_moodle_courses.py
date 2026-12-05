@@ -74,6 +74,11 @@ class SemesterRuleTest(unittest.TestCase):
             ("Ende von Hand, Themenformat", t - timedelta(weeks=8), t - timedelta(weeks=4), "topics", "past"),
             ("Vorkurs September", date(2026, 9, 7), date(2026, 10, 2), "topics", "past"),
             ("Titel mit Semester zählt nicht", t - timedelta(weeks=8), t + timedelta(weeks=10), "topics", "current"),
+            # Moodles Standard: Ende = Beginn + 1 Jahr (courseduration). Kurs aus dem Sommersemester → nicht laufend
+            ("SoSe mit Standard-Ende", date(2026, 4, 13), date(2027, 4, 13), "topics", "unknown"),
+            ("dieses Semester mit Standard-Ende", date(2026, 10, 12), date(2027, 10, 12), "topics", "current"),
+            ("Jahreskurs von Hand, im Semester begonnen", date(2026, 9, 1), date(2027, 7, 31), "topics", "current"),
+            ("SoSe bis Ende Oktober (Nachprüfung)", date(2026, 4, 13), date(2026, 10, 31), "topics", "past"),
         ]
         for name, start, end, fmt, want in cases:
             with self.subTest(name):
@@ -92,6 +97,20 @@ class SemesterRuleTest(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertEqual(courses.classify(self.course(t - timedelta(weeks=8), t + timedelta(weeks=10), title), t),
                                  "current")
+
+    def test_titel_genau_einmal_entschluesselt(self) -> None:
+        """Moodle maskiert „&“ einmal; ein Name, der wirklich „&lt;“ enthält, darf nicht zu „<“ werden."""
+        self.assertEqual(courses.title_of({"id": 1, "fullname": "Märkte &amp; Preise"}), "Märkte & Preise")
+        self.assertEqual(courses.title_of({"id": 1, "fullname": "HTML: &amp;lt;div&amp;gt;"}), "HTML: &lt;div&gt;")
+
+    def test_grenzen(self) -> None:
+        """Grenzfälle aus dem Test der Tests (R12): 30 Tage, Mitternacht in Berlin, Ende nach 2100 ohne Beginn."""
+        t = self.TODAY
+        self.assertEqual(courses.classify(self.course(t + timedelta(days=30), None), t), "current")
+        self.assertEqual(courses.classify(self.course(t + timedelta(days=31), None), t), "unknown")
+        start = int(datetime(2026, 9, 1, 0, 30, tzinfo=BERLIN).timestamp())  # = 31. August in UTC
+        self.assertEqual(courses.classify(self.course(start, None), t), "current")
+        self.assertEqual(courses.classify(self.course(None, 7258118400), t), "unknown")
 
     def test_semesterbeginn(self) -> None:
         self.assertEqual(courses.semester_start(date(2026, 12, 5)), date(2026, 9, 1))
@@ -129,6 +148,10 @@ class SemesterRuleTest(unittest.TestCase):
         raw = [self.course(t - timedelta(weeks=1), None, "b-Kurs", cid=1), self.course(t - timedelta(weeks=1), None, "A-Kurs", cid=2),
                self.course(date(2026, 4, 1), date(2026, 7, 1), "Alt", cid=3), self.course(t + timedelta(weeks=8), None, "Zukunft", cid=4)]
         self.assertEqual([c["title"] for c in courses.to_courses(raw, t)], ["A-Kurs", "b-Kurs", "Zukunft", "Alt"])
+        mixed = [self.course(t - timedelta(weeks=1), None, "B-Kurs", cid=1), self.course(t - timedelta(weeks=1), None, "a-Kurs", cid=2)]
+        self.assertEqual([c["title"] for c in courses.to_courses(mixed, t)], ["a-Kurs", "B-Kurs"])  # ohne Groß/Klein
+        same = [self.course(t - timedelta(weeks=1), None, "Gleich", cid=10), self.course(t - timedelta(weeks=1), None, "Gleich", cid=9)]
+        self.assertEqual([c["id"] for c in courses.to_courses(same, t)], ["mdl-9", "mdl-10"])  # Id als Zahl
 
 
 class LiveTest(unittest.TestCase):
@@ -153,7 +176,7 @@ class LiveTest(unittest.TestCase):
                                  (c["title"], c["semester"], c["semester"] == "current"))
         order = [c for c in got.values()]
         self.assertEqual(list(got), [c["id"] for c in sorted(order, key=lambda c: (
-            {"current": 0, "unknown": 1, "past": 2}[c["semester"]], c["title"].lower(), c["id"]))])
+            {"current": 0, "unknown": 1, "past": 2}[c["semester"]], c["title"].lower(), int(c["refId"])))])
 
 
 if __name__ == "__main__":
