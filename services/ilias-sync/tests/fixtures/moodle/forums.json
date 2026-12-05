@@ -1,0 +1,53 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "courseids[0]": 82,
+  "courseids[1]": 83,
+  "courseids[2]": 84,
+  "courseids[3]": 85,
+  "endpoint": "webservice/rest/server.php",
+  "moodlewsrestformat": "json",
+  "moodlewssettingfileurl": "true",
+  "moodlewssettingfilter": "true",
+  "wsfunction": "mod_forum_get_forums_by_courses"
+ },
+ "response": [
+  {
+   "assessed": 0,
+   "assesstimefinish": 0,
+   "assesstimestart": 0,
+   "blockafter": 0,
+   "blockperiod": 0,
+   "cancreatediscussions": false,
+   "cmid": 723,
+   "completiondiscussions": 0,
+   "completionposts": 0,
+   "completionreplies": 0,
+   "course": 82,
+   "cutoffdate": 0,
+   "duedate": 0,
+   "forcesubscribe": 1,
+   "grade_forum": 0,
+   "grade_forum_notify": 0,
+   "id": 21,
+   "intro": "Ankündigungen und Nachrichten",
+   "introfiles": [],
+   "introformat": 1,
+   "istracked": false,
+   "lang": "",
+   "lockdiscussionafter": 0,
+   "maxattachments": 1,
+   "maxbytes": 0,
+   "name": "Ankündigungen",
+   "numdiscussions": 1,
+   "rssarticles": 0,
+   "rsstype": 0,
+   "scale": 0,
+   "timemodified": 1796504155,
+   "trackingtype": 1,
+   "type": "news",
+   "warnafter": 0
+  }
+ ],
+ "status": 200
+}

@@ -1,0 +1,15 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "endpoint": "webservice/pluginfile.php",
+  "token": null
+ },
+ "response": {
+  "debuginfo": null,
+  "error": "Notwendiger Parameter \"token\" fehlt",
+  "errorcode": "missingparam",
+  "reproductionlink": null,
+  "stacktrace": null
+ },
+ "status": 200
+}

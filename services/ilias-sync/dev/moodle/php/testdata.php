@@ -196,8 +196,9 @@ $manifest = [
     'wwwroot' => $CFG->wwwroot,
     'user' => 'student1',
     'pathRule' => 'docs/moodle/README.md#pfade-auf-dem-mac',
-    // ab dann ist „Folien Woche 9“ (Voraussetzung: Datum) freigeschaltet und das Manifest veraltet
-    'validUntil' => $at('+2 weeks'),
+    // ab dann ändert sich, was student1 sieht: „Online-Quiz 3“ schließt (fällt aus der Zeitleiste) und später wird
+    // „Folien Woche 9“ (Voraussetzung: Datum) frei; Manifest und Fixtures-Form gelten nur bis dahin
+    'validUntil' => min($at('+1 week +3 days 18:00'), $at('+2 weeks')),
     'courses' => [],
 ];
 

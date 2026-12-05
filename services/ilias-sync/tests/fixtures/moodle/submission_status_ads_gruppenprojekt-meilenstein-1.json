@@ -1,0 +1,129 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "assignid": 186,
+  "endpoint": "webservice/rest/server.php",
+  "moodlewsrestformat": "json",
+  "moodlewssettingfileurl": "true",
+  "moodlewssettingfilter": "true",
+  "wsfunction": "mod_assign_get_submission_status"
+ },
+ "response": {
+  "assignmentdata": {
+   "attachments": {
+    "intro": []
+   }
+  },
+  "lastattempt": {
+   "blindmarking": false,
+   "canedit": true,
+   "caneditowner": true,
+   "cansubmit": false,
+   "extensionduedate": null,
+   "graded": false,
+   "gradingstatus": "notgraded",
+   "locked": false,
+   "submission": {
+    "assignment": 186,
+    "attemptnumber": 0,
+    "groupid": 0,
+    "id": 200,
+    "latest": 1,
+    "plugins": [
+     {
+      "editorfields": [
+       {
+        "description": "Texteingabe online",
+        "format": 0,
+        "name": "onlinetext",
+        "text": ""
+       }
+      ],
+      "fileareas": [
+       {
+        "area": "submissions_onlinetext",
+        "files": []
+       }
+      ],
+      "name": "Texteingabe online",
+      "type": "onlinetext"
+     },
+     {
+      "fileareas": [
+       {
+        "area": "submission_files",
+        "files": []
+       }
+      ],
+      "name": "Dateiabgabe",
+      "type": "file"
+     },
+     {
+      "name": "Abgabekommentare",
+      "type": "comments"
+     }
+    ],
+    "status": "submitted",
+    "timecreated": 1796504154,
+    "timemodified": 1796504154,
+    "timestarted": null,
+    "userid": 3
+   },
+   "submissiongroup": 21,
+   "submissiongroupmemberswhoneedtosubmit": [],
+   "submissionsenabled": true,
+   "teamsubmission": {
+    "assignment": 186,
+    "attemptnumber": 0,
+    "groupid": 21,
+    "id": 198,
+    "latest": 1,
+    "plugins": [
+     {
+      "editorfields": [
+       {
+        "description": "Texteingabe online",
+        "format": 1,
+        "name": "onlinetext",
+        "text": "Abgabe für Team A."
+       }
+      ],
+      "fileareas": [
+       {
+        "area": "submissions_onlinetext",
+        "files": []
+       }
+      ],
+      "name": "Texteingabe online",
+      "type": "onlinetext"
+     },
+     {
+      "fileareas": [
+       {
+        "area": "submission_files",
+        "files": []
+       }
+      ],
+      "name": "Dateiabgabe",
+      "type": "file"
+     },
+     {
+      "name": "Abgabekommentare",
+      "type": "comments"
+     }
+    ],
+    "status": "submitted",
+    "timecreated": 1796504154,
+    "timemodified": 1796504154,
+    "timestarted": null,
+    "userid": 0
+   },
+   "timelimit": 0,
+   "usergroups": [
+    21
+   ]
+  },
+  "warnings": []
+ },
+ "status": 200
+}

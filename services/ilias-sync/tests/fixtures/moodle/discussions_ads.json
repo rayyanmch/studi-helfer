@@ -1,0 +1,51 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "endpoint": "webservice/rest/server.php",
+  "forumid": 21,
+  "moodlewsrestformat": "json",
+  "moodlewssettingfileurl": "true",
+  "moodlewssettingfilter": "true",
+  "wsfunction": "mod_forum_get_forum_discussions"
+ },
+ "response": {
+  "discussions": [
+   {
+    "attachment": false,
+    "canfavourite": true,
+    "canlock": false,
+    "canreply": false,
+    "created": 1796504155,
+    "discussion": 21,
+    "groupid": -1,
+    "id": 21,
+    "locked": false,
+    "mailed": 0,
+    "mailnow": 0,
+    "message": "<p>Die Vorlesung am Montag findet ausnahmsweise in Hörsaal B statt.</p>",
+    "messageformat": 1,
+    "messagetrust": 0,
+    "modified": 1796504155,
+    "name": "Raumänderung am Montag",
+    "numreplies": 0,
+    "numunread": 0,
+    "parent": 0,
+    "pinned": false,
+    "starred": false,
+    "subject": "Raumänderung am Montag",
+    "timeend": 0,
+    "timemodified": 1796504155,
+    "timestart": 0,
+    "totalscore": 0,
+    "userfullname": "Admin User",
+    "userid": 2,
+    "usermodified": 2,
+    "usermodifiedfullname": "Admin User",
+    "usermodifiedpictureurl": "http://localhost:8360/theme/image.php/boost/core/1796504156/u/f2",
+    "userpictureurl": "http://localhost:8360/theme/image.php/boost/core/1796504156/u/f2"
+   }
+  ],
+  "warnings": []
+ },
+ "status": 200
+}

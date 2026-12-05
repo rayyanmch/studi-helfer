@@ -1,0 +1,14 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "endpoint": "login/token.php",
+  "password": "<redacted>",
+  "service": "moodle_mobile_app",
+  "username": "student1"
+ },
+ "response": {
+  "privatetoken": null,
+  "token": "<redacted>"
+ },
+ "status": 200
+}

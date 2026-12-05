@@ -1,0 +1,706 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "courseid": 83,
+  "endpoint": "webservice/rest/server.php",
+  "moodlewsrestformat": "json",
+  "moodlewssettingfileurl": "true",
+  "moodlewssettingfilter": "true",
+  "wsfunction": "core_course_get_contents"
+ },
+ "response": [
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 660,
+   "itemid": null,
+   "modules": [],
+   "name": "Allgemeines",
+   "section": 0,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  },
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 661,
+   "itemid": null,
+   "modules": [
+    {
+     "activitybadge": [],
+     "afterlink": null,
+     "branded": false,
+     "completion": 0,
+     "contents": [
+      {
+       "author": null,
+       "filename": "VL01_Einführung.pdf",
+       "filepath": "/",
+       "filesize": 145745,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/818/mod_resource/content/0/VL01_Einf%C3%BChrung.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 1,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      }
+     ],
+     "contentsinfo": {
+      "filescount": 1,
+      "filessize": 145745,
+      "lastmodified": 1796504156,
+      "mimetypes": [
+       "application/pdf"
+      ],
+      "repositorytype": ""
+     },
+     "contextid": 818,
+     "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
+     "dates": [],
+     "downloadcontent": 1,
+     "groupmode": 0,
+     "id": 724,
+     "indent": 0,
+     "instance": 348,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "modname": "resource",
+     "modplural": "Dateien",
+     "name": "Vorlesung 1",
+     "noviewlink": false,
+     "onclick": "",
+     "purpose": "content",
+     "url": "http://localhost:8360/mod/resource/view.php?id=724",
+     "uservisible": true,
+     "visible": 1,
+     "visibleoncoursepage": 1
+    },
+    {
+     "activitybadge": [],
+     "afterlink": null,
+     "branded": false,
+     "completion": 0,
+     "contents": [
+      {
+       "author": null,
+       "filename": "VL01_Einführung.pdf",
+       "filepath": "/",
+       "filesize": 145731,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/823/mod_resource/content/0/VL01_Einf%C3%BChrung.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 1,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      }
+     ],
+     "contentsinfo": {
+      "filescount": 1,
+      "filessize": 145731,
+      "lastmodified": 1796504156,
+      "mimetypes": [
+       "application/pdf"
+      ],
+      "repositorytype": ""
+     },
+     "contextid": 823,
+     "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
+     "dates": [],
+     "downloadcontent": 1,
+     "groupmode": 0,
+     "id": 729,
+     "indent": 0,
+     "instance": 352,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "modname": "resource",
+     "modplural": "Dateien",
+     "name": "Vorlesung 1 (Aufzeichnung)",
+     "noviewlink": false,
+     "onclick": "",
+     "purpose": "content",
+     "url": "http://localhost:8360/mod/resource/view.php?id=729",
+     "uservisible": true,
+     "visible": 1,
+     "visibleoncoursepage": 1
+    }
+   ],
+   "name": "Woche 1: Einführung",
+   "section": 1,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  },
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 662,
+   "itemid": null,
+   "modules": [
+    {
+     "activitybadge": [],
+     "afterlink": null,
+     "branded": false,
+     "completion": 0,
+     "contents": [
+      {
+       "author": null,
+       "filename": "VL02 Märkte (Teil 1) – Angebot  Nachfrage #1.pdf",
+       "filepath": "/",
+       "filesize": 145727,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/819/mod_resource/content/0/VL02%20M%C3%A4rkte%20%28Teil%201%29%20%E2%80%93%20Angebot%20%20Nachfrage%20%231.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 1,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      }
+     ],
+     "contentsinfo": {
+      "filescount": 1,
+      "filessize": 145727,
+      "lastmodified": 1796504156,
+      "mimetypes": [
+       "application/pdf"
+      ],
+      "repositorytype": ""
+     },
+     "contextid": 819,
+     "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
+     "dates": [],
+     "downloadcontent": 1,
+     "groupmode": 0,
+     "id": 725,
+     "indent": 0,
+     "instance": 349,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "modname": "resource",
+     "modplural": "Dateien",
+     "name": "Vorlesung 2",
+     "noviewlink": false,
+     "onclick": "",
+     "purpose": "content",
+     "url": "http://localhost:8360/mod/resource/view.php?id=725",
+     "uservisible": true,
+     "visible": 1,
+     "visibleoncoursepage": 1
+    }
+   ],
+   "name": "Woche 2: Märkte &amp; Preise",
+   "section": 2,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  },
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 663,
+   "itemid": null,
+   "modules": [
+    {
+     "activitybadge": [],
+     "afterlink": null,
+     "branded": false,
+     "completion": 0,
+     "contents": [
+      {
+       "author": null,
+       "filename": "VL03_Kostenrechnung_Übersicht.pdf",
+       "filepath": "/",
+       "filesize": 145719,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/820/mod_resource/content/0/VL03_Kostenrechnung_U%CC%88bersicht.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 1,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      }
+     ],
+     "contentsinfo": {
+      "filescount": 1,
+      "filessize": 145719,
+      "lastmodified": 1796504156,
+      "mimetypes": [
+       "application/pdf"
+      ],
+      "repositorytype": ""
+     },
+     "contextid": 820,
+     "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
+     "dates": [],
+     "downloadcontent": 1,
+     "groupmode": 0,
+     "id": 726,
+     "indent": 0,
+     "instance": 350,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "modname": "resource",
+     "modplural": "Dateien",
+     "name": "Vorlesung 3",
+     "noviewlink": false,
+     "onclick": "",
+     "purpose": "content",
+     "url": "http://localhost:8360/mod/resource/view.php?id=726",
+     "uservisible": true,
+     "visible": 1,
+     "visibleoncoursepage": 1
+    }
+   ],
+   "name": "Woche 3: Kosten / Leistung",
+   "section": 3,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  },
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 664,
+   "itemid": null,
+   "modules": [
+    {
+     "afterlink": null,
+     "branded": false,
+     "completion": 0,
+     "contents": [
+      {
+       "author": null,
+       "filename": "Datei.pdf",
+       "filepath": "/",
+       "filesize": 145717,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/821/mod_folder/content/0/Datei.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 0,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      }
+     ],
+     "contentsinfo": {
+      "filescount": 1,
+      "filessize": 145717,
+      "lastmodified": 1796504156,
+      "mimetypes": [
+       "application/pdf"
+      ],
+      "repositorytype": ""
+     },
+     "contextid": 821,
+     "customdata": "\"\"",
+     "dates": [],
+     "downloadcontent": 1,
+     "groupmode": 0,
+     "id": 727,
+     "indent": 0,
+     "instance": 62,
+     "modicon": "http://localhost:8360/theme/image.php/boost/folder/1796504156/monologo?filtericon=1",
+     "modname": "folder",
+     "modplural": "Verzeichnisse",
+     "name": "../Ordner",
+     "noviewlink": false,
+     "onclick": "",
+     "purpose": "content",
+     "url": "http://localhost:8360/mod/folder/view.php?id=727",
+     "uservisible": true,
+     "visible": 1,
+     "visibleoncoursepage": 1
+    }
+   ],
+   "name": "../../Ausbruch",
+   "section": 4,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  },
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 665,
+   "itemid": null,
+   "modules": [
+    {
+     "activitybadge": [],
+     "afterlink": null,
+     "branded": false,
+     "completion": 0,
+     "contents": [
+      {
+       "author": null,
+       "filename": "VL05_Bilanz.pdf",
+       "filepath": "/",
+       "filesize": 145721,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/822/mod_resource/content/0/VL05_Bilanz.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 1,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      }
+     ],
+     "contentsinfo": {
+      "filescount": 1,
+      "filessize": 145721,
+      "lastmodified": 1796504156,
+      "mimetypes": [
+       "application/pdf"
+      ],
+      "repositorytype": ""
+     },
+     "contextid": 822,
+     "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
+     "dates": [],
+     "downloadcontent": 1,
+     "groupmode": 0,
+     "id": 728,
+     "indent": 0,
+     "instance": 351,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "modname": "resource",
+     "modplural": "Dateien",
+     "name": "Vorlesung 5",
+     "noviewlink": false,
+     "onclick": "",
+     "purpose": "content",
+     "url": "http://localhost:8360/mod/resource/view.php?id=728",
+     "uservisible": true,
+     "visible": 1,
+     "visibleoncoursepage": 1
+    }
+   ],
+   "name": "Woche 5: Bilanz",
+   "section": 5,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  },
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 666,
+   "itemid": null,
+   "modules": [
+    {
+     "activitybadge": [],
+     "afterlink": null,
+     "branded": false,
+     "completion": 0,
+     "contents": [
+      {
+       "author": null,
+       "filename": "Folien.pdf",
+       "filepath": "/",
+       "filesize": 145695,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/824/mod_resource/content/0/Folien.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 1,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      }
+     ],
+     "contentsinfo": {
+      "filescount": 1,
+      "filessize": 145695,
+      "lastmodified": 1796504156,
+      "mimetypes": [
+       "application/pdf"
+      ],
+      "repositorytype": ""
+     },
+     "contextid": 824,
+     "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
+     "dates": [],
+     "downloadcontent": 1,
+     "groupmode": 0,
+     "id": 730,
+     "indent": 0,
+     "instance": 353,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "modname": "resource",
+     "modplural": "Dateien",
+     "name": "Folien A",
+     "noviewlink": false,
+     "onclick": "",
+     "purpose": "content",
+     "url": "http://localhost:8360/mod/resource/view.php?id=730",
+     "uservisible": true,
+     "visible": 1,
+     "visibleoncoursepage": 1
+    }
+   ],
+   "name": "Neuer Abschnitt",
+   "section": 6,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  },
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 667,
+   "itemid": null,
+   "modules": [
+    {
+     "activitybadge": [],
+     "afterlink": null,
+     "branded": false,
+     "completion": 0,
+     "contents": [
+      {
+       "author": null,
+       "filename": "Folien.pdf",
+       "filepath": "/",
+       "filesize": 145694,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/825/mod_resource/content/0/Folien.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 1,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      }
+     ],
+     "contentsinfo": {
+      "filescount": 1,
+      "filessize": 145694,
+      "lastmodified": 1796504156,
+      "mimetypes": [
+       "application/pdf"
+      ],
+      "repositorytype": ""
+     },
+     "contextid": 825,
+     "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
+     "dates": [],
+     "downloadcontent": 1,
+     "groupmode": 0,
+     "id": 731,
+     "indent": 0,
+     "instance": 354,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "modname": "resource",
+     "modplural": "Dateien",
+     "name": "Folien B",
+     "noviewlink": false,
+     "onclick": "",
+     "purpose": "content",
+     "url": "http://localhost:8360/mod/resource/view.php?id=731",
+     "uservisible": true,
+     "visible": 1,
+     "visibleoncoursepage": 1
+    }
+   ],
+   "name": "Neuer Abschnitt",
+   "section": 7,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  },
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 668,
+   "itemid": null,
+   "modules": [
+    {
+     "afterlink": null,
+     "branded": false,
+     "completion": 0,
+     "contents": [
+      {
+       "author": null,
+       "filename": "Notizen.pdf",
+       "filepath": "/",
+       "filesize": 145707,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/826/mod_folder/content/0/Notizen.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 0,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      },
+      {
+       "author": null,
+       "filename": "notizen.pdf",
+       "filepath": "/",
+       "filesize": 145708,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/826/mod_folder/content/0/notizen.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 0,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      },
+      {
+       "author": null,
+       "filename": "Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Ende.pdf",
+       "filepath": "/",
+       "filesize": 145710,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/826/mod_folder/content/0/Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Ende.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 0,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      },
+      {
+       "author": null,
+       "filename": "Blatt‮fdp.pdf",
+       "filepath": "/",
+       "filesize": 145720,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/826/mod_folder/content/0/Blatt%E2%80%AEfdp.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 0,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      }
+     ],
+     "contentsinfo": {
+      "filescount": 4,
+      "filessize": 582845,
+      "lastmodified": 1796504156,
+      "mimetypes": [
+       "application/pdf"
+      ],
+      "repositorytype": ""
+     },
+     "contextid": 826,
+     "customdata": "\"\"",
+     "dates": [],
+     "downloadcontent": 1,
+     "groupmode": 0,
+     "id": 732,
+     "indent": 0,
+     "instance": 63,
+     "modicon": "http://localhost:8360/theme/image.php/boost/folder/1796504156/monologo?filtericon=1",
+     "modname": "folder",
+     "modplural": "Verzeichnisse",
+     "name": "Übungen &amp; Lösungen",
+     "noviewlink": false,
+     "onclick": "",
+     "purpose": "content",
+     "url": "http://localhost:8360/mod/folder/view.php?id=732",
+     "uservisible": true,
+     "visible": 1,
+     "visibleoncoursepage": 1
+    }
+   ],
+   "name": "Kapitel 8: Fett &amp; mehr",
+   "section": 8,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  },
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 669,
+   "itemid": null,
+   "modules": [
+    {
+     "activitybadge": [],
+     "afterlink": null,
+     "branded": false,
+     "completion": 0,
+     "contents": [
+      {
+       "author": null,
+       "filename": "Unsichtbar.pdf",
+       "filepath": "/",
+       "filesize": 145721,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/827/mod_resource/content/0/Unsichtbar.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 1,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      }
+     ],
+     "contentsinfo": {
+      "filescount": 1,
+      "filessize": 145721,
+      "lastmodified": 1796504156,
+      "mimetypes": [
+       "application/pdf"
+      ],
+      "repositorytype": ""
+     },
+     "contextid": 827,
+     "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
+     "dates": [],
+     "downloadcontent": 1,
+     "groupmode": 0,
+     "id": 733,
+     "indent": 0,
+     "instance": 355,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "modname": "resource",
+     "modplural": "Dateien",
+     "name": "Unsichtbar",
+     "noviewlink": false,
+     "onclick": "",
+     "purpose": "content",
+     "url": "http://localhost:8360/mod/resource/view.php?id=733",
+     "uservisible": true,
+     "visible": 1,
+     "visibleoncoursepage": 1
+    }
+   ],
+   "name": "​",
+   "section": 9,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  }
+ ],
+ "status": 200
+}

@@ -1,0 +1,64 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "assignid": 185,
+  "endpoint": "webservice/rest/server.php",
+  "moodlewsrestformat": "json",
+  "moodlewssettingfileurl": "true",
+  "moodlewssettingfilter": "true",
+  "wsfunction": "mod_assign_get_submission_status"
+ },
+ "response": {
+  "assignmentdata": {
+   "attachments": {
+    "intro": []
+   }
+  },
+  "lastattempt": {
+   "blindmarking": false,
+   "canedit": true,
+   "caneditowner": true,
+   "cansubmit": false,
+   "extensionduedate": null,
+   "graded": false,
+   "gradingstatus": "notgraded",
+   "locked": false,
+   "submission": {
+    "assignment": 185,
+    "attemptnumber": 0,
+    "groupid": 0,
+    "id": 205,
+    "latest": 1,
+    "plugins": [
+     {
+      "fileareas": [
+       {
+        "area": "submission_files",
+        "files": []
+       }
+      ],
+      "name": "Dateiabgabe",
+      "type": "file"
+     },
+     {
+      "name": "Abgabekommentare",
+      "type": "comments"
+     }
+    ],
+    "status": "new",
+    "timecreated": 1796504159,
+    "timemodified": 1796504159,
+    "timestarted": null,
+    "userid": 3
+   },
+   "submissiongroupmemberswhoneedtosubmit": [],
+   "submissionsenabled": true,
+   "timelimit": 0,
+   "usergroups": [
+    21
+   ]
+  },
+  "warnings": []
+ },
+ "status": 200
+}

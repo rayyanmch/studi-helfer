@@ -197,6 +197,7 @@ Moodle-Eigenheiten, die beim Bauen der Testdaten auffielen:
 **Quellen:**
 
 - **Aufgaben:** `mod_assign_get_assignments` liefert `duedate` und `cutoffdate`. Persönliche **Überschreibungen** sind eingerechnet (`update_effective_access`), persönliche **Verlängerungen nicht**: Die stehen nur in `mod_assign_get_submission_status` → `lastattempt.extensionduedate`.
+- **Lesen verändert:** Der erste `mod_assign_get_submission_status` eines Nutzers zu einer Aufgabe liefert noch keinen `lastattempt.submission`, legt dabei aber einen leeren Abgabe-Eintrag (`new`) an; ab dem zweiten Aufruf steht er da (in R7 am Test-Moodle belegt: `mdl_assign_submission` vorher 3, danach 4 Einträge). Harmlos für die Erledigt-Regel, aber der Abruf hinterlässt so Spuren in Moodle wie die offizielle App.
 - **Erledigt:** `lastattempt.submission.status == "submitted"` **oder** `lastattempt.teamsubmission.status == "submitted"` (Gruppenabgabe; im Test steht der Stand nach der Abgabe eines Teammitglieds bei beiden, die Regel deckt auch den Fall ab, dass der eigene fehlt). Entwurf (`draft`) ist nicht erledigt.
 - **Tests:** `mod_quiz_get_quizzes_by_courses` → `timeclose` (Überschreibungen eingerechnet).
 - **Kurs-Termine** (z. B. „Klausur“): `core_calendar_get_calendar_events` mit `events[courseids][0]`, `options[userevents]=0`, `options[siteevents]=0`, danach nur `eventtype == "course"`. Gründe: Ohne den Filter kommen auch die Termine von Aufgaben und Tests (due/open/close), bei Überschreibungen mit dem falschen Datum. Und löscht man Kurse, bleiben die persönlichen Termine von Verlängerungen (`courseid` 0) gelöschter Aufgaben liegen; dann scheitert der Aufruf mit Nutzer-Terminen ganz mit `invalidrecord`. Den Ort liefert nur `core_calendar_get_calendar_event_by_id` (Feld `location`), nicht `core_calendar_get_calendar_events`.
@@ -262,6 +263,23 @@ Daten relativ zum Tag des Laufs, damit laufend/vergangen/künftig und die Friste
   - kein Cron: Hintergrundaufgaben laufen nie;
   - Fehlertexte sind deutsch und hängen ohne Anmeldung am `Accept-Language` (`autolang`), das Sprachpaket ist die jeweils neueste 4.5-Fassung: Tests prüfen deshalb nur `errorcode`, nie Texte;
   - Daten nur ausgedacht und klein; `student1` ist erst nach `moodle.sh testdata` eingeschrieben.
+
+## Tests
+
+```bash
+cd services/ilias-sync
+MOODLE_TEST_URL=http://localhost:8360 .venv/bin/python -m unittest discover -s tests -t . -v
+```
+
+- **Gerüst** (`tests/__init__.py`; jedes Testmodul beginnt mit `import tests`, `test_harness.py` prüft das; Aufruf mit `-t .`, damit das Paket sicher zuerst lädt):
+  - eigener Temp-Ordner für `STUDI_DATA_DIR`, `HOME` und `ORDO_DEFAULT_TARGET` (`config.json` ohne Konto, Zeitplan und Mitteilungen aus, `schedule-set`), danach Prüfung, dass `studi_sync.common.DATA_DIR` dort liegt; weder der echte Datenordner noch `~/Uni` sind erreichbar; der Ordner wird am Ende gelöscht;
+  - Schlüsselbund im Speicher (`MemoryKeyring`), Unterprozesse bekommen per `PYTHON_KEYRING_BACKEND` den leeren Schlüsselbund;
+  - Netzsperre: TCP/UDP-Verbindungen, Senden und Namensauflösung nur zu localhost, Unix-Sockets gesperrt (z. B. Docker); Proxy-Variablen zeigen auf einen toten Proxy mit `NO_PROXY=localhost` (auch für Unterprozesse; sonst umginge ein lokaler oder der macOS-Systemproxy die Sperre). Ein gesperrter Zugriff wirft `NetworkBlocked` (eine `BaseException`, `except Exception` fängt sie nicht) und setzt den Exit-Code des Laufs auf 1, auch wenn Code ihn doch abgefangen hat;
+  - Grenze: wer `_socket` direkt benutzt, umgeht die Sperre (im Helfer nicht der Fall).
+- **Syntax:** `test_harness.py` übersetzt alle Python-Dateien unter `tests/`, `dev/moodle/` und `studi_sync/` mit einem echten Python 3.13 (`brew install python@3.13`, legt nur `python3.13` an); `ast.parse(feature_version=…)` reicht nicht, es lässt z. B. `lazy import` aus 3.15 durch.
+- **Test-Moodle in Tests:** `tests.moodle_url(self)`; ohne `MOODLE_TEST_URL` wird der Test übersprungen, ist die Adresse gesetzt, aber nicht erreichbar oder nicht localhost, scheitert er. `regress.sh` setzt sie immer. Unterprozesse starten mit `tests.subprocess_env()`; den Manifest-Pfad bekommen die Skripte über `ORDO_MOODLE_MANIFEST`.
+- **Fixtures** (`tests/fixtures/moodle/`, für Tests des Abrufs ohne laufendes Moodle): nur über `python3 -I services/ilias-sync/dev/moodle/record_fixtures.py` aufnehmen (als `student1`). Ersetzt werden Token, `privatetoken`, `userprivateaccesskey` und jedes `token=`, `sesskey=`, `privatekey=`, `MoodleSession…=`; danach bricht das Skript ohne zu schreiben ab, wenn noch etwas wie ein Geheimnis aussieht (lange Hex-Werte) oder eine Adresse woanders hin zeigt als aufs Test-Moodle (erlaubt sind nur `download.moodle.org` aus Moodles Einstellungen und die Beispiel-Domains der Testdaten). Vor der Aufnahme fragt es den Abgabestand einmal ab (der erste Aufruf legt einen Eintrag an, siehe Fristen). `CHECKSUMS.json` hält die Prüfsummen fest, Änderungen von Hand fallen in `test_fixtures.py` auf. Dazu liegt das Manifest derselben Testdaten (gleiche Ids). `record_fixtures.py --check` nimmt neu auf und vergleicht nur die Form (Schlüssel, Typen, Anzahl; Listen ohne Reihenfolge, weil Moodle z. B. Aufgaben nicht immer gleich sortiert). Nach `moodle.sh testdata` stimmen die Ids der Fixtures nicht mehr mit dem Test-Moodle überein; das ist gewollt, die Fixtures sind ein fester Stand. Manifest und Fixtures-Form gelten bis `validUntil` (Schluss von „Online-Quiz 3“, danach fällt es aus der Zeitleiste).
+- **Heute (17 Tests):** `test_harness.py` (Gerüst, Pflicht-Import, Syntax 3.13), `test_fixtures.py` (unverändert seit Aufnahme, keine Geheimnisse, Fehler mit HTTP 200, Pfade und Fristen aus den Fixtures = Manifest), `test_testmoodle.py` (Abgleich und Fixtures-Form gegen das laufende Test-Moodle).
 
 ## Moodle-DL: kein Bauteil
 

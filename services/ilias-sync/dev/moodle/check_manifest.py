@@ -148,7 +148,8 @@ def post(url: str, data: dict[str, Any]) -> Any:
 
 
 def main() -> int:
-    mpath = Path(sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/ordo-moodle-dev/testdata/manifest.json"))
+    mpath = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("ORDO_MOODLE_MANIFEST")
+                 or os.path.expanduser("~/ordo-moodle-dev/testdata/manifest.json"))
     manifest = json.loads(mpath.read_text())
     if datetime.now().timestamp() >= manifest.get("validUntil", float("inf")):
         print("Manifest veraltet (eine Voraussetzung ist inzwischen erfüllt): bash moodle.sh testdata neu ausführen",

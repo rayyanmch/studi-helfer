@@ -1,0 +1,82 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "assignid": 187,
+  "endpoint": "webservice/rest/server.php",
+  "moodlewsrestformat": "json",
+  "moodlewssettingfileurl": "true",
+  "moodlewssettingfilter": "true",
+  "wsfunction": "mod_assign_get_submission_status"
+ },
+ "response": {
+  "assignmentdata": {
+   "attachments": {
+    "intro": []
+   }
+  },
+  "lastattempt": {
+   "blindmarking": false,
+   "canedit": true,
+   "caneditowner": true,
+   "cansubmit": true,
+   "extensionduedate": null,
+   "graded": false,
+   "gradingstatus": "notgraded",
+   "locked": false,
+   "submission": {
+    "assignment": 187,
+    "attemptnumber": 0,
+    "groupid": 0,
+    "id": 201,
+    "latest": 1,
+    "plugins": [
+     {
+      "editorfields": [
+       {
+        "description": "Texteingabe online",
+        "format": 1,
+        "name": "onlinetext",
+        "text": "Erst angefangen."
+       }
+      ],
+      "fileareas": [
+       {
+        "area": "submissions_onlinetext",
+        "files": []
+       }
+      ],
+      "name": "Texteingabe online",
+      "type": "onlinetext"
+     },
+     {
+      "fileareas": [
+       {
+        "area": "submission_files",
+        "files": []
+       }
+      ],
+      "name": "Dateiabgabe",
+      "type": "file"
+     },
+     {
+      "name": "Abgabekommentare",
+      "type": "comments"
+     }
+    ],
+    "status": "draft",
+    "timecreated": 1796504154,
+    "timemodified": 1796504154,
+    "timestarted": null,
+    "userid": 3
+   },
+   "submissiongroupmemberswhoneedtosubmit": [],
+   "submissionsenabled": true,
+   "timelimit": 0,
+   "usergroups": [
+    21
+   ]
+  },
+  "warnings": []
+ },
+ "status": 200
+}

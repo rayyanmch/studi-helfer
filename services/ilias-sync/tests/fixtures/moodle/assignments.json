@@ -1,0 +1,706 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "courseids[0]": 82,
+  "courseids[1]": 83,
+  "courseids[2]": 84,
+  "courseids[3]": 85,
+  "endpoint": "webservice/rest/server.php",
+  "moodlewsrestformat": "json",
+  "moodlewssettingfileurl": "true",
+  "moodlewssettingfilter": "true",
+  "wsfunction": "mod_assign_get_assignments"
+ },
+ "response": {
+  "courses": [
+   {
+    "assignments": [
+     {
+      "allowsubmissionsfromdate": 0,
+      "attemptreopenmethod": "untilpass",
+      "blindmarking": 0,
+      "cmid": 707,
+      "completionsubmit": 0,
+      "configs": [
+       {
+        "name": "enabled",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "1"
+       },
+       {
+        "name": "maxfilesubmissions",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "3"
+       },
+       {
+        "name": "maxsubmissionsizebytes",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "10485760"
+       },
+       {
+        "name": "filetypeslist",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": ""
+       },
+       {
+        "name": "enabled",
+        "plugin": "comments",
+        "subtype": "assignsubmission",
+        "value": "0"
+       }
+      ],
+      "course": 82,
+      "cutoffdate": 1796806800,
+      "duedate": 1796634000,
+      "grade": 100,
+      "gradingduedate": 0,
+      "hidegrader": 0,
+      "id": 181,
+      "intro": "Test assign 1",
+      "introattachments": [
+       {
+        "filename": "Blatt03.pdf",
+        "filepath": "/",
+        "filesize": 145845,
+        "fileurl": "http://localhost:8360/webservice/pluginfile.php/800/mod_assign/introattachment/0/Blatt03.pdf",
+        "icon": "f/pdf",
+        "isexternalfile": false,
+        "mimetype": "application/pdf",
+        "timemodified": 1796504154
+       }
+      ],
+      "introfiles": [],
+      "introformat": 1,
+      "markingallocation": 0,
+      "markinganonymous": 0,
+      "markingworkflow": 0,
+      "maxattempts": 1,
+      "name": "Übungsblatt 3",
+      "nosubmissions": 0,
+      "preventsubmissionnotingroup": 0,
+      "requireallteammemberssubmit": 0,
+      "requiresubmissionstatement": 0,
+      "revealidentities": 0,
+      "sendlatenotifications": 0,
+      "sendnotifications": 0,
+      "sendstudentnotifications": 1,
+      "submissionattachments": 0,
+      "submissiondrafts": 1,
+      "teamsubmission": 0,
+      "teamsubmissiongroupingid": 0,
+      "timelimit": 0,
+      "timemodified": 1796504154
+     },
+     {
+      "allowsubmissionsfromdate": 0,
+      "attemptreopenmethod": "untilpass",
+      "blindmarking": 0,
+      "cmid": 708,
+      "completionsubmit": 0,
+      "configs": [
+       {
+        "name": "enabled",
+        "plugin": "onlinetext",
+        "subtype": "assignsubmission",
+        "value": "1"
+       },
+       {
+        "name": "wordlimit",
+        "plugin": "onlinetext",
+        "subtype": "assignsubmission",
+        "value": "0"
+       },
+       {
+        "name": "wordlimitenabled",
+        "plugin": "onlinetext",
+        "subtype": "assignsubmission",
+        "value": "0"
+       },
+       {
+        "name": "enabled",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "1"
+       },
+       {
+        "name": "maxfilesubmissions",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "3"
+       },
+       {
+        "name": "maxsubmissionsizebytes",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "10485760"
+       },
+       {
+        "name": "filetypeslist",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": ""
+       },
+       {
+        "name": "enabled",
+        "plugin": "comments",
+        "subtype": "assignsubmission",
+        "value": "0"
+       }
+      ],
+      "course": 82,
+      "cutoffdate": 0,
+      "duedate": 1795424400,
+      "grade": 100,
+      "gradingduedate": 0,
+      "hidegrader": 0,
+      "id": 182,
+      "intro": "Test assign 2",
+      "introattachments": [
+       {
+        "filename": "Blatt01.pdf",
+        "filepath": "/",
+        "filesize": 145844,
+        "fileurl": "http://localhost:8360/webservice/pluginfile.php/801/mod_assign/introattachment/0/Blatt01.pdf",
+        "icon": "f/pdf",
+        "isexternalfile": false,
+        "mimetype": "application/pdf",
+        "timemodified": 1796504154
+       }
+      ],
+      "introfiles": [],
+      "introformat": 1,
+      "markingallocation": 0,
+      "markinganonymous": 0,
+      "markingworkflow": 0,
+      "maxattempts": 1,
+      "name": "Übungsblatt 1",
+      "nosubmissions": 0,
+      "preventsubmissionnotingroup": 0,
+      "requireallteammemberssubmit": 0,
+      "requiresubmissionstatement": 0,
+      "revealidentities": 0,
+      "sendlatenotifications": 0,
+      "sendnotifications": 0,
+      "sendstudentnotifications": 1,
+      "submissionattachments": 0,
+      "submissiondrafts": 0,
+      "teamsubmission": 0,
+      "teamsubmissiongroupingid": 0,
+      "timelimit": 0,
+      "timemodified": 1796504154
+     },
+     {
+      "allowsubmissionsfromdate": 0,
+      "attemptreopenmethod": "untilpass",
+      "blindmarking": 0,
+      "cmid": 709,
+      "completionsubmit": 0,
+      "configs": [
+       {
+        "name": "enabled",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "1"
+       },
+       {
+        "name": "maxfilesubmissions",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "3"
+       },
+       {
+        "name": "maxsubmissionsizebytes",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "10485760"
+       },
+       {
+        "name": "filetypeslist",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": ""
+       },
+       {
+        "name": "enabled",
+        "plugin": "comments",
+        "subtype": "assignsubmission",
+        "value": "0"
+       }
+      ],
+      "course": 82,
+      "cutoffdate": 0,
+      "duedate": 1797202800,
+      "grade": 100,
+      "gradingduedate": 0,
+      "hidegrader": 0,
+      "id": 183,
+      "intro": "Test assign 3",
+      "introattachments": [
+       {
+        "filename": "Blatt04.pdf",
+        "filepath": "/",
+        "filesize": 145846,
+        "fileurl": "http://localhost:8360/webservice/pluginfile.php/802/mod_assign/introattachment/0/Blatt04.pdf",
+        "icon": "f/pdf",
+        "isexternalfile": false,
+        "mimetype": "application/pdf",
+        "timemodified": 1796504154
+       }
+      ],
+      "introfiles": [],
+      "introformat": 1,
+      "markingallocation": 0,
+      "markinganonymous": 0,
+      "markingworkflow": 0,
+      "maxattempts": 1,
+      "name": "Übungsblatt 4",
+      "nosubmissions": 0,
+      "preventsubmissionnotingroup": 0,
+      "requireallteammemberssubmit": 0,
+      "requiresubmissionstatement": 0,
+      "revealidentities": 0,
+      "sendlatenotifications": 0,
+      "sendnotifications": 0,
+      "sendstudentnotifications": 1,
+      "submissionattachments": 0,
+      "submissiondrafts": 1,
+      "teamsubmission": 0,
+      "teamsubmissiongroupingid": 0,
+      "timelimit": 0,
+      "timemodified": 1796504154
+     },
+     {
+      "allowsubmissionsfromdate": 0,
+      "attemptreopenmethod": "untilpass",
+      "blindmarking": 0,
+      "cmid": 710,
+      "completionsubmit": 0,
+      "configs": [
+       {
+        "name": "enabled",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "1"
+       },
+       {
+        "name": "maxfilesubmissions",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "3"
+       },
+       {
+        "name": "maxsubmissionsizebytes",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "10485760"
+       },
+       {
+        "name": "filetypeslist",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": ""
+       },
+       {
+        "name": "enabled",
+        "plugin": "comments",
+        "subtype": "assignsubmission",
+        "value": "0"
+       }
+      ],
+      "course": 82,
+      "cutoffdate": 0,
+      "duedate": 1797843600,
+      "grade": 100,
+      "gradingduedate": 0,
+      "hidegrader": 0,
+      "id": 184,
+      "intro": "Test assign 4",
+      "introattachments": [
+       {
+        "filename": "Blatt05.pdf",
+        "filepath": "/",
+        "filesize": 145845,
+        "fileurl": "http://localhost:8360/webservice/pluginfile.php/803/mod_assign/introattachment/0/Blatt05.pdf",
+        "icon": "f/pdf",
+        "isexternalfile": false,
+        "mimetype": "application/pdf",
+        "timemodified": 1796504154
+       }
+      ],
+      "introfiles": [],
+      "introformat": 1,
+      "markingallocation": 0,
+      "markinganonymous": 0,
+      "markingworkflow": 0,
+      "maxattempts": 1,
+      "name": "Übungsblatt 5",
+      "nosubmissions": 0,
+      "preventsubmissionnotingroup": 0,
+      "requireallteammemberssubmit": 0,
+      "requiresubmissionstatement": 0,
+      "revealidentities": 0,
+      "sendlatenotifications": 0,
+      "sendnotifications": 0,
+      "sendstudentnotifications": 1,
+      "submissionattachments": 0,
+      "submissiondrafts": 1,
+      "teamsubmission": 0,
+      "teamsubmissiongroupingid": 0,
+      "timelimit": 0,
+      "timemodified": 1796504154
+     },
+     {
+      "allowsubmissionsfromdate": 0,
+      "attemptreopenmethod": "untilpass",
+      "blindmarking": 0,
+      "cmid": 711,
+      "completionsubmit": 0,
+      "configs": [
+       {
+        "name": "enabled",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "1"
+       },
+       {
+        "name": "maxfilesubmissions",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "3"
+       },
+       {
+        "name": "maxsubmissionsizebytes",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "10485760"
+       },
+       {
+        "name": "filetypeslist",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": ""
+       },
+       {
+        "name": "enabled",
+        "plugin": "comments",
+        "subtype": "assignsubmission",
+        "value": "0"
+       }
+      ],
+      "course": 82,
+      "cutoffdate": 0,
+      "duedate": 1797944400,
+      "grade": 100,
+      "gradingduedate": 0,
+      "hidegrader": 0,
+      "id": 185,
+      "intro": "Test assign 5",
+      "introattachments": [],
+      "introfiles": [],
+      "introformat": 1,
+      "markingallocation": 0,
+      "markinganonymous": 0,
+      "markingworkflow": 0,
+      "maxattempts": 1,
+      "name": "Übungsblatt 5 (Gruppe B)",
+      "nosubmissions": 0,
+      "preventsubmissionnotingroup": 0,
+      "requireallteammemberssubmit": 0,
+      "requiresubmissionstatement": 0,
+      "revealidentities": 0,
+      "sendlatenotifications": 0,
+      "sendnotifications": 0,
+      "sendstudentnotifications": 1,
+      "submissionattachments": 0,
+      "submissiondrafts": 1,
+      "teamsubmission": 0,
+      "teamsubmissiongroupingid": 0,
+      "timelimit": 0,
+      "timemodified": 1796504154
+     },
+     {
+      "allowsubmissionsfromdate": 0,
+      "attemptreopenmethod": "untilpass",
+      "blindmarking": 0,
+      "cmid": 712,
+      "completionsubmit": 0,
+      "configs": [
+       {
+        "name": "enabled",
+        "plugin": "onlinetext",
+        "subtype": "assignsubmission",
+        "value": "1"
+       },
+       {
+        "name": "wordlimit",
+        "plugin": "onlinetext",
+        "subtype": "assignsubmission",
+        "value": "0"
+       },
+       {
+        "name": "wordlimitenabled",
+        "plugin": "onlinetext",
+        "subtype": "assignsubmission",
+        "value": "0"
+       },
+       {
+        "name": "enabled",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "1"
+       },
+       {
+        "name": "maxfilesubmissions",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "3"
+       },
+       {
+        "name": "maxsubmissionsizebytes",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "10485760"
+       },
+       {
+        "name": "filetypeslist",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": ""
+       },
+       {
+        "name": "enabled",
+        "plugin": "comments",
+        "subtype": "assignsubmission",
+        "value": "0"
+       }
+      ],
+      "course": 82,
+      "cutoffdate": 0,
+      "duedate": 1797026400,
+      "grade": 100,
+      "gradingduedate": 0,
+      "hidegrader": 0,
+      "id": 186,
+      "intro": "Test assign 6",
+      "introattachments": [],
+      "introfiles": [],
+      "introformat": 1,
+      "markingallocation": 0,
+      "markinganonymous": 0,
+      "markingworkflow": 0,
+      "maxattempts": 1,
+      "name": "Gruppenprojekt Meilenstein 1",
+      "nosubmissions": 0,
+      "preventsubmissionnotingroup": 0,
+      "requireallteammemberssubmit": 0,
+      "requiresubmissionstatement": 0,
+      "revealidentities": 0,
+      "sendlatenotifications": 0,
+      "sendnotifications": 0,
+      "sendstudentnotifications": 1,
+      "submissionattachments": 0,
+      "submissiondrafts": 0,
+      "teamsubmission": 1,
+      "teamsubmissiongroupingid": 0,
+      "timelimit": 0,
+      "timemodified": 1796504154
+     },
+     {
+      "allowsubmissionsfromdate": 0,
+      "attemptreopenmethod": "untilpass",
+      "blindmarking": 0,
+      "cmid": 713,
+      "completionsubmit": 0,
+      "configs": [
+       {
+        "name": "enabled",
+        "plugin": "onlinetext",
+        "subtype": "assignsubmission",
+        "value": "1"
+       },
+       {
+        "name": "wordlimit",
+        "plugin": "onlinetext",
+        "subtype": "assignsubmission",
+        "value": "0"
+       },
+       {
+        "name": "wordlimitenabled",
+        "plugin": "onlinetext",
+        "subtype": "assignsubmission",
+        "value": "0"
+       },
+       {
+        "name": "enabled",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "1"
+       },
+       {
+        "name": "maxfilesubmissions",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "3"
+       },
+       {
+        "name": "maxsubmissionsizebytes",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "10485760"
+       },
+       {
+        "name": "filetypeslist",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": ""
+       },
+       {
+        "name": "enabled",
+        "plugin": "comments",
+        "subtype": "assignsubmission",
+        "value": "0"
+       }
+      ],
+      "course": 82,
+      "cutoffdate": 0,
+      "duedate": 1798448400,
+      "grade": 100,
+      "gradingduedate": 0,
+      "hidegrader": 0,
+      "id": 187,
+      "intro": "Test assign 7",
+      "introattachments": [],
+      "introfiles": [],
+      "introformat": 1,
+      "markingallocation": 0,
+      "markinganonymous": 0,
+      "markingworkflow": 0,
+      "maxattempts": 1,
+      "name": "Übungsblatt 6",
+      "nosubmissions": 0,
+      "preventsubmissionnotingroup": 0,
+      "requireallteammemberssubmit": 0,
+      "requiresubmissionstatement": 0,
+      "revealidentities": 0,
+      "sendlatenotifications": 0,
+      "sendnotifications": 0,
+      "sendstudentnotifications": 1,
+      "submissionattachments": 0,
+      "submissiondrafts": 1,
+      "teamsubmission": 0,
+      "teamsubmissiongroupingid": 0,
+      "timelimit": 0,
+      "timemodified": 1796504154
+     },
+     {
+      "allowsubmissionsfromdate": 0,
+      "attemptreopenmethod": "untilpass",
+      "blindmarking": 0,
+      "cmid": 714,
+      "completionsubmit": 0,
+      "configs": [
+       {
+        "name": "enabled",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "1"
+       },
+       {
+        "name": "maxfilesubmissions",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "3"
+       },
+       {
+        "name": "maxsubmissionsizebytes",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": "10485760"
+       },
+       {
+        "name": "filetypeslist",
+        "plugin": "file",
+        "subtype": "assignsubmission",
+        "value": ""
+       },
+       {
+        "name": "enabled",
+        "plugin": "comments",
+        "subtype": "assignsubmission",
+        "value": "0"
+       }
+      ],
+      "course": 82,
+      "cutoffdate": 0,
+      "duedate": 0,
+      "grade": 100,
+      "gradingduedate": 0,
+      "hidegrader": 0,
+      "id": 188,
+      "intro": "Test assign 8",
+      "introattachments": [],
+      "introfiles": [],
+      "introformat": 1,
+      "markingallocation": 0,
+      "markinganonymous": 0,
+      "markingworkflow": 0,
+      "maxattempts": 1,
+      "name": "Freiwillige Zusatzaufgabe",
+      "nosubmissions": 0,
+      "preventsubmissionnotingroup": 0,
+      "requireallteammemberssubmit": 0,
+      "requiresubmissionstatement": 0,
+      "revealidentities": 0,
+      "sendlatenotifications": 0,
+      "sendnotifications": 0,
+      "sendstudentnotifications": 1,
+      "submissionattachments": 0,
+      "submissiondrafts": 1,
+      "teamsubmission": 0,
+      "teamsubmissiongroupingid": 0,
+      "timelimit": 0,
+      "timemodified": 1796504154
+     }
+    ],
+    "fullname": "Algorithmen und Datenstrukturen",
+    "id": 82,
+    "shortname": "ordo-ads",
+    "timemodified": 1796504154
+   },
+   {
+    "assignments": [],
+    "fullname": "Grundlagen der BWL &amp; Rechnungswesen",
+    "id": 83,
+    "shortname": "ordo-bwl",
+    "timemodified": 1796504156
+   },
+   {
+    "assignments": [],
+    "fullname": "Mathematik für Informatik 0",
+    "id": 84,
+    "shortname": "ordo-mathe0",
+    "timemodified": 1796504156
+   },
+   {
+    "assignments": [],
+    "fullname": "Vorkurs Statistik",
+    "id": 85,
+    "shortname": "ordo-vorkurs",
+    "timemodified": 1796504156
+   }
+  ],
+  "warnings": [
+   {
+    "item": "module",
+    "itemid": 721,
+    "message": "No access rights in module context",
+    "warningcode": "1"
+   }
+  ]
+ },
+ "status": 200
+}

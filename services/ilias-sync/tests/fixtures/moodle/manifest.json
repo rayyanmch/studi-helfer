@@ -1,0 +1,637 @@
+{
+ "generated": "2026-12-05T21:55:52+01:00",
+ "release": "4.5.17 (Build: 20261207)",
+ "wwwroot": "http://localhost:8360",
+ "user": "student1",
+ "pathRule": "docs/moodle/README.md#pfade-auf-dem-mac",
+ "validUntil": 1796922000,
+ "courses": [
+  {
+   "key": "ads",
+   "id": 82,
+   "shortname": "ordo-ads",
+   "fullnameRaw": "<span lang=\"de\" class=\"multilang\">Algorithmen und Datenstrukturen</span><span lang=\"en\" class=\"multilang\">Algorithms and Data Structures</span>",
+   "title": "Algorithmen und Datenstrukturen",
+   "format": "weeks",
+   "classification": "inprogress",
+   "semester": "current",
+   "startdate": 1791151200,
+   "enddate": 1802041200,
+   "files": [
+    {
+     "section": 0,
+     "sectionId": 641,
+     "sectionName": "Allgemeines",
+     "cmid": 701,
+     "modname": "resource",
+     "module": "Organisatorisches",
+     "filepath": "/",
+     "filename": "Orga_ADS.pdf",
+     "size": 145882,
+     "path": "Allgemeines/Orga_ADS.pdf"
+    },
+    {
+     "section": 1,
+     "sectionId": 642,
+     "sectionName": "5. Oktober - 11. Oktober",
+     "cmid": 702,
+     "modname": "resource",
+     "module": "Folien Woche 1",
+     "filepath": "/",
+     "filename": "Folien.pdf",
+     "size": 145864,
+     "path": "5. Oktober - 11. Oktober/Folien.pdf"
+    },
+    {
+     "section": 2,
+     "sectionId": 643,
+     "sectionName": "12. Oktober - 18. Oktober",
+     "cmid": 703,
+     "modname": "resource",
+     "module": "Folien Woche 2",
+     "filepath": "/",
+     "filename": "Folien.pdf",
+     "size": 145857,
+     "path": "12. Oktober - 18. Oktober/Folien.pdf"
+    },
+    {
+     "section": 2,
+     "sectionId": 643,
+     "sectionName": "12. Oktober - 18. Oktober",
+     "cmid": 704,
+     "modname": "resource",
+     "module": "Übungsblatt 2",
+     "filepath": "/",
+     "filename": "Übungsblatt_2.pdf",
+     "size": 145846,
+     "path": "12. Oktober - 18. Oktober/Übungsblatt_2.pdf"
+    },
+    {
+     "section": 3,
+     "sectionId": 644,
+     "sectionName": "19. Oktober - 25. Oktober",
+     "cmid": 705,
+     "modname": "folder",
+     "module": "Material zur Übung",
+     "filepath": "/",
+     "filename": "Hinweise.pdf",
+     "size": 145724,
+     "path": "19. Oktober - 25. Oktober/Material zur Übung/Hinweise.pdf"
+    },
+    {
+     "section": 3,
+     "sectionId": 644,
+     "sectionName": "19. Oktober - 25. Oktober",
+     "cmid": 705,
+     "modname": "folder",
+     "module": "Material zur Übung",
+     "filepath": "/Lösungen/",
+     "filename": "Übungsblatt_1_Lösung.pdf",
+     "size": 145717,
+     "path": "19. Oktober - 25. Oktober/Material zur Übung/Lösungen/Übungsblatt_1_Lösung.pdf"
+    },
+    {
+     "section": 3,
+     "sectionId": 644,
+     "sectionName": "19. Oktober - 25. Oktober",
+     "cmid": 705,
+     "modname": "folder",
+     "module": "Material zur Übung",
+     "filepath": "/Lösungen/Alt/",
+     "filename": "Altklausur 2025.pdf",
+     "size": 145712,
+     "path": "19. Oktober - 25. Oktober/Material zur Übung/Lösungen/Alt/Altklausur 2025.pdf"
+    },
+    {
+     "section": 4,
+     "sectionId": 645,
+     "sectionName": "26. Oktober - 1. November",
+     "cmid": 706,
+     "modname": "resource",
+     "module": "Messdaten",
+     "filepath": "/",
+     "filename": "Messdaten_gross.csv",
+     "size": 15728654,
+     "path": "26. Oktober - 1. November/Messdaten_gross.csv"
+    },
+    {
+     "section": 5,
+     "sectionId": 646,
+     "sectionName": "2. November - 8. November",
+     "cmid": 707,
+     "modname": "assign",
+     "module": "Übungsblatt 3",
+     "filepath": "/",
+     "filename": "Blatt03.pdf",
+     "size": 145845,
+     "path": "2. November - 8. November/Blatt03.pdf"
+    },
+    {
+     "section": 4,
+     "sectionId": 645,
+     "sectionName": "26. Oktober - 1. November",
+     "cmid": 708,
+     "modname": "assign",
+     "module": "Übungsblatt 1",
+     "filepath": "/",
+     "filename": "Blatt01.pdf",
+     "size": 145844,
+     "path": "26. Oktober - 1. November/Blatt01.pdf"
+    },
+    {
+     "section": 6,
+     "sectionId": 647,
+     "sectionName": "9. November - 15. November",
+     "cmid": 709,
+     "modname": "assign",
+     "module": "Übungsblatt 4",
+     "filepath": "/",
+     "filename": "Blatt04.pdf",
+     "size": 145846,
+     "path": "9. November - 15. November/Blatt04.pdf"
+    },
+    {
+     "section": 7,
+     "sectionId": 648,
+     "sectionName": "16. November - 22. November",
+     "cmid": 710,
+     "modname": "assign",
+     "module": "Übungsblatt 5",
+     "filepath": "/",
+     "filename": "Blatt05.pdf",
+     "size": 145845,
+     "path": "16. November - 22. November/Blatt05.pdf"
+    }
+   ],
+   "hiddenFiles": [
+    {
+     "section": 9,
+     "sectionId": 650,
+     "sectionName": "30. November - 6. Dezember",
+     "cmid": 720,
+     "modname": "resource",
+     "module": "Geheim",
+     "filepath": "/",
+     "filename": "Geheim.pdf",
+     "size": 145709,
+     "reason": "hidden"
+    },
+    {
+     "section": 8,
+     "sectionId": 649,
+     "sectionName": "23. November - 29. November",
+     "cmid": 722,
+     "modname": "resource",
+     "module": "Folien Woche 9",
+     "filepath": "/",
+     "filename": "Folien_W9.pdf",
+     "size": 145859,
+     "reason": "restricted"
+    }
+   ],
+   "deadlines": [
+    {
+     "cmid": 707,
+     "instance": 181,
+     "modname": "assign",
+     "name": "Übungsblatt 3",
+     "visible": true,
+     "raw": {
+      "duedate": 1796634000,
+      "cutoffdate": 1796806800,
+      "submissionstatus": null
+     },
+     "expected": {
+      "date": "2026-12-07",
+      "time": "by 10:00",
+      "kind": "abgabe",
+      "done": false
+     }
+    },
+    {
+     "cmid": 708,
+     "instance": 182,
+     "modname": "assign",
+     "name": "Übungsblatt 1",
+     "visible": true,
+     "raw": {
+      "duedate": 1795424400,
+      "cutoffdate": 0,
+      "submissionstatus": "submitted"
+     },
+     "expected": {
+      "date": "2026-11-23",
+      "time": "by 10:00",
+      "kind": "abgabe",
+      "done": true
+     }
+    },
+    {
+     "cmid": 709,
+     "instance": 183,
+     "modname": "assign",
+     "name": "Übungsblatt 4",
+     "visible": true,
+     "raw": {
+      "duedate": 1797202800,
+      "cutoffdate": 0,
+      "submissionstatus": null
+     },
+     "expected": {
+      "date": "2026-12-13",
+      "time": "by midnight",
+      "kind": "abgabe",
+      "done": false
+     }
+    },
+    {
+     "cmid": 710,
+     "instance": 184,
+     "modname": "assign",
+     "name": "Übungsblatt 5",
+     "visible": true,
+     "raw": {
+      "duedate": 1797843600,
+      "cutoffdate": 0,
+      "extensionduedate": 1798023600,
+      "submissionstatus": null
+     },
+     "expected": {
+      "date": "2026-12-23",
+      "time": "by 12:00",
+      "kind": "abgabe",
+      "done": false
+     }
+    },
+    {
+     "cmid": 711,
+     "instance": 185,
+     "modname": "assign",
+     "name": "Übungsblatt 5 (Gruppe B)",
+     "visible": true,
+     "raw": {
+      "duedate": 1797843600,
+      "cutoffdate": 0,
+      "overrideduedate": 1797944400,
+      "submissionstatus": null
+     },
+     "expected": {
+      "date": "2026-12-22",
+      "time": "by 14:00",
+      "kind": "abgabe",
+      "done": false
+     }
+    },
+    {
+     "cmid": 712,
+     "instance": 186,
+     "modname": "assign",
+     "name": "Gruppenprojekt Meilenstein 1",
+     "visible": true,
+     "raw": {
+      "duedate": 1797026400,
+      "cutoffdate": 0,
+      "teamsubmission": 1,
+      "submissionstatus": "submitted"
+     },
+     "expected": {
+      "date": "2026-12-11",
+      "time": "by 23:00",
+      "kind": "abgabe",
+      "done": true
+     }
+    },
+    {
+     "cmid": 713,
+     "instance": 187,
+     "modname": "assign",
+     "name": "Übungsblatt 6",
+     "visible": true,
+     "raw": {
+      "duedate": 1798448400,
+      "cutoffdate": 0,
+      "submissionstatus": "draft"
+     },
+     "expected": {
+      "date": "2026-12-28",
+      "time": "by 10:00",
+      "kind": "abgabe",
+      "done": false
+     }
+    },
+    {
+     "cmid": 714,
+     "instance": 188,
+     "modname": "assign",
+     "name": "Freiwillige Zusatzaufgabe",
+     "visible": true,
+     "raw": {
+      "duedate": 0,
+      "cutoffdate": 0,
+      "submissionstatus": null
+     },
+     "expected": "none"
+    },
+    {
+     "cmid": 715,
+     "instance": 41,
+     "modname": "quiz",
+     "name": "Zwischentest Kapitel 1–3",
+     "visible": true,
+     "raw": {
+      "timeclose": 1797408000
+     },
+     "expected": {
+      "date": "2026-12-16",
+      "time": "by 09:00",
+      "kind": "klausur",
+      "done": false
+     }
+    },
+    {
+     "cmid": 716,
+     "instance": 42,
+     "modname": "quiz",
+     "name": "Online-Quiz 3",
+     "visible": true,
+     "raw": {
+      "timeclose": 1796922000
+     },
+     "expected": {
+      "date": "2026-12-10",
+      "time": "by 18:00",
+      "kind": "abgabe",
+      "done": false
+     }
+    },
+    {
+     "cmid": 721,
+     "instance": 189,
+     "modname": "assign",
+     "name": "Geheimes Blatt",
+     "visible": false,
+     "raw": {
+      "duedate": 1798448400,
+      "cutoffdate": 0,
+      "submissionstatus": null
+     },
+     "expected": "none"
+    }
+   ],
+   "events": [
+    {
+     "id": 315,
+     "name": "Klausur Algorithmen und Datenstrukturen",
+     "timestart": 1801557000,
+     "timeduration": 7200,
+     "expected": {
+      "date": "2027-02-02",
+      "time": "09:30–11:30",
+      "kind": "klausur",
+      "location": "Hörsaal A1"
+     }
+    }
+   ],
+   "announcements": [
+    {
+     "subject": "Raumänderung am Montag",
+     "message": "<p>Die Vorlesung am Montag findet ausnahmsweise in Hörsaal B statt.</p>"
+    }
+   ]
+  },
+  {
+   "key": "bwl",
+   "id": 83,
+   "shortname": "ordo-bwl",
+   "fullnameRaw": "Grundlagen der BWL & Rechnungswesen",
+   "title": "Grundlagen der BWL & Rechnungswesen",
+   "format": "topics",
+   "classification": "inprogress",
+   "semester": "current",
+   "startdate": 1791151200,
+   "enddate": 1802041200,
+   "files": [
+    {
+     "section": 1,
+     "sectionId": 661,
+     "sectionName": "Woche 1: Einführung",
+     "cmid": 724,
+     "modname": "resource",
+     "module": "Vorlesung 1",
+     "filepath": "/",
+     "filename": "VL01_Einführung.pdf",
+     "size": 145745,
+     "path": "Woche 1 - Einführung/VL01_Einführung.pdf"
+    },
+    {
+     "section": 2,
+     "sectionId": 662,
+     "sectionName": "Woche 2: Märkte &amp; Preise",
+     "cmid": 725,
+     "modname": "resource",
+     "module": "Vorlesung 2",
+     "filepath": "/",
+     "filename": "VL02 Märkte (Teil 1) – Angebot  Nachfrage #1.pdf",
+     "size": 145727,
+     "path": "Woche 2 - Märkte & Preise/VL02 Märkte (Teil 1) – Angebot Nachfrage #1.pdf"
+    },
+    {
+     "section": 3,
+     "sectionId": 663,
+     "sectionName": "Woche 3: Kosten / Leistung",
+     "cmid": 726,
+     "modname": "resource",
+     "module": "Vorlesung 3",
+     "filepath": "/",
+     "filename": "VL03_Kostenrechnung_Übersicht.pdf",
+     "size": 145719,
+     "path": "Woche 3 - Kosten - Leistung/VL03_Kostenrechnung_Übersicht.pdf"
+    },
+    {
+     "section": 4,
+     "sectionId": 664,
+     "sectionName": "../../Ausbruch",
+     "cmid": 727,
+     "modname": "folder",
+     "module": "../Ordner",
+     "filepath": "/",
+     "filename": "Datei.pdf",
+     "size": 145717,
+     "path": "- .. - Ausbruch/- Ordner/Datei.pdf"
+    },
+    {
+     "section": 5,
+     "sectionId": 665,
+     "sectionName": "Woche 5: Bilanz",
+     "cmid": 728,
+     "modname": "resource",
+     "module": "Vorlesung 5",
+     "filepath": "/",
+     "filename": "VL05_Bilanz.pdf",
+     "size": 145721,
+     "path": "Woche 5 - Bilanz/VL05_Bilanz.pdf"
+    },
+    {
+     "section": 1,
+     "sectionId": 661,
+     "sectionName": "Woche 1: Einführung",
+     "cmid": 729,
+     "modname": "resource",
+     "module": "Vorlesung 1 (Aufzeichnung)",
+     "filepath": "/",
+     "filename": "VL01_Einführung.pdf",
+     "size": 145731,
+     "path": "Woche 1 - Einführung/VL01_Einführung (729).pdf"
+    },
+    {
+     "section": 6,
+     "sectionId": 666,
+     "sectionName": "Neuer Abschnitt",
+     "cmid": 730,
+     "modname": "resource",
+     "module": "Folien A",
+     "filepath": "/",
+     "filename": "Folien.pdf",
+     "size": 145695,
+     "path": "Neuer Abschnitt/Folien.pdf"
+    },
+    {
+     "section": 7,
+     "sectionId": 667,
+     "sectionName": "Neuer Abschnitt",
+     "cmid": 731,
+     "modname": "resource",
+     "module": "Folien B",
+     "filepath": "/",
+     "filename": "Folien.pdf",
+     "size": 145694,
+     "path": "Neuer Abschnitt/Folien (731).pdf"
+    },
+    {
+     "section": 8,
+     "sectionId": 668,
+     "sectionName": "Kapitel 8: Fett &amp; mehr",
+     "cmid": 732,
+     "modname": "folder",
+     "module": "Übungen &amp; Lösungen",
+     "filepath": "/",
+     "filename": "Blatt‮fdp.pdf",
+     "size": 145720,
+     "path": "Kapitel 8 - Fett & mehr/Übungen & Lösungen/Blattfdp.pdf"
+    },
+    {
+     "section": 8,
+     "sectionId": 668,
+     "sectionName": "Kapitel 8: Fett &amp; mehr",
+     "cmid": 732,
+     "modname": "folder",
+     "module": "Übungen &amp; Lösungen",
+     "filepath": "/",
+     "filename": "Notizen.pdf",
+     "size": 145707,
+     "path": "Kapitel 8 - Fett & mehr/Übungen & Lösungen/Notizen.pdf"
+    },
+    {
+     "section": 8,
+     "sectionId": 668,
+     "sectionName": "Kapitel 8: Fett &amp; mehr",
+     "cmid": 732,
+     "modname": "folder",
+     "module": "Übungen &amp; Lösungen",
+     "filepath": "/",
+     "filename": "Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Ende.pdf",
+     "size": 145710,
+     "path": "Kapitel 8 - Fett & mehr/Übungen & Lösungen/Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr l.pdf"
+    },
+    {
+     "section": 8,
+     "sectionId": 668,
+     "sectionName": "Kapitel 8: Fett &amp; mehr",
+     "cmid": 732,
+     "modname": "folder",
+     "module": "Übungen &amp; Lösungen",
+     "filepath": "/",
+     "filename": "notizen.pdf",
+     "size": 145708,
+     "path": "Kapitel 8 - Fett & mehr/Übungen & Lösungen/notizen (2).pdf"
+    },
+    {
+     "section": 9,
+     "sectionId": 669,
+     "sectionName": "​",
+     "cmid": 733,
+     "modname": "resource",
+     "module": "Unsichtbar",
+     "filepath": "/",
+     "filename": "Unsichtbar.pdf",
+     "size": 145721,
+     "path": "Untitled/Unsichtbar.pdf"
+    }
+   ],
+   "hiddenFiles": [],
+   "deadlines": [],
+   "events": [],
+   "announcements": []
+  },
+  {
+   "key": "mathe0",
+   "id": 84,
+   "shortname": "ordo-mathe0",
+   "fullnameRaw": "Mathematik für Informatik 0",
+   "title": "Mathematik für Informatik 0",
+   "format": "topics",
+   "classification": "past",
+   "semester": "past",
+   "startdate": 1771801200,
+   "enddate": 1782684000,
+   "files": [
+    {
+     "section": 1,
+     "sectionId": 671,
+     "sectionName": "Kapitel 1: Mengen",
+     "cmid": 734,
+     "modname": "resource",
+     "module": "Skript",
+     "filepath": "/",
+     "filename": "Skript_Mengen.pdf",
+     "size": 145717,
+     "path": "Kapitel 1 - Mengen/Skript_Mengen.pdf"
+    }
+   ],
+   "hiddenFiles": [],
+   "deadlines": [],
+   "events": [],
+   "announcements": []
+  },
+  {
+   "key": "vorkurs",
+   "id": 85,
+   "shortname": "ordo-vorkurs",
+   "fullnameRaw": "Vorkurs Statistik",
+   "title": "Vorkurs Statistik",
+   "format": "topics",
+   "classification": "future",
+   "semester": "unknown",
+   "startdate": 1799622000,
+   "enddate": 1808085600,
+   "files": [
+    {
+     "section": 0,
+     "sectionId": 672,
+     "sectionName": "Allgemeines",
+     "cmid": 735,
+     "modname": "resource",
+     "module": "Ablauf",
+     "filepath": "/",
+     "filename": "Ablauf_Vorkurs.pdf",
+     "size": 145718,
+     "path": "Allgemeines/Ablauf_Vorkurs.pdf"
+    }
+   ],
+   "hiddenFiles": [],
+   "deadlines": [],
+   "events": [],
+   "announcements": []
+  }
+ ]
+}

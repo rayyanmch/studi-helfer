@@ -1,0 +1,92 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "courseid": 84,
+  "endpoint": "webservice/rest/server.php",
+  "moodlewsrestformat": "json",
+  "moodlewssettingfileurl": "true",
+  "moodlewssettingfilter": "true",
+  "wsfunction": "core_course_get_contents"
+ },
+ "response": [
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 670,
+   "itemid": null,
+   "modules": [],
+   "name": "Allgemeines",
+   "section": 0,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  },
+  {
+   "component": null,
+   "hiddenbynumsections": 0,
+   "id": 671,
+   "itemid": null,
+   "modules": [
+    {
+     "activitybadge": [],
+     "afterlink": null,
+     "branded": false,
+     "completion": 0,
+     "contents": [
+      {
+       "author": null,
+       "filename": "Skript_Mengen.pdf",
+       "filepath": "/",
+       "filesize": 145717,
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/829/mod_resource/content/0/Skript_Mengen.pdf?forcedownload=1",
+       "isexternalfile": false,
+       "license": null,
+       "mimetype": "application/pdf",
+       "sortorder": 1,
+       "timecreated": 1796504156,
+       "timemodified": 1796504156,
+       "type": "file",
+       "userid": null
+      }
+     ],
+     "contentsinfo": {
+      "filescount": 1,
+      "filessize": 145717,
+      "lastmodified": 1796504156,
+      "mimetypes": [
+       "application/pdf"
+      ],
+      "repositorytype": ""
+     },
+     "contextid": 829,
+     "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
+     "dates": [],
+     "downloadcontent": 1,
+     "groupmode": 0,
+     "id": 734,
+     "indent": 0,
+     "instance": 356,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "modname": "resource",
+     "modplural": "Dateien",
+     "name": "Skript",
+     "noviewlink": false,
+     "onclick": "",
+     "purpose": "content",
+     "url": "http://localhost:8360/mod/resource/view.php?id=734",
+     "uservisible": true,
+     "visible": 1,
+     "visibleoncoursepage": 1
+    }
+   ],
+   "name": "Kapitel 1: Mengen",
+   "section": 1,
+   "summary": "",
+   "summaryformat": 1,
+   "uservisible": true,
+   "visible": 1
+  }
+ ],
+ "status": 200
+}

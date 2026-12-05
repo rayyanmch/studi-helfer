@@ -1,0 +1,14 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "endpoint": "webservice/rest/server.php",
+  "wsfunction": "core_webservice_get_site_info",
+  "wstoken": "<redacted>"
+ },
+ "response": {
+  "errorcode": "invalidtoken",
+  "exception": "core\\exception\\moodle_exception",
+  "message": "Ungültiges Token - Token wurde nicht gefunden"
+ },
+ "status": 200
+}

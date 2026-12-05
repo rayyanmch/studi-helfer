@@ -8,9 +8,9 @@ Noch nicht fertig. Hier steht am Ende die Zusammenfassung für Rayyan und Mika.
 
 ## Aktuelle Runde
 
-- Letzte Runde: 2026-12-05 21:25 (Runde 6 fertig, Prüfrunde; Zeit per `date`)
-- Runde: 6 → als Nächstes Runde 7
-- Nächster Schritt (Runde 7): letzter M0-Punkt: Testgerüst `services/ilias-sync/tests/` (`__init__.py` setzt `STUDI_DATA_DIR` vor jedem Import auf einen Temp-Ordner und prüft, dass es nicht Rayyans Datenordner ist; Schlüsselbund im Speicher; Netzsperre außer localhost; Tests mit `MOODLE_TEST_URL` scheitern statt übersprungen zu werden; Syntax-Test `feature_version=(3, 13)`), dazu das Aufnahme-Skript für Fixtures (Token entfernt). Danach M1 (Entscheidungen aus README „Offen für M1“ zuerst treffen und festhalten). Nächste Prüfrunde: 9.
+- Letzte Runde: 2026-12-05 21:58 (Runde 7 fertig; Zeit per `date`)
+- Runde: 7 → als Nächstes Runde 8. **M0 ist fertig.**
+- Nächster Schritt (Runde 8, M1 Teil 1): zuerst die Entscheidungen aus README „Offen für M1“ treffen und unter „Entscheidungen“ festhalten (Kursliste/Titel/Semester, Konfiguration, Befehle im Helfer, Zustandsdatei mit gemerkten Pfaden); dann Paket `studi_sync/moodle/` mit Verbindung (öffentliche Konfiguration, Token per Passwort, `core_webservice_get_site_info`, Fehler als `AppError` mit festen Codes, `accessexception`-Regel) und Tests gegen Fixtures und Test-Moodle. Runde 9 ist Prüfrunde (erstmals mit „Test der Tests“ an echtem Moodle-Code).
 - Zeiten im Protokoll nur aus `date` oder Commit-Zeiten.
 
 ## Ausgangslage (Runde 0)
@@ -21,7 +21,7 @@ Gemessen am 2026-12-05 im Klon, Code-Stand `e473f8d` (die Logs entstanden 19:07:
 
 | Prüfung | Ergebnis |
 |---|---|
-| `unittest discover -s tests` | rot, erwartet: `ImportError: Start directory is not importable: 'tests'` (Ordner gibt es noch nicht, kommt mit dem Testgerüst in M0) |
+| `unittest discover -s tests` | rot, erwartet: `ImportError: Start directory is not importable: 'tests'` (Ordner gibt es noch nicht, kommt mit dem Testgerüst in M0). Seit R7 grün: 17 Tests, mit `MOODLE_TEST_URL` `skipped=0`. |
 | `eval/run.py --no-save` (uni-snapshot) | grün: „0 Fehler · 146/146 Fälle bestanden“, 22,4 s |
 | `eval/run-web.mjs --no-save` (uni-snapshot) | grün: „0 Fehler · 42/42 Fälle bestanden“ |
 | `mobile/parity/run.sh` (data-snapshot) | grün: „Paritätstest: 206/206 gleich“, „Abgleich + Study: 257/257 gleich“ |
@@ -45,7 +45,7 @@ Hinweise: Laufzeit-Warnungen „über 0,5 s“ in `eval/run.py` (orga 0,52 s, sh
   - Abschnitte mit Folien-PDFs, Ordner mit Unterordnern, gleiche Dateinamen in zwei Abschnitten, Umlaute und Sonderzeichen in Namen, ein Name mit `..` oder `/`, eine große Datei;
   - Aufgaben mit Blatt als Anhang und Abgabefrist: eine davon von `student1` abgegeben, eine mit Abgabe bis Mitternacht, eine mit persönlicher Verlängerung;
   - Test mit Schließdatum, Buch, Textseite, Link, versteckter Abschnitt, Aktivität mit Voraussetzung, Kurs-Termin „Klausur“, mehrsprachiger Name (`multilang`), Ankündigung im Nachrichtenforum, Orga-Folie mit Wochenterminen.
-- [ ] Aufnahme-Skript für Fixtures (Token entfernt) und Testgerüst: `tests/__init__.py` mit Datenordner-Schutz, Schlüsselbund im Speicher, Netzsperre; Tests schlagen fehl, wenn `MOODLE_TEST_URL` gesetzt und nicht erreichbar ist.
+- [x] Aufnahme-Skript für Fixtures (Token entfernt) und Testgerüst: `tests/__init__.py` mit Datenordner-Schutz, Schlüsselbund im Speicher, Netzsperre; Tests schlagen fehl, wenn `MOODLE_TEST_URL` gesetzt und nicht erreichbar ist. (Beleg: Runde 7)
 
 ### M1 Python-Client (noch nicht eingebunden)
 
@@ -163,6 +163,13 @@ Neueste unten. Je Runde ein Eintrag: Datum · Aufgabe · Beleg (Befehl → Ergeb
   - Skeptiker (unabhängiger Agent, 18 eigene verfälschte Manifeste alle erkannt): **falsch** zwei Aussagen zur Ausgangslage (Logs liefen während `ea56afc`; R0-Befehl mit Datenquelle nicht im Protokoll) → korrigiert, Datenquelle von R0 als „nicht belegt“ markiert; **übertrieben**: M0-Teil-2 (abgegebene Aufgabe und die mit Verlängerung ohne Blatt) → beide haben jetzt ein Blatt; R4-Entscheidung „nie umbenannt“ → korrigiert; README ohne `mkdir` → behoben; Abgleich verglich `submissionstatus`/`teamsubmission` nicht und Ankündigungen nur in eine Richtung → behoben; R3 „gelesen wird nichts“ ungenau und Widerspruch LOOP.md ↔ Regel 7 → Prüfrunde nutzt jetzt `pdf-shapes`.
   - Belege nach den Korrekturen: `moodle.sh testdata` → „ads (12 Dateien), bwl (13 Dateien), mathe0 (1 Dateien), vorkurs (1 Dateien)“; `check_manifest.py` → „180 Prüfungen ok, 0 Fehler (4 Kurse, 27 Dateien, 30 Grenzfälle)“; Gegentests (Abgabestand falsch, Ankündigung fehlt, Manifest nach Reset) → rc 1 mit passender Meldung; `studi-sync pdf-shapes` mit leerem Datenordner → rc 0.
   - Entfällt mit Grund: Ende-zu-Ende (M3 fehlt), Test der Tests (keine Moodle-Unit-Tests), Fixtures (kein Aufnahme-Skript), Kreativ (Backlog ≥ 5).
+- **Runde 7** · 2026-12-05 21:27–21:58 · Testgerüst und Fixtures (letzter M0-Punkt).
+  - Orientierung: Sperre eigene, `git status` leer, launchd-Prüfsumme gleich, keine Überschneidung (eine andere Sitzung arbeitet in Rayyans Ordner an der Graph-Ansicht, u. a. `desktop/main.js`, `appapi/graph.py`; für M3 merken).
+  - Neu: `services/ilias-sync/tests/__init__.py` (Gerüst), `test_harness.py`, `test_fixtures.py`, `test_testmoodle.py`, `tests/fixtures/moodle/` (32 Antworten + Manifest + `CHECKSUMS.json`), `dev/moodle/record_fixtures.py`; `regress.sh` lässt die Moodle-Tests immer mitlaufen (`-t .`, `MOODLE_TEST_URL`); `check_manifest.py` liest `ORDO_MOODLE_MANIFEST`; `testdata.php`: `validUntil` = Schluss von „Online-Quiz 3“.
+  - Unterwegs gefunden und belegt: (1) Der erste `mod_assign_get_submission_status` legt einen leeren Abgabe-Eintrag an (`mdl_assign_submission` 3 → 4, erster Aufruf ohne `submission`, zweiter `new`) → README „Lesen verändert“, Aufnahme fragt vorab ab. (2) Moodle liefert Aufgaben nicht immer in derselben Reihenfolge → Formvergleich ohne Reihenfolge. (3) Datei-Fixtures nach Ids benannt → wackelten nach jedem `testdata` → stabile Namen.
+  - Prüfer (unabhängiger Agent, Gegenproben in einer Kopie): Abnahme stimmte, aber das Gerüst ließ sich umgehen: Testmodul ohne `import tests` lief vor den anderen ungeschützt (echter `DATA_DIR`, macOS-Schlüsselbund); `ast`-Syntaxprüfung ließ `lazy import` (3.15) durch und deckte `studi_sync` nicht ab; `sesskey=…` stand 8-mal in `timeline.json`; Unterprozesse ohne Schutz; ein lokaler Proxy umging die Netzsperre; UDP, `gethostbyname`, AF_UNIX (Docker-Socket) offen; `except Exception` verschluckte die Sperre (`calendars.refresh` blieb grün); `~/Uni` als `DEFAULT_TARGET`; Fixtures von Hand änderbar; `--check` wäre nach dem Schluss des Quiz rot; `fileurl` ohne Host-Prüfung; Namenskollision; Temp-Ordner blieben liegen (45). Alle übernommen (siehe Gerüst-Beschreibung im README „Tests“).
+  - Belege: `MOODLE_TEST_URL=http://localhost:8360 .venv/bin/python -m unittest discover -s tests -t . -v` → „Ran 17 tests … OK“ (zweimal, und direkt nach `moodle.sh testdata`), ohne `-t` → OK, ohne `MOODLE_TEST_URL` → „OK (skipped=2)“, `MOODLE_TEST_URL=http://localhost:8399` → failures=2 „nicht erreichbar“, fremder Host → failures „muss localhost sein“, `TZ=UTC` → OK. `record_fixtures.py` → „32 Antworten + manifest.json“, 8× `sesskey=<redacted>`, Abbruch bei fremder Adresse ließ die alten Fixtures unverändert. Test der Tests in einer Kopie (`studi_sync` nachweislich aus dem Scratchpad): Testmodul ohne `import tests` → FAIL, eingeschleuster `sesskey` → 2× FAIL (Geheimnis, Prüfsumme), geänderte Manifest-Pfade → FAIL, verschluckter Netzzugriff → unittest „OK“, aber Exit 1 mit „1 unerwartete gesperrte Netzzugriffe“. Temp-Ordner nach Läufen: 0.
+  - Nur Tests und Entwickler-Skripte (außerhalb von `studi_sync/`), deshalb keine volle Regression; der Syntax-Test übersetzt aber alle 32+ Dateien unter `studi_sync/` mit Python 3.13 → grün.
 
 ## Entscheidungen
 
@@ -170,6 +177,9 @@ Vom Loop selbst getroffen, mit Grund. Rayyan kann jede davon kippen.
 
 - 2026-12-05 (R0): **Sitzung lief in Rayyans Ordner an, gearbeitet wird trotzdem nur im Klon.** Die Loop-Sitzung wurde in `~/Desktop/Projekt/studi-helfer` gestartet statt in `~/ordo-moodle-loop`. Alle Befehle laufen mit absoluten Pfaden im Klon; in Rayyans Ordner ändert der Loop nichts (der Sync-Hook dort holt nur die gepushten Commits). Grund: Regel 1 schützt Rayyans Ordner, nicht den Startort der Sitzung.
 - 2026-12-05 (R0): **Datenkopie strenger als vorgeschrieben.** Zusätzlich zu den Ausschlüssen aus LOOP.md fehlen in `data-snapshot` auch `account.bin` (Ordo-Konto), `google-client.json` (Google-Zugang), `DevToolsActivePort`, `app.pid`, GPU-Caches, `Local State`, `debug/`. Grund: Geheimnisse bzw. Zustand der laufenden App, der Paritätstest braucht sie nicht (206/206 grün ohne sie).
+- 2026-12-05 (R7): **Python 3.13 per Homebrew** (`brew install python@3.13`; legt nur `python3.13` an, `python3` bleibt 3.15.2). Grund: Actions baut mit 3.13, und nur ein echtes 3.13 prüft die Syntax zuverlässig (`ast.parse(feature_version=(3, 13))` ließ 3.15-Syntax durch). Rückgängig mit `brew uninstall python@3.13`.
+- 2026-12-05 (R7): **Testlauf mit `-t .`** und Pflicht-`import tests` in jedem Testmodul (beides geprüft), weil `discover -s tests` ohne `-t` das Paket nicht zuerst lädt.
+- 2026-12-05 (R7): **Fixtures mit Prüfsummen** (`CHECKSUMS.json`): Änderungen von Hand fallen auf; nur `record_fixtures.py` schreibt sie.
 - 2026-12-05 (R6): **Prüfrunde startet den Helfer mit `pdf-shapes`** statt `has-credentials --username x`: Letzteres fragt den Dienst `Studi-Helfer ILIAS` ab, Regel 7 verbietet das. `pdf-shapes` lädt Module ohne Schlüsselbund (geprüft: `{"type": "result", "count": 0, …}`, rc 0); LOOP.md und `regress.sh` angepasst.
 - 2026-12-05 (R6): **Datei-Download per POST mit Token im Körper** (belegt am Test-Moodle), Antworten mit HTTP 200 auf Fehler-JSON prüfen; **gemerkte Pfade je Datei** statt nur gerechneter (README).
 - 2026-12-05 (R5): **Kurs-Termine mit Zeitspanne** (`"09:30–11:30"`) statt nur Beginn wie ILIAS-Sitzungen in `deadlines.py`. Grund: Moodle kennt die Dauer; `backend.js` zeigt Spannen mit „–“ schon für Kalender-Abos. Im README als bewusste Abweichung markiert, endgültig in M2.

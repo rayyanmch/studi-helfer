@@ -1,0 +1,18 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "endpoint": "webservice/rest/server.php",
+  "events[courseids][0]": 85,
+  "moodlewsrestformat": "json",
+  "moodlewssettingfileurl": "true",
+  "moodlewssettingfilter": "true",
+  "options[siteevents]": 0,
+  "options[userevents]": 0,
+  "wsfunction": "core_calendar_get_calendar_events"
+ },
+ "response": {
+  "events": [],
+  "warnings": []
+ },
+ "status": 200
+}

@@ -274,10 +274,11 @@ Alle Befehle aus `~/ordo-moodle-loop`.
   - Es setzt einen Schlüsselbund im Speicher und eine Netzsperre: `socket.create_connection` außer zu localhost/127.0.0.1 löst einen Testfehler aus.
   - Ein Test stellt sicher, dass bei Quelle Moodle nie `ilias.login` aufgerufen wird (Attrappe, die einen Fehler wirft).
   - Datums-Tests frieren „heute“ ein und laufen zusätzlich mit `TZ=UTC`.
-- **Moodle-Tests:**
+- **Moodle-Tests** (seit R7; mit `MOODLE_TEST_URL` laufen auch die Tests gegen das Test-Moodle, Belege zeigen dann `skipped=0`):
   ```bash
-  cd services/ilias-sync && .venv/bin/python -m unittest discover -s tests -v
+  cd services/ilias-sync && MOODLE_TEST_URL=http://localhost:8360 .venv/bin/python -m unittest discover -s tests -t . -v
   ```
+  (`-t .`: lädt `tests/__init__.py` sicher zuerst; ergänzt R7)
 - **Volle Regression** (Pflicht bei geteiltem Code), am einfachsten `bash services/ilias-sync/dev/moodle/regress.sh <Log-Ordner> [--build]` (ergänzt R3, schreibt Datenquelle und rc je Schritt mit):
   ```bash
   cd services/ilias-sync && .venv/bin/python -m unittest discover -s tests -v && cd ../..

@@ -1,0 +1,75 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "assignid": 184,
+  "endpoint": "webservice/rest/server.php",
+  "moodlewsrestformat": "json",
+  "moodlewssettingfileurl": "true",
+  "moodlewssettingfilter": "true",
+  "wsfunction": "mod_assign_get_submission_status"
+ },
+ "response": {
+  "assignmentdata": {
+   "attachments": {
+    "intro": [
+     {
+      "filename": "Blatt05.pdf",
+      "filepath": "/",
+      "filesize": 145845,
+      "fileurl": "http://localhost:8360/webservice/pluginfile.php/803/mod_assign/introattachment/0/Blatt05.pdf",
+      "icon": "f/pdf",
+      "isexternalfile": false,
+      "mimetype": "application/pdf",
+      "timemodified": 1796504154
+     }
+    ]
+   }
+  },
+  "lastattempt": {
+   "blindmarking": false,
+   "canedit": true,
+   "caneditowner": true,
+   "cansubmit": false,
+   "extensionduedate": 1798023600,
+   "graded": false,
+   "gradingstatus": "notgraded",
+   "locked": false,
+   "submission": {
+    "assignment": 184,
+    "attemptnumber": 0,
+    "groupid": 0,
+    "id": 204,
+    "latest": 1,
+    "plugins": [
+     {
+      "fileareas": [
+       {
+        "area": "submission_files",
+        "files": []
+       }
+      ],
+      "name": "Dateiabgabe",
+      "type": "file"
+     },
+     {
+      "name": "Abgabekommentare",
+      "type": "comments"
+     }
+    ],
+    "status": "new",
+    "timecreated": 1796504158,
+    "timemodified": 1796504158,
+    "timestarted": null,
+    "userid": 3
+   },
+   "submissiongroupmemberswhoneedtosubmit": [],
+   "submissionsenabled": true,
+   "timelimit": 0,
+   "usergroups": [
+    21
+   ]
+  },
+  "warnings": []
+ },
+ "status": 200
+}

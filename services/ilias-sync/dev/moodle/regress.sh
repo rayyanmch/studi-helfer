@@ -30,7 +30,8 @@ step() {
 }
 
 PY="services/ilias-sync/.venv/bin/python"
-step unittest bash -c "cd services/ilias-sync && .venv/bin/python -m unittest discover -s tests -v"
+# Moodle-Tests laufen immer mit (Test-Moodle muss laufen, sonst scheitern sie; Beleg zeigt skipped=0)
+step unittest env MOODLE_TEST_URL="${MOODLE_TEST_URL:-http://localhost:8360}" bash -c "cd services/ilias-sync && .venv/bin/python -m unittest discover -s tests -t . -v"
 step eval-py env EVAL_UNI_DIR="$UNI" timeout 1200 "$PY" eval/run.py --no-save
 step eval-web env EVAL_UNI_DIR="$UNI" timeout 600 node eval/run-web.mjs --no-save
 step parity env PARITY_DATA="$DATA" timeout 1800 bash mobile/parity/run.sh
