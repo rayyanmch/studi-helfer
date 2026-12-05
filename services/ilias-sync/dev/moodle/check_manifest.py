@@ -71,7 +71,7 @@ def split_ext(name: str) -> tuple[str, str]:
 def safe(text: str, is_html: bool, is_file: bool) -> str:
     s = html.unescape(text) if is_html else text
     s = unicodedata.normalize("NFC", s)
-    s = "".join(ch for ch in s if unicodedata.category(ch) not in ("Cc", "Cf"))
+    s = "".join(ch for ch in s if unicodedata.category(ch) not in ("Cc", "Cf", "Cs"))
     s = re.sub(r"[/\\:]+", " - ", s)
     s = "".join(" " if unicodedata.category(ch).startswith("Z") else ch for ch in s)
     s = re.sub(r" +", " ", s).strip(" .")
@@ -79,6 +79,7 @@ def safe(text: str, is_html: bool, is_file: bool) -> str:
         stem, ext = split_ext(s) if is_file else (s, "")
         stem = stem[: 120 - len(ext)].rstrip(" .")
         s = (stem or "Untitled") + ext
+    s = unicodedata.normalize("NFC", s)  # ergänzt R11: entfernte unsichtbare Zeichen können Zerlegtes zurücklassen
     return s or "Untitled"
 
 

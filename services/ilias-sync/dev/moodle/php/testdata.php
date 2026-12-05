@@ -38,6 +38,7 @@ function ordo_safe(string $name, bool $html, bool $isfile): string {
         $stem = rtrim(mb_substr($stem, 0, 120 - mb_strlen($ext)), " .");
         $s = ($stem === '' ? 'Untitled' : $stem) . $ext;
     }
+    $s = Normalizer::normalize($s, Normalizer::FORM_C);  // ergänzt R11: Entferntes kann Zerlegtes zurücklassen
     return $s === '' ? 'Untitled' : $s;
 }
 
