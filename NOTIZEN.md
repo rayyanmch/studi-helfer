@@ -7,6 +7,8 @@ Gemeinsames Gedächtnis für alle KI-Agenten und Menschen im Projekt. Wird über
 
 Wer gerade woran arbeitet (Person, Aufgabe, betroffene Dateien). Eintragen beim Start, löschen wenn fertig.
 
+- 2026-12-05, Rayyans Agent: **Graph-Ansicht der Dateien** (Knopf in Courses und auf der Kursseite). Neu: `web/src/components/GraphView.tsx`, `web/src/lib/graph*.ts`, `services/ilias-sync/studi_sync/textindex.py`; klein: `CoursesView.tsx`, `ModuleView.tsx` (je ein Knopf), `Overview.tsx` (Ansicht `graph`), `pdfshape.py` (Seitenzahl), `backend.js`/`main.js`/`preload.js`/`desktop.ts`, `appapi/files.py`.
+
 
 
 
