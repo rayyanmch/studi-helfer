@@ -862,7 +862,8 @@ export class GraphScene {
         if (x + w > right) x = sx - gap - w; // am rechten Rand (oder vor der Seitenleiste): links vom Punkt
       }
       if (sx > right + 4 && !lit) continue; // liegt unter der Seitenleiste
-      if (!free(x - 2, y, w + 4, h) && !((lit || bestHits.has(n.id)) && n.kind !== "week")) continue;
+      // Kursnamen, Ausgewähltes und die besten Treffer stehen immer
+      if (!free(x - 2, y, w + 4, h) && !((lit || bestHits.has(n.id) || n.kind === "course") && n.kind !== "week")) continue;
       placed.push([x - 2, y, x + w + 2, y + h]);
       ctx.globalAlpha = Math.min(1, a * (n.kind === "file" && !lit ? 0.92 : 1));
       ctx.font = `${weight} ${size}px ${t.font}`;
