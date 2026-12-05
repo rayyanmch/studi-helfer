@@ -96,11 +96,13 @@ export function FileRow({
   sheet,
   folder,
   noTag,
+  onOpen,
 }: {
   file: CourseFile;
+  onOpen?: () => void; // Doppelklick/Tipp: statt im eigenen Programm z. B. die Vorschau auf der Trefferseite
   folder?: Pick<FolderData, "category" | "name">; // für die Art (Tag); fehlt er, wird er in den Kursen gesucht
   noTag?: boolean;
-  sub?: string; // eigene Unterzeile; sonst Teil + Ordner
+  sub?: React.ReactNode; // eigene Unterzeile; sonst Teil + Ordner
   courseId?: string; // Datei-Symbol in der Farbe dieses Kurses (in Listen über mehrere Kurse)
   color?: CourseColor; // Datei-Symbol in dieser Farbe (Modulseite)
   compact?: boolean;
@@ -113,13 +115,14 @@ export function FileRow({
   const auto = [file.part, shortWhere(file.where)].filter(Boolean).join(" · ");
   const line2 = changed ? file.changeNote : (sub ?? (sheet ? `Solution to ${displayName(sheet.name)}` : auto));
   const open = () => store.openFile(file.path, file.id);
+  const primary = onOpen ?? open;
   const tint = color ?? (courseId ? colorOf({ id: courseId, color: appStore.get().courses.find((c) => c.id === courseId)?.color }) : undefined);
   return (
     <li
-      onDoubleClick={open}
+      onDoubleClick={(e) => !(e.target as HTMLElement).closest("button, a") && primary()}
       // iPad: kein Hover und kein Doppelklick, ein Tipp auf die Zeile öffnet (Tipps auf Art/Lösung/Knöpfe nicht)
-      onClick={isIos() ? (e) => !(e.target as HTMLElement).closest("button, a, [role='menu']") && open() : undefined}
-      title={desktop && !isIos() ? "Double-click to open" : undefined}
+      onClick={isIos() ? (e) => !(e.target as HTMLElement).closest("button, a, [role='menu']") && primary() : undefined}
+      title={desktop && !isIos() ? (onOpen ? "Double-click to preview" : "Double-click to open") : undefined}
       className="group flex min-h-[48px] items-center gap-3 rounded-[8px] px-2.5 py-1.5 transition-colors hover:bg-[var(--row-hover,var(--hover))] focus-within:bg-[var(--row-hover,var(--hover))]"
       style={tint ? ({ "--row-hover": `color-mix(in srgb, ${tone(tint, "soft")} 70%, transparent)` } as React.CSSProperties) : undefined}
     >

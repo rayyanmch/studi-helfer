@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld("studi", {
   getRuns: call("studi:getRuns"),
   getFiles: call("studi:getFiles"),
   openFile: call("studi:openFile"),
+  readPdf: call("studi:readPdf"),
   revealFile: call("studi:revealFile"),
   setSchedule: call("studi:setSchedule"),
   getDeadlines: call("studi:getDeadlines"),

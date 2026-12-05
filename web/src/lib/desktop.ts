@@ -212,6 +212,8 @@ export interface StudiDesktop {
   getRuns(limit?: number): Promise<SyncRun[]>;
   getFiles(): Promise<DesktopCourse[]>;
   openFile(path: string): Promise<Ok | Fail>;
+  /** PDF-Inhalt für die Vorschau in der App (nur Mac; fehlt auf dem iPad und in älteren Fassungen). */
+  readPdf?(path: string): Promise<Uint8Array | Fail>;
   revealFile(path: string): Promise<Ok | Fail>;
   setSchedule(schedule: { enabled: boolean; time?: string; every?: SyncEvery }): Promise<
     Ok<{ enabled: boolean; time?: string; every?: SyncEvery }> | Fail

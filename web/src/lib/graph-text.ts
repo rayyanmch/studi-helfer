@@ -24,7 +24,9 @@ export function stem(word: string): string {
   return w;
 }
 
-const fold = (w: string) => w.toLowerCase().replace(/[äöüßéèàáç]/g, (c) => FOLD[c] ?? c);
+/** Klein, ohne Umlaute wie `stem` („Übung“ → „ubung“). */
+export const foldWord = (w: string) => w.toLowerCase().replace(/[äöüßéèàáç]/g, (c) => FOLD[c] ?? c);
+const fold = foldWord;
 
 /** Wörter einer Suchanfrage: Stamm und ganzes Wort (ohne Füllwörter und Einzelbuchstaben). */
 export function queryWords(query: string): { stem: string; word: string }[] {

@@ -346,6 +346,18 @@ async function openFile(p) {
   return err ? { ok: false, code: "open", message: err } : { ok: true };
 }
 
+/** PDF für die Vorschau in der App (Suche → Trefferseite): nur aus dem Uni-Ordner, nur PDFs, höchstens 300 MB. */
+async function readPdf(p) {
+  if (typeof p !== "string" || !backend.insideTarget(p) || !/\.pdf$/i.test(p)) return { ok: false, code: "invalid", message: "This file can't be previewed." };
+  try {
+    const st = await fs.promises.stat(p);
+    if (!st.isFile() || st.size > 300 * 1024 * 1024) return { ok: false, code: "invalid", message: "This file is too large to preview." };
+    return await fs.promises.readFile(p);
+  } catch {
+    return { ok: false, code: "missing", message: "This file isn't in your Uni folder anymore." };
+  }
+}
+
 function revealFile(p) {
   if (!backend.insideTarget(p)) return { ok: false, code: "invalid", message: "This path is outside the destination folder." };
   shell.showItemInFolder(p);
@@ -370,6 +382,7 @@ handle("studi:getSyncState", () => backend.readState());
 handle("studi:getRuns", (limit) => backend.readRuns(Math.min(Number(limit) || 20, 200)));
 handle("studi:getFiles", () => backend.listFiles());
 handle("studi:openFile", openFile);
+handle("studi:readPdf", readPdf);
 handle("studi:revealFile", revealFile);
 handle("studi:setSchedule", setSchedule);
 handle("studi:getDeadlines", () => backend.getDeadlines());

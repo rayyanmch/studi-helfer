@@ -43,11 +43,12 @@ import { Welcome } from "./Welcome";
 import { TodayView, TodayWidgets, DayWeather, useWeatherDays } from "./TodayView";
 import { fold, matches, matchesAll, searchTerms, splitCourseWords, suggestQuery, vocabulary, wordTerms } from "@/lib/search";
 import { useFileText, type TextProgress } from "@/lib/file-text";
-import { type TextIndex, pagesLabel } from "@/lib/graph-text";
+import type { TextIndex } from "@/lib/graph-text";
 
 import { MailView } from "./MailView";
 import { VpnDialogHost, VpnLine, openVpnDialog } from "./VpnPanel";
 import { GoogleEventHost, openGoogleEvent } from "./GoogleEventDialog";
+import { PageLinks, PdfPreviewHost, openPreview } from "./PdfPreview";
 import { CalendarView } from "./CalendarView";
 import { PlacesView } from "./PlacesView";
 import { placeLabel } from "@/lib/rooms";
@@ -425,6 +426,7 @@ export function Overview({
       {accountsOpen && <Accounts onClose={() => setAccountsOpen(false)} />}
       <VpnDialogHost />
       <GoogleEventHost />
+      <PdfPreviewHost />
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} onEditCourses={onEditCourses} onLogout={onLogout} />}
     </div>
   );
@@ -1388,7 +1390,7 @@ function SearchView({
         <div className="mt-6 flex flex-col gap-6">
           {show("abgaben") && <DeadlineResults title="Deadlines" items={found.deadlines} repeats={found.repeats} done={done} q={q} onOpen={onOpen} />}
           {show("dateien") && <FileResults title="Files" items={found.files} q={q} />}
-          {show("dateien") && inText && <TextResults key={query} found={inText} />}
+          {show("dateien") && inText && <TextResults key={query} found={inText} query={query} />}
           {show("dateien") && !inText && text.progress && <TextStatus progress={text.progress} />}
           {show("kurse") && <CourseResults title="Courses" items={found.courses} q={q} onOpen={onOpen} />}
         </div>
@@ -1504,7 +1506,7 @@ function FileResults({ title, items, q }: { title: string; items: FoundFile[]; q
 const progressLabel = (p: NonNullable<TextProgress>) => (p.total > 0 ? ` (${Math.round((100 * p.done) / p.total)} %)` : "");
 
 /** Treffer im Text der PDFs: Seiten zuerst, weil man genau die sucht. Erst 8, der Rest auf Wunsch. */
-function TextResults({ found }: { found: FoundText }) {
+function TextResults({ found, query }: { found: FoundText; query: string }) {
   const [all, setAll] = useState(false);
   if (found.hits.length === 0) return null;
   const shown = all ? found.hits : found.hits.slice(0, 8);
@@ -1517,14 +1519,23 @@ function TextResults({ found }: { found: FoundText }) {
         )}
       </div>
       <ul className="rounded-[10px] bg-surface px-1.5 py-1">
-        {shown.map(({ file, course, folder, pages }) => (
-          <FileRow
-            key={file.id}
-            file={file}
-            courseId={course.id}
-            sub={[pagesLabel(pages, 5), nameOf(course), file.part, folder].filter(Boolean).join(" · ")}
-          />
-        ))}
+        {shown.map(({ file, course, folder, pages }) => {
+          const where = [nameOf(course), file.part, folder].filter(Boolean).join(" · ");
+          const show = (page: number) => openPreview({ file, page, query, where });
+          return (
+            <FileRow
+              key={file.id}
+              file={file}
+              courseId={course.id}
+              onOpen={() => show(pages[0] ?? 1)}
+              sub={
+                <>
+                  <PageLinks pages={pages} onPage={show} /> · {where}
+                </>
+              }
+            />
+          );
+        })}
       </ul>
       {found.hits.length > shown.length && (
         <button onClick={() => setAll(true)} className="mt-2 rounded px-1 text-[13px] font-semibold text-muted hover:text-text">

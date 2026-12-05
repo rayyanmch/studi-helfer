@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     ".next-export/**", // iPad-Export (ORDO_EXPORT=1)
     "build/**",
     "next-env.d.ts",
+    "public/pdfjs/**", // fertiges pdf.js (PDF-Vorschau), nicht unser Code
   ]),
 ]);
 

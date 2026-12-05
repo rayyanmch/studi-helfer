@@ -47,6 +47,7 @@ import {
 } from "@/lib/graph-data";
 import { type TextHit, pagesLabel } from "@/lib/graph-text";
 import { useFileText } from "@/lib/file-text";
+import { PageLinks, openPreview } from "./PdfPreview";
 import type { GraphTopicFile } from "@/lib/desktop";
 
 const PANEL = 320; // Breite der Seitenleiste rechts
@@ -188,7 +189,10 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
         setSelected(n?.id ?? null);
       },
       onOpen: (n) => {
-        if (n.kind === "file" && n.file?.path) store.openFile(n.file.path, n.file.id);
+        // Datei mit Suchtreffer: Vorschau auf der ersten Trefferseite, sonst wie gewohnt öffnen
+        const hit = n.kind === "file" ? search?.hits.find((h) => h.path === n.path) : undefined;
+        if (n.kind === "file" && n.file && hit) openPreview({ file: n.file, page: hit.pages[0] ?? 1, query: q });
+        else if (n.kind === "file" && n.file?.path) store.openFile(n.file.path, n.file.id);
         else if (n.kind === "course" && n.courseId) onOpenCourse(n.courseId);
       },
     };
@@ -473,6 +477,7 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
                 model={model}
                 topics={topics.files}
                 search={search}
+                query={q}
                 onBack={search ? () => setSelected(null) : null}
                 onClose={() => setSelected(null)}
                 onSelect={(id) => select(id)}
@@ -1128,6 +1133,7 @@ function Details({
   model,
   topics,
   search,
+  query,
   onBack,
   onClose,
   onSelect,
@@ -1140,6 +1146,7 @@ function Details({
   model: GraphModel;
   topics: Record<string, GraphTopicFile> | null;
   search: SearchState | null;
+  query: string;
   onBack: (() => void) | null;
   onClose: () => void;
   onSelect: (id: string) => void;
@@ -1205,7 +1212,9 @@ function Details({
           {hit && search && (
             <div className="mt-3 rounded-[8px] bg-sunken px-3 py-2 text-[13px]">
               <span className="font-semibold">{hit.count}×</span> {search.forms[0] ?? ""}
-              <span className="block text-[12px] text-muted">{pagesLabel(hit.pages, 10)}</span>
+              <span className="block text-[12px] text-muted">
+                <PageLinks pages={hit.pages} onPage={(page) => openPreview({ file: f, page, query, where: course?.label })} />
+              </span>
             </div>
           )}
 
