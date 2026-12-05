@@ -28,9 +28,12 @@ if (!get_string_manager()->translation_exists('de', false)) {
     get_string_manager()->reset_caches();
 }
 $langok = get_string_manager()->translation_exists('de', false);
-if ($langok) {
-    set_config('lang', 'de');
+if (!$langok) {
+    // Nicht still auf Englisch weiterlaufen: das Test-Moodle soll wie ein deutsches Uni-Moodle antworten
+    fwrite(STDERR, "Deutsches Sprachpaket fehlt (Download von download.moodle.org gescheitert?). setup erneut versuchen.\n");
+    exit(1);
 }
+set_config('lang', 'de');
 
 set_config('timezone', 'Europe/Berlin');
 set_config('forcetimezone', '99');   // Nutzer folgen der Zeitzone der Seite

@@ -278,7 +278,7 @@ Alle Befehle aus `~/ordo-moodle-loop`.
   ```bash
   cd services/ilias-sync && .venv/bin/python -m unittest discover -s tests -v
   ```
-- **Volle Regression** (Pflicht bei geteiltem Code):
+- **Volle Regression** (Pflicht bei geteiltem Code), am einfachsten `bash services/ilias-sync/dev/moodle/regress.sh <Log-Ordner> [--build]` (ergänzt R3, schreibt Datenquelle und rc je Schritt mit):
   ```bash
   cd services/ilias-sync && .venv/bin/python -m unittest discover -s tests -v && cd ../..
   EVAL_UNI_DIR=~/ordo-moodle-dev/uni-snapshot services/ilias-sync/.venv/bin/python eval/run.py --no-save

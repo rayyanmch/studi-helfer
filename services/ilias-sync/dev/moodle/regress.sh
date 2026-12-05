@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Volle Regression des Moodle-Loops (docs/moodle/LOOP.md, „Werkzeuge und Befehle“), immer gegen die Momentaufnahmen,
+# nie gegen ~/Uni oder den echten Datenordner. Schreibt je Schritt ein Log und summary.txt (Befehl, rc, Dauer).
+#
+#   bash services/ilias-sync/dev/moodle/regress.sh <Log-Ordner> [--build]
+#
+# --build baut zusätzlich den Helfer (services/ilias-sync/build.sh) und startet ihn mit leerem Datenordner.
+set -uo pipefail
+
+OUT="${1:?Log-Ordner fehlt}"
+BUILD="${2:-}"
+REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
+DEV="${ORDO_MOODLE_DEV:-$HOME/ordo-moodle-dev}"
+UNI="$DEV/uni-snapshot"
+DATA="$DEV/data-snapshot"
+[ -d "$UNI" ] && [ -f "$DATA/config.json" ] || { echo "Momentaufnahmen fehlen in $DEV (siehe LOOP.md, Runde 0)" >&2; exit 2; }
+mkdir -p "$OUT"
+: > "$OUT/summary.txt"
+cd "$REPO"
+echo "Repo: $REPO @ $(git rev-parse --short HEAD), uni=$UNI, data=$DATA" | tee -a "$OUT/summary.txt"
+
+step() {
+  local name=$1; shift
+  local s rc
+  s=$(date +%s)
+  ( "$@" ) > "$OUT/$name.log" 2>&1
+  rc=$?
+  echo "$name rc=$rc $(( $(date +%s) - s ))s :: $*" | tee -a "$OUT/summary.txt"
+}
+
+PY="services/ilias-sync/.venv/bin/python"
+step unittest bash -c "cd services/ilias-sync && .venv/bin/python -m unittest discover -s tests -v"
+step eval-py env EVAL_UNI_DIR="$UNI" timeout 1200 "$PY" eval/run.py --no-save
+step eval-web env EVAL_UNI_DIR="$UNI" timeout 600 node eval/run-web.mjs --no-save
+step parity env PARITY_DATA="$DATA" timeout 1800 bash mobile/parity/run.sh
+step session timeout 900 "$PY" mobile/parity/session_test.py
+step web-lint bash -c "cd web && timeout 600 npm run lint"
+step web-build bash -c "cd web && timeout 900 npm run build"
+
+if [ "$BUILD" = "--build" ]; then
+  step helper-build timeout 1200 bash services/ilias-sync/build.sh
+  EMPTY=$(mktemp -d "$OUT/empty-data.XXXX")
+  mkdir -p "$EMPTY/Uni"
+  : > "$EMPTY/schedule-set"
+  printf '{"schedule":{"enabled":false},"notifications":false,"targetDir":"%s","courses":[]}\n' "$EMPTY/Uni" > "$EMPTY/config.json"
+  step helper-run env STUDI_DATA_DIR="$EMPTY" services/ilias-sync/dist/studi-sync/studi-sync has-credentials --username x
+fi
+echo "Ergebnis: $(grep -c ' rc=0 ' "$OUT/summary.txt") grün, $(grep -c ' rc=[1-9]' "$OUT/summary.txt") rot" | tee -a "$OUT/summary.txt"

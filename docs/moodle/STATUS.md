@@ -8,15 +8,16 @@ Noch nicht fertig. Hier steht am Ende die Zusammenfassung für Rayyan und Mika.
 
 ## Aktuelle Runde
 
-- Letzte Runde: 2026-12-05 20:10 (Runde 2 fertig)
-- Runde: 2 → als Nächstes Runde 3 (Prüfrunde)
-- Nächster Schritt (Runde 3, Prüfrunde): volle Regression gegen die Ausgangslage; Helfer bauen (`services/ilias-sync/build.sh`) und `has-credentials` mit leerem Datenordner; Skeptiker-Agent prüft die erledigten Zeilen. Entfällt mit Grund: Ende-zu-Ende (M3 fehlt), Test der Tests (noch keine Moodle-Tests), Fixtures (noch kein Aufnahme-Skript), Kreativ-Agent (Backlog hat 11 bewertete Ideen). Danach Runde 4: Testdaten-Skript mit `manifest.json`.
+- Letzte Runde: 2026-12-05 20:05 (Runde 3 fertig, Prüfrunde; Zeit per `date`)
+- Runde: 3 → als Nächstes Runde 4
+- Nächster Schritt (Runde 4): Testdaten-Skript (eigenes PHP-CLI-Skript über `moodle.sh php`, Moodles Daten-Generator) mit `manifest.json` nach der Liste in M0; vermutlich zu groß für eine Runde → zuerst Kurse, Abschnitte, Dateien (Runde 4), dann Aufgaben, Tests, Termine, Forum (Runde 5). Prüfrunden: 6, 9, … (6 mit „Frische Augen“).
+- Zeiten im Protokoll ab jetzt nur aus `date` oder Commit-Zeiten, nie geschätzt.
 
 ## Ausgangslage (Runde 0)
 
 Ergebnis der vollen Regression vor der ersten Änderung. „Grün“ heißt später: keine neuen Rückschritte gegenüber dieser Liste.
 
-Gemessen am 2026-12-05 im Klon auf `ea56afc` (= `e473f8d` + Notizen), Python 3.15.2 (wie Rayyans venv), Node 24.18.0. Logs im Scratchpad der Sitzung (`regress0/`).
+Gemessen am 2026-12-05 im Klon auf `e473f8d` (die Logs entstanden vor dem Commit `ea56afc`, der nur Notizen ändert; korrigiert in R3), Python 3.15.2 (wie Rayyans venv), Node 24.18.0. Logs im Scratchpad der Sitzung (`regress0/`). Die Befehle von R0 stehen im Rundenprotokoll (mit `EVAL_UNI_DIR`/`PARITY_DATA` auf die Momentaufnahmen); das Skript selbst war nicht gespeichert. Seit R3 läuft die Regression über `services/ilias-sync/dev/moodle/regress.sh`, das die Datenquelle in `summary.txt` mitschreibt.
 
 | Prüfung | Ergebnis |
 |---|---|
@@ -37,7 +38,7 @@ Hinweise: Laufzeit-Warnungen „über 0,5 s“ in `eval/run.py` (orga 0,52 s, sh
 - [x] Runde 0 erledigt: Einrichtung im Klon, Momentaufnahmen (`uni-snapshot`, `data-snapshot`), Ausgangslage oben eingetragen, Eintrag unter „In Arbeit“ in NOTIZEN.md gepusht. (Beleg: Rundenprotokoll Runde 0)
 - [x] `docs/moodle/README.md`: Architektur (Zielbild aus LOOP.md, ausgearbeitet), Schalter (als Plan), Abschnitt „Quellen“. (Beleg: Runde 1)
 - [x] `docs/moodle/README.md`: Abschnitt „Test-Moodle aufsetzen“ fertig. Aufgeteilt in R1, weil das Test-Moodle erst in Runde 2 entsteht. (Beleg: Runde 2)
-- [x] Test-Moodle 4.5 LTS läuft reproduzierbar per Skript im Repo (`COMPOSE_PROJECT_NAME=ordo-moodle`), Web-Services und Mobile-Dienst an, Zeitzone Europe/Berlin, deutsches Sprachpaket; Testnutzer `student1` holt per `login/token.php` ein Token. Beleg: Aufruf mit gekürztem Token. (Beleg: Runde 2; Skript `services/ilias-sync/dev/moodle/moodle.sh`)
+- [x] Test-Moodle 4.5 LTS läuft reproduzierbar per Skript im Repo (`COMPOSE_PROJECT_NAME=ordo-moodle`), Web-Services und Mobile-Dienst an, Zeitzone Europe/Berlin, deutsches Sprachpaket; Testnutzer `student1` holt per `login/token.php` ein Token. Beleg: Aufruf mit gekürztem Token. (Beleg: Runde 2; Skript `services/ilias-sync/dev/moodle/moodle.sh`. Genauer, R3: Projektname per `-p ordo-moodle` und `name:` statt Umgebungsvariable, gleiche Wirkung; Moodle-Tag und Images fest, das deutsche Sprachpaket ist die jeweils neueste 4.5-Fassung, fehlt es, bricht `setup` seit R3 ab.)
 - [ ] Testdaten per eigenem Skript (nur ausgedacht), dazu `manifest.json` mit erwarteten Pfaden, Größen und Fristen:
   - mindestens 3 Kurse: aktuelles Semester im Wochenformat, aktuelles Semester im Themenformat mit „Woche 1 …“, altes Semester;
   - Abschnitte mit Folien-PDFs, Ordner mit Unterordnern, gleiche Dateinamen in zwei Abschnitten, Umlaute und Sonderzeichen in Namen, ein Name mit `..` oder `/`, eine große Datei;
@@ -104,17 +105,17 @@ Hinweise: Laufzeit-Warnungen „über 0,5 s“ in `eval/run.py` (orga 0,52 s, sh
 
 Neueste unten. Je Runde ein Eintrag: Datum · Aufgabe · Beleg (Befehl → Ergebnis) · Prüfer-Befunde · nächster Schritt.
 
-- **Runde 0** · 2026-12-05 19:06–19:20 · Ausgangslage.
+- **Runde 0** · 2026-12-05 19:06–19:09 (Ende = Commit `ffb980c`; vorher stand hier geschätzt „19:20“, korrigiert in R3) · Ausgangslage.
   - Sperre `~/ordo-moodle-dev/loop.lock` geschrieben (keine fremde vorhanden). `git status --porcelain` im Klon leer, `git pull` holte `e473f8d` (Graph-Ansicht).
   - launchd-Prüfsumme Start: `a3461230cfb65eeeb933739fffa1b8563406a8c5`.
   - Einrichtung: `services/ilias-sync/setup.sh` → „Python-Umgebung bereit (PFERD 3.10.1)“; `npm ci` in `web/` und `desktop/` → exit 0.
-  - Momentaufnahmen: `cp -cR ~/Uni ~/ordo-moodle-dev/uni-snapshot` (469 MB als APFS-Klon); Datenordner per `rsync` nach `~/ordo-moodle-dev/data-snapshot` (42 MB), in `config.json` `targetDir` → uni-snapshot, `schedule.enabled = false`, `notifications = false`; absolute `~/Uni`-Pfade in `orga-events.json`, `pdf-shapes.json`, `sheet-deadlines.json`, `pferd.cfg` auf die Momentaufnahme umgeschrieben (danach `grep -c /Users/rayyan/Uni` → 0 Treffer).
+  - Momentaufnahmen: `cp -cR ~/Uni ~/ordo-moodle-dev/uni-snapshot` (469 MB als APFS-Klon); Datenordner per `rsync` nach `~/ordo-moodle-dev/data-snapshot` (42 MB), in `config.json` `targetDir` → uni-snapshot, `schedule.enabled = false`, `notifications = false`; absolute `~/Uni`-Pfade in `orga-events.json`, `pdf-shapes.json`, `sheet-deadlines.json`, `pferd.cfg` auf die Momentaufnahme umgeschrieben (danach `grep -c /Users/rayyan/Uni` → 0 Treffer). Übersehen und in R3 nachgeholt: `study/sheets.json`, `study/hashes.json`, `runs.jsonl` (auch Pfade in den echten Datenordner).
   - Volle Regression → Tabelle unter „Ausgangslage“.
   - Eintrag „In Arbeit“: Commit `ea56afc`, gepusht.
   - `caffeinate -is` gestartet, PID im Scratchpad (`caffeinate.pid`).
   - Docker: colima läuft (4 CPU, 8 GiB, ~5,6 GB frei, Disk 40 GiB, ~8 GB belegt), dort nur Supabase (`*_studi-helfer`, Ports 54321/54322). `docker compose` fehlt („unknown command“), `docker-compose` auch.
   - Kein Code geändert, deshalb kein Prüfer. Nächster Schritt: siehe „Aktuelle Runde“.
-- **Runde 1** · 2026-12-05 19:11–19:50 · README mit Architektur, Docker-Vorbereitung.
+- **Runde 1** · 2026-12-05 19:11–19:28 (Ende = Commit `8db655b`; vorher geschätzt „19:50“, korrigiert in R3) · README mit Architektur, Docker-Vorbereitung.
   - Orientierung: Sperre eigene, `git status` leer, launchd-Prüfsumme gleich, NOTIZEN „In Arbeit“ ohne Überschneidung.
   - Docker Compose: `brew install docker-compose`, Link `~/.docker/cli-plugins/docker-compose` → `docker compose version` → „Docker Compose version 5.8.1“. (`~/.docker/config.json` nicht geändert.)
   - Klone in `~/ordo-moodle-dev/`: `moodle-docker` `f0583ec`; `moodle` Zweig `MOODLE_405_STABLE` `9bf85a81` → `$release = '4.5.17 (Build: 20261207)'`.
@@ -122,7 +123,7 @@ Neueste unten. Je Runde ein Eintrag: Datum · Aufgabe · Beleg (Befehl → Ergeb
   - `docs/moodle/README.md` neu: Grundidee, Andockpunkte (runs.jsonl, state.json, Kursliste, Fristen, was mitläuft), ILIAS-Annahmen, Moodle-Funktionen mit Fundstelle in 4.5.17 (alle 16 im Dienst `moodle_mobile_app`, per `grep` in den `services.php` geprüft), Anmeldung (Passwort, SSO aus `launch.php`), Token, Datei-Abruf, Schalter/Weiche, Sicherheit, Test-Moodle-Gerüst, Moodle-DL, Quellen.
   - Prüfer (unabhängiger Agent, README + Code + Moodle-Quellcode): 1 falsch, 8 ungenau, 7 fehlend. Selbst nachgeprüft (u. a. `webservice/lib.php` Z. 1160–1168, `launch.php` Z. 101–104, `course/externallib.php` Z. 332, `api.php` Z. 185, PFERD `output_dir.py`, `sync.py` `wait_for_network`, `modules.js` Z. 178–196): alle bestätigt, alle eingearbeitet. Wichtigste: abgelaufenes Token liefert `accessexception`/`invalidtoken`, nicht „token expired“ (auch in LOOP.md korrigiert); `privatetoken` fehlt bei schon angemeldeter Sitzung; `siteid` mit Moodles `wwwroot`; Moodle-Fristen vor die Blätter; „geändert“ nur bei anderem Inhalt. 7 neue ILIAS-Annahmen in LOOP.md ergänzt (Netz-Prüfung, wartende Kurse → error, Abbrechen, Morgen-Mitteilung, iPad-Kursliste, gleichnamige Kurse, Ordner ohne `folder`).
   - Keine Code-Änderung, deshalb keine Regression nötig.
-- **Runde 2** · 2026-12-05 19:31–20:10 · Test-Moodle per Skript.
+- **Runde 2** · 2026-12-05 19:31–19:48 (Ende = Commit `38947bc`; vorher geschätzt „20:10“, korrigiert in R3) · Test-Moodle per Skript.
   - Orientierung: Sperre eigene, `git status` leer, launchd-Prüfsumme gleich, keine Überschneidung in NOTIZEN.
   - Neu: `services/ilias-sync/dev/moodle/compose.yml` (eigene Datei, Projekt `ordo-moodle`, Images per Digest, Quellcode `:ro`, Port 127.0.0.1:8360), `moodle.sh` (setup/up/check/status/down/reset/php), `php/configure.php` (Mobile-Dienst über `admin_setting_enablemobileservice`, `typeoflogin` 1, Europe/Berlin, Sprachpaket de, Debug aus, multilang für Namen, `student1`).
   - Erster `setup` (leer) → rc 0 in 45 s: `"enablemobilewebservice": 1`, `"mobileservice_enabled": 1`, `"webserviceprotocols": "rest"`, `"lang": "de"`, `"timezone": "Europe/Berlin"`; `public_config: {… 'enablemobilewebservice': 1, 'typeoflogin': 1}`; `token.php: token d7c4…25 (Länge 32) privatetoken: nein`.
@@ -130,6 +131,13 @@ Neueste unten. Je Runde ein Eintrag: Datum · Aufgabe · Beleg (Befehl → Ergeb
   - Prüfer (unabhängiger Agent, hat selbst `check`, `status`, `setup`, `reset`, abgebrochene Installation und Neuaufbau ausgeführt): Abnahme erfüllt; 1 Fehler (abgebrochene Installation galt als fertig → `configure.php` scheiterte dauerhaft), kleine Fehler (`status` ohne Quellcode rc 1, `php` ohne Datei, Hilfetext), Risiken (jede 4.5.x akzeptiert, wandernde Image-Tags, fremde `config.php` überschrieben, Quellcode beschreibbar, Nutzer ohne Ereignis), Lücken (`check` ohne echten REST-Aufruf und ohne Prüfung von `typeoflogin`; Unterschiede zu echten Unis nicht dokumentiert). Alle übernommen.
   - Nach den Korrekturen selbst geprüft: `reset` + `setup` → rc 0, `"multilang_strings": true`, `"filterall": 1`, `REST core_webservice_get_site_info: {'username': 'student1', 'release': '4.5.17 (Build: 20261207)', 'functions': 437, 'userprivateaccesskey': 'ja'}`; zweiter `setup` → „Moodle ist schon installiert.“, rc 0; `rolesactive` auf 0 gesetzt → setup rc 1 „Eine frühere Installation wurde abgebrochen …“, zurückgesetzt → `check` rc 0; `php` ohne Datei → Hinweis, rc 1; `status` mit `MOODLE_DIR=/nonexistent` → „Kein Moodle-Quellcode …“, rc 0; fremde `config.php` → verweigert, rc 2, Datei unverändert; `supabase_*`-Container vorher/nachher 12/12; `grep -E '[0-9a-f]{32}'` in allen Logs der Runde → 0 Treffer.
   - Nur Entwickler-Skripte außerhalb von `studi_sync/` (nicht in PyInstaller-Build oder iPad-Paket), deshalb keine Regression nötig.
+- **Runde 3** · 2026-12-05 19:51–20:05 · Prüfrunde.
+  - Orientierung: Sperre eigene, `git status` leer, launchd-Prüfsumme gleich, fremde Commits nur Graph-Ansicht (`web/src/components/GraphView.tsx`, `graph-data.ts`, `globals.css`) und eine Notiz, keine Paketänderung seit R0.
+  - Volle Regression (`regress3.sh` im Scratchpad, mit `EVAL_UNI_DIR`/`PARITY_DATA` auf die Momentaufnahmen): `unittest rc=1` (wie Ausgangslage, Ordner `tests` fehlt), `eval-py rc=0` „0 Fehler · 146/146“, `eval-web rc=0` „0 Fehler · 42/42“, `parity rc=0` „206/206 gleich“ + „257/257 gleich“, `session rc=0` „53/53“, `web-lint rc=0` (0 Warnungen), `web-build rc=0` → **keine Rückschritte**.
+  - Helfer: `services/ilias-sync/build.sh` → „Fertig: 31M in dist/studi-sync“; mit leerem Datenordner (`schedule-set`, `notifications: false`) `studi-sync has-credentials --username x` → `{"type": "result", "ok": false}`, kein Import-Fehler. (Der Befehl fragt den Schlüsselbund-Dienst `Studi-Helfer ILIAS` nach dem nicht vorhandenen Konto `x`; so verlangt es LOOP.md für die Prüfrunde, gelesen wird nichts.)
+  - Skeptiker (unabhängiger Agent, eigene Befehle gegen Test-Moodle, Datenbank, Moodle-Quellcode und R0-Logs): fast alles bestätigt. **Falsch:** die Zeiten im Protokoll (geschätzt, R2-Ende lag in der Zukunft) → korrigiert auf Commit-Zeiten. **Übertrieben:** Ausgangslage auf `ea56afc` statt `e473f8d` → korrigiert; Datenquelle der R0-Regression nicht in den Logs belegt → Regressionsskript ins Repo (`regress.sh` schreibt Quelle mit); „reproduzierbar“ verschwieg das wandernde Sprachpaket und lief bei fehlendem Paket still auf Englisch weiter → `configure.php` bricht jetzt ab, Haken-Text genauer; Restpfade auf echte Daten in `data-snapshot` (`study/*.json`, `runs.jsonl`) → umgeschrieben. **Hinweis:** Python 3.14 ist vorhanden → Entscheidung ergänzt.
+  - Nach den Korrekturen: `grep -rlE '/Users/rayyan/Uni([/"]|$)|Application Support/Studi-Helfer'` in `data-snapshot` → keine Treffer; Parität erneut → „206/206 gleich“, „257/257 gleich“; `moodle.sh setup` → „schon installiert“, `"langpack_de": true`, REST-Aufruf ok, rc 0; `regress.sh` einmal gelaufen → „6 grün, 1 rot“ (rot = `unittest`, wie Ausgangslage).
+  - Entfällt mit Grund: Ende-zu-Ende (M3 fehlt), Test der Tests (keine Moodle-Tests), Fixtures (kein Aufnahme-Skript), Kreativ-Agent (11 Ideen im Backlog), Frische Augen (Runde 6).
 
 ## Entscheidungen
 
@@ -141,7 +149,7 @@ Vom Loop selbst getroffen, mit Grund. Rayyan kann jede davon kippen.
 - 2026-12-05 (R2): **Filter „Mehrsprachiger Inhalt“ im Test-Moodle an** (auch für Namen). Grund: Viele Unis nutzen ihn, und nur so prüft `moodlewssettingfilter=true` wirklich etwas.
 - 2026-12-05 (R1): **Fakt in LOOP.md korrigiert** (abgelaufenes Token, siehe README „Token“) und 7 ILIAS-Annahmen dort angehängt (markiert „ergänzt R1“). Grund: LOOP.md wird jede Runde gelesen und steuert M3; nichts an den Regeln geändert.
 - 2026-12-05 (R1): **Docker Compose als CLI-Plugin per Symlink** in `~/.docker/cli-plugins/` statt `cliPluginsExtraDirs` in `~/.docker/config.json`. Grund: berührt Rayyans Docker-Konfiguration nicht; rückgängig mit `rm ~/.docker/cli-plugins/docker-compose`.
-- 2026-12-05 (R0): **Python 3.15 für die venv** (wie Rayyans venv und `setup.sh`), obwohl Actions mit 3.13 baut. Ein 3.13 gibt es auf dem Mac nicht. Vorschlag für das Testgerüst: ein Test prüft die Moodle-Module mit `ast.parse(..., feature_version=(3, 13))` (nur Syntax, keine Garantie für Bibliotheksfunktionen).
+- 2026-12-05 (R0): **Python 3.15 für die venv** (wie Rayyans venv und `setup.sh`), obwohl Actions mit 3.13 baut. Ein 3.13 gibt es auf dem Mac nicht, wohl aber 3.14 (`/Library/Frameworks/Python.framework/Versions/3.14`, wie auf dem iPad; ergänzt R3). Vorschlag für das Testgerüst: ein Test prüft die Moodle-Module mit `ast.parse(..., feature_version=(3, 13))` (nur Syntax), und die Moodle-Tests laufen zusätzlich einmal mit 3.14.
 
 ## Fragen an Rayyan
 
