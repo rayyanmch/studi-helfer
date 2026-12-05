@@ -8,9 +8,9 @@ Noch nicht fertig. Hier steht am Ende die Zusammenfassung für Rayyan und Mika.
 
 ## Aktuelle Runde
 
-- Letzte Runde: 2026-12-05 19:50 (Runde 1 fertig)
-- Runde: 1 → als Nächstes Runde 2
-- Nächster Schritt (Runde 2): Test-Moodle per Skript unter `services/ilias-sync/dev/moodle/` (Start, Installation, Web-Services und Mobile-Dienst an, Europe/Berlin, deutsches Sprachpaket, Nutzer `student1`, Token per `login/token.php`). Images liegen schon bereit. Zuerst entscheiden: `moodle-docker` (bringt Selenium und exttests mit, die wir nicht brauchen) oder eigene schlanke Compose-Datei mit denselben Images. Danach README-Abschnitt „Test-Moodle“ fertig schreiben. Runde 3 ist die erste Prüfrunde.
+- Letzte Runde: 2026-12-05 20:10 (Runde 2 fertig)
+- Runde: 2 → als Nächstes Runde 3 (Prüfrunde)
+- Nächster Schritt (Runde 3, Prüfrunde): volle Regression gegen die Ausgangslage; Helfer bauen (`services/ilias-sync/build.sh`) und `has-credentials` mit leerem Datenordner; Skeptiker-Agent prüft die erledigten Zeilen. Entfällt mit Grund: Ende-zu-Ende (M3 fehlt), Test der Tests (noch keine Moodle-Tests), Fixtures (noch kein Aufnahme-Skript), Kreativ-Agent (Backlog hat 11 bewertete Ideen). Danach Runde 4: Testdaten-Skript mit `manifest.json`.
 
 ## Ausgangslage (Runde 0)
 
@@ -36,8 +36,8 @@ Hinweise: Laufzeit-Warnungen „über 0,5 s“ in `eval/run.py` (orga 0,52 s, sh
 
 - [x] Runde 0 erledigt: Einrichtung im Klon, Momentaufnahmen (`uni-snapshot`, `data-snapshot`), Ausgangslage oben eingetragen, Eintrag unter „In Arbeit“ in NOTIZEN.md gepusht. (Beleg: Rundenprotokoll Runde 0)
 - [x] `docs/moodle/README.md`: Architektur (Zielbild aus LOOP.md, ausgearbeitet), Schalter (als Plan), Abschnitt „Quellen“. (Beleg: Runde 1)
-- [ ] `docs/moodle/README.md`: Abschnitt „Test-Moodle aufsetzen“ fertig (heute nur Gerüst; kommt mit dem Skript). Aufgeteilt in R1, weil das Test-Moodle erst in Runde 2 entsteht.
-- [ ] Test-Moodle 4.5 LTS läuft reproduzierbar per Skript im Repo (`COMPOSE_PROJECT_NAME=ordo-moodle`), Web-Services und Mobile-Dienst an, Zeitzone Europe/Berlin, deutsches Sprachpaket; Testnutzer `student1` holt per `login/token.php` ein Token. Beleg: Aufruf mit gekürztem Token.
+- [x] `docs/moodle/README.md`: Abschnitt „Test-Moodle aufsetzen“ fertig. Aufgeteilt in R1, weil das Test-Moodle erst in Runde 2 entsteht. (Beleg: Runde 2)
+- [x] Test-Moodle 4.5 LTS läuft reproduzierbar per Skript im Repo (`COMPOSE_PROJECT_NAME=ordo-moodle`), Web-Services und Mobile-Dienst an, Zeitzone Europe/Berlin, deutsches Sprachpaket; Testnutzer `student1` holt per `login/token.php` ein Token. Beleg: Aufruf mit gekürztem Token. (Beleg: Runde 2; Skript `services/ilias-sync/dev/moodle/moodle.sh`)
 - [ ] Testdaten per eigenem Skript (nur ausgedacht), dazu `manifest.json` mit erwarteten Pfaden, Größen und Fristen:
   - mindestens 3 Kurse: aktuelles Semester im Wochenformat, aktuelles Semester im Themenformat mit „Woche 1 …“, altes Semester;
   - Abschnitte mit Folien-PDFs, Ordner mit Unterordnern, gleiche Dateinamen in zwei Abschnitten, Umlaute und Sonderzeichen in Namen, ein Name mit `..` oder `/`, eine große Datei;
@@ -122,6 +122,14 @@ Neueste unten. Je Runde ein Eintrag: Datum · Aufgabe · Beleg (Befehl → Ergeb
   - `docs/moodle/README.md` neu: Grundidee, Andockpunkte (runs.jsonl, state.json, Kursliste, Fristen, was mitläuft), ILIAS-Annahmen, Moodle-Funktionen mit Fundstelle in 4.5.17 (alle 16 im Dienst `moodle_mobile_app`, per `grep` in den `services.php` geprüft), Anmeldung (Passwort, SSO aus `launch.php`), Token, Datei-Abruf, Schalter/Weiche, Sicherheit, Test-Moodle-Gerüst, Moodle-DL, Quellen.
   - Prüfer (unabhängiger Agent, README + Code + Moodle-Quellcode): 1 falsch, 8 ungenau, 7 fehlend. Selbst nachgeprüft (u. a. `webservice/lib.php` Z. 1160–1168, `launch.php` Z. 101–104, `course/externallib.php` Z. 332, `api.php` Z. 185, PFERD `output_dir.py`, `sync.py` `wait_for_network`, `modules.js` Z. 178–196): alle bestätigt, alle eingearbeitet. Wichtigste: abgelaufenes Token liefert `accessexception`/`invalidtoken`, nicht „token expired“ (auch in LOOP.md korrigiert); `privatetoken` fehlt bei schon angemeldeter Sitzung; `siteid` mit Moodles `wwwroot`; Moodle-Fristen vor die Blätter; „geändert“ nur bei anderem Inhalt. 7 neue ILIAS-Annahmen in LOOP.md ergänzt (Netz-Prüfung, wartende Kurse → error, Abbrechen, Morgen-Mitteilung, iPad-Kursliste, gleichnamige Kurse, Ordner ohne `folder`).
   - Keine Code-Änderung, deshalb keine Regression nötig.
+- **Runde 2** · 2026-12-05 19:31–20:10 · Test-Moodle per Skript.
+  - Orientierung: Sperre eigene, `git status` leer, launchd-Prüfsumme gleich, keine Überschneidung in NOTIZEN.
+  - Neu: `services/ilias-sync/dev/moodle/compose.yml` (eigene Datei, Projekt `ordo-moodle`, Images per Digest, Quellcode `:ro`, Port 127.0.0.1:8360), `moodle.sh` (setup/up/check/status/down/reset/php), `php/configure.php` (Mobile-Dienst über `admin_setting_enablemobileservice`, `typeoflogin` 1, Europe/Berlin, Sprachpaket de, Debug aus, multilang für Namen, `student1`).
+  - Erster `setup` (leer) → rc 0 in 45 s: `"enablemobilewebservice": 1`, `"mobileservice_enabled": 1`, `"webserviceprotocols": "rest"`, `"lang": "de"`, `"timezone": "Europe/Berlin"`; `public_config: {… 'enablemobilewebservice': 1, 'typeoflogin': 1}`; `token.php: token d7c4…25 (Länge 32) privatetoken: nein`.
+  - Produktionsnah belegt: falsches Token → `{'errorcode': 'invalidtoken', 'message': 'Ungültiges Token - Token wurde nicht gefunden', 'debuginfo': None}`; falsches Passwort → `invalidlogin`, kein `debuginfo`.
+  - Prüfer (unabhängiger Agent, hat selbst `check`, `status`, `setup`, `reset`, abgebrochene Installation und Neuaufbau ausgeführt): Abnahme erfüllt; 1 Fehler (abgebrochene Installation galt als fertig → `configure.php` scheiterte dauerhaft), kleine Fehler (`status` ohne Quellcode rc 1, `php` ohne Datei, Hilfetext), Risiken (jede 4.5.x akzeptiert, wandernde Image-Tags, fremde `config.php` überschrieben, Quellcode beschreibbar, Nutzer ohne Ereignis), Lücken (`check` ohne echten REST-Aufruf und ohne Prüfung von `typeoflogin`; Unterschiede zu echten Unis nicht dokumentiert). Alle übernommen.
+  - Nach den Korrekturen selbst geprüft: `reset` + `setup` → rc 0, `"multilang_strings": true`, `"filterall": 1`, `REST core_webservice_get_site_info: {'username': 'student1', 'release': '4.5.17 (Build: 20261207)', 'functions': 437, 'userprivateaccesskey': 'ja'}`; zweiter `setup` → „Moodle ist schon installiert.“, rc 0; `rolesactive` auf 0 gesetzt → setup rc 1 „Eine frühere Installation wurde abgebrochen …“, zurückgesetzt → `check` rc 0; `php` ohne Datei → Hinweis, rc 1; `status` mit `MOODLE_DIR=/nonexistent` → „Kein Moodle-Quellcode …“, rc 0; fremde `config.php` → verweigert, rc 2, Datei unverändert; `supabase_*`-Container vorher/nachher 12/12; `grep -E '[0-9a-f]{32}'` in allen Logs der Runde → 0 Treffer.
+  - Nur Entwickler-Skripte außerhalb von `studi_sync/` (nicht in PyInstaller-Build oder iPad-Paket), deshalb keine Regression nötig.
 
 ## Entscheidungen
 
@@ -129,6 +137,8 @@ Vom Loop selbst getroffen, mit Grund. Rayyan kann jede davon kippen.
 
 - 2026-12-05 (R0): **Sitzung lief in Rayyans Ordner an, gearbeitet wird trotzdem nur im Klon.** Die Loop-Sitzung wurde in `~/Desktop/Projekt/studi-helfer` gestartet statt in `~/ordo-moodle-loop`. Alle Befehle laufen mit absoluten Pfaden im Klon; in Rayyans Ordner ändert der Loop nichts (der Sync-Hook dort holt nur die gepushten Commits). Grund: Regel 1 schützt Rayyans Ordner, nicht den Startort der Sitzung.
 - 2026-12-05 (R0): **Datenkopie strenger als vorgeschrieben.** Zusätzlich zu den Ausschlüssen aus LOOP.md fehlen in `data-snapshot` auch `account.bin` (Ordo-Konto), `google-client.json` (Google-Zugang), `DevToolsActivePort`, `app.pid`, GPU-Caches, `Local State`, `debug/`. Grund: Geheimnisse bzw. Zustand der laufenden App, der Paritätstest braucht sie nicht (206/206 grün ohne sie).
+- 2026-12-05 (R2): **Eigene Compose-Datei statt `moodle-docker`.** `moodle-docker` startet Moodle mit `DEBUG_DEVELOPER`, `debugdisplay` und ohne Passwortregeln; Fehler enthalten dann `debuginfo`, das es an Unis nicht gibt (siehe R1: „token expired“ nur im Debug). Außerdem zieht es Selenium und exttests mit. Eigene Compose-Datei mit denselben offiziellen Images, produktionsnaher `config.php`, nichts aus `moodle-docker` übernommen. Der Klon `~/ordo-moodle-dev/moodle-docker` wird nicht mehr gebraucht (bleibt liegen, löscht niemand automatisch).
+- 2026-12-05 (R2): **Filter „Mehrsprachiger Inhalt“ im Test-Moodle an** (auch für Namen). Grund: Viele Unis nutzen ihn, und nur so prüft `moodlewssettingfilter=true` wirklich etwas.
 - 2026-12-05 (R1): **Fakt in LOOP.md korrigiert** (abgelaufenes Token, siehe README „Token“) und 7 ILIAS-Annahmen dort angehängt (markiert „ergänzt R1“). Grund: LOOP.md wird jede Runde gelesen und steuert M3; nichts an den Regeln geändert.
 - 2026-12-05 (R1): **Docker Compose als CLI-Plugin per Symlink** in `~/.docker/cli-plugins/` statt `cliPluginsExtraDirs` in `~/.docker/config.json`. Grund: berührt Rayyans Docker-Konfiguration nicht; rückgängig mit `rm ~/.docker/cli-plugins/docker-compose`.
 - 2026-12-05 (R0): **Python 3.15 für die venv** (wie Rayyans venv und `setup.sh`), obwohl Actions mit 3.13 baut. Ein 3.13 gibt es auf dem Mac nicht. Vorschlag für das Testgerüst: ein Test prüft die Moodle-Module mit `ast.parse(..., feature_version=(3, 13))` (nur Syntax, keine Garantie für Bibliotheksfunktionen).

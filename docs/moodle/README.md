@@ -155,13 +155,27 @@ Das Schema `moodlemobile://` ist Moodles Vorgabe für alle Apps. Ob eine Uni dam
 
 ## Test-Moodle
 
-Wird in Runde 2 gebaut (Skripte unter `services/ilias-sync/dev/moodle/`). Stand heute:
+Ein lokales Moodle 4.5 LTS zum Entwickeln und Testen, nur auf `http://localhost:8360`, nur Dummy-Zugangsdaten.
 
-- Docker über colima (läuft schon für Supabase). Compose v2 per Homebrew (`brew install docker-compose`, eingebunden als `~/.docker/cli-plugins/docker-compose`).
-- Quellen außerhalb des Repos in `~/ordo-moodle-dev/`: `moodle` (Zweig `MOODLE_405_STABLE`, Moodle 4.5.17) und `moodle-docker`.
-- Images geladen: `moodlehq/moodle-php-apache:8.3` (auch arm64) und `postgres:17`.
-- Compose-Projekt `ordo-moodle`, Ports anders als Supabase (dort belegt: 54321–54324, 54327).
-- Aus Moodle und `moodle-docker` (GPL) kommt nichts ins Repo. Die eigenen Skripte rufen die Klone außerhalb auf.
+```bash
+bash services/ilias-sync/dev/moodle/moodle.sh setup
+```
+
+`setup` holt bei Bedarf den Moodle-Quellcode (Tag `v4.5.17`) nach `~/ordo-moodle-dev/moodle`, startet die Container, installiert Moodle, richtet es ein und ruft `check` auf. Mehrfach ausführen schadet nicht. Weitere Befehle: `up` (nach einem Neustart), `check` (öffentliche Konfiguration, Token per Passwort, echter REST-Aufruf `core_webservice_get_site_info`; Token nur gekürzt, an curl per stdin), `status`, `down`, `reset` (löscht nur die Daten dieses Test-Moodles), `php <datei.php>` (eigenes CLI-Skript im Container). Wurde eine Installation abgebrochen, sagt `setup` das und verlangt erst `reset`.
+
+- **Voraussetzungen:** Docker über colima (läuft schon für Supabase), Docker Compose v2 (`brew install docker-compose`, dann `ln -sfn "$(brew --prefix)/opt/docker-compose/bin/docker-compose" ~/.docker/cli-plugins/docker-compose`).
+- **Aufbau:** eigene Compose-Datei `services/ilias-sync/dev/moodle/compose.yml`, Projekt `ordo-moodle`, zwei Container: `postgres:17` und `moodlehq/moodle-php-apache:8.3` (PHP 8.3, auch arm64), beide per Digest festgelegt. Port nur auf `127.0.0.1`. Der Moodle-Quellcode liegt außerhalb des Repos und wird nur lesend eingebunden; `moodle.sh` schreibt dort eine eigene `config.php` und verweigert, wenn dort eine fremde liegt. Ein vorhandener Klon muss genau Moodle 4.5.17 sein. Daten liegen in den Volumes `ordo-moodle_db` und `ordo-moodle_moodledata`.
+- **Warum nicht `moodle-docker`:** Dessen Vorlage startet Moodle im Entwickler-Debug-Modus (`DEBUG_DEVELOPER`, Fehlerdetails sichtbar, Passwortregeln aus) und bringt Selenium und exttests mit. Mit Debug liefert Moodle Zusatztexte (`debuginfo`), die es an Unis nicht gibt; Ordo könnte sich dann versehentlich darauf verlassen.
+- **Einrichtung** (`php/configure.php`, nutzt nur Moodles eigene Funktionen): Mobile-Dienst über Moodles Admin-Einstellung (`admin_setting_enablemobileservice`: Web-Services an, REST an, Dienst `moodle_mobile_app` aktiv, `webservice/rest:use` für angemeldete Nutzer), `typeoflogin = 1`, Zeitzone Europe/Berlin, deutsches Sprachpaket von download.moodle.org als Standardsprache, Debug aus, Filter „Mehrsprachiger Inhalt“ an (auch für Namen, `filterall = 1`). Fehler kommen deshalb wie an echten Unis: `errorcode` plus deutscher Text, kein `debuginfo`.
+- **Dummy-Zugänge** (stehen bewusst im Repo, gelten nur hier): Admin `admin` / `ordo-test-ADMIN-1`, Student `student1` / `ordo-test-PW-1`.
+- **Grenzen** (Unterschiede zu echten Uni-Moodles, die Tests täuschen können):
+  - nur HTTP: kein `privatetoken`, keine HTTPS-Prüfung;
+  - nur Passwort-Anmeldung (für SSO-Tests später `typeoflogin = 2`), eine Moodle-Version;
+  - keine Kontosperre nach Fehlversuchen (`lockoutthreshold = 0`), an Unis oft gesetzt;
+  - keine Nutzungsrichtlinie: Mit `tool_policy` wirft an manchen Unis jeder Web-Service-Aufruf `sitepolicynotagreed`, bis man im Browser zustimmt;
+  - kein Cron: Hintergrundaufgaben laufen nie;
+  - Fehlertexte sind deutsch und hängen ohne Anmeldung am `Accept-Language` (`autolang`), das Sprachpaket ist die jeweils neueste 4.5-Fassung: Tests prüfen deshalb nur `errorcode`, nie Texte;
+  - `student1` ist noch in keinem Kurs (Testdaten kommen mit dem nächsten Skript).
 
 ## Moodle-DL: kein Bauteil
 

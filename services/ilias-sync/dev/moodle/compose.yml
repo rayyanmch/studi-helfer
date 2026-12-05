@@ -1,0 +1,39 @@
+# Test-Moodle für die Moodle-Anbindung von Ordo (nur lokal, nur zum Entwickeln).
+# Start und Einrichtung über ./moodle.sh, nicht direkt. Compose-Projekt: ordo-moodle.
+# Der Moodle-Quellcode liegt außerhalb des Repos (MOODLE_DIR, Standard ~/ordo-moodle-dev/moodle).
+name: ordo-moodle
+
+services:
+  db:
+    # Fest per Digest (17.x, Stand 2026-12-05), damit Tests reproduzierbar bleiben
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    environment:
+      POSTGRES_DB: moodle
+      POSTGRES_USER: moodle
+      POSTGRES_PASSWORD: ordo-test-db   # Dummy, nur für diesen lokalen Container
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moodle -d moodle"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  web:
+    # PHP 8.3, fest per Digest (Stand 2026-12-05), auch arm64
+    image: moodlehq/moodle-php-apache:8.3@sha256:514011c7f2cf58feb8f6bb8cbaabaaac74c52548b87e37202eadd167e5febc8f
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ORDO_MOODLE_WWWROOT: "http://localhost:${ORDO_MOODLE_PORT:-8360}"
+    ports:
+      - "127.0.0.1:${ORDO_MOODLE_PORT:-8360}:80"
+    volumes:
+      # Quellcode nur lesend: wie an Unis, und der Plugin-Installer kann den Klon nicht verändern
+      - "${MOODLE_DIR:?MOODLE_DIR fehlt}:/var/www/html:ro"
+      - moodledata:/var/www/moodledata
+
+volumes:
+  db:
+  moodledata:
