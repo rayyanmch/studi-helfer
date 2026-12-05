@@ -31,6 +31,7 @@ export interface Week {
   titleFrom: "ilias" | "names" | "topics" | "ai" | "none";
   hints: string[]; // Stichwörter für einen KI-Titel (Dateinamen, Themen)
   range: string | null; // "Oct 19 – 23"
+  from?: number; // Montag dieser Vorlesungswoche (ms); bei „Course info“/„Exam prep“ Beginn der Vorlesungszeit
   current: boolean; // diese Woche
   files: WeekFile[];
 }
@@ -81,6 +82,13 @@ export function lectureWeek(date: Date, start: Date): number {
   let n = Math.floor((monday(d).getTime() - monday(start).getTime()) / (7 * DAY)) + 1;
   if (brk && d > brk.to) n -= brk.weeks;
   return Math.max(1, n);
+}
+
+/** Vorlesungswoche → Montag (mit Weihnachtspause wie weekRange). */
+export function weekMonday(n: number, start: Date): Date {
+  const brk = breakOf(start);
+  const mon = new Date(monday(start).getTime() + (n - 1) * 7 * DAY);
+  return brk && mon >= brk.from ? new Date(mon.getTime() + brk.weeks * 7 * DAY) : mon;
 }
 
 /** Vorlesungswoche → „Oct 19 – 23“. */
@@ -306,6 +314,7 @@ export function weeksOf(course: Course, opts: WeekOptions): Week[] {
         titleFrom: "none",
         hints: [],
         range: typeof n === "number" ? weekRange(n, start) : null,
+        from: (typeof n === "number" ? weekMonday(n, start) : monday(start)).getTime(),
         current: n === todayWeek,
         files: [],
       };

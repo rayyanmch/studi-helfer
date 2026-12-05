@@ -275,6 +275,21 @@ function timeOf(file: CourseFile, today: string): number {
 
 const keyOf = (f: CourseFile) => f.path ?? f.id;
 
+/**
+ * Zeitreise: ab wann eine Datei „da“ ist. Das Dateidatum allein taugt nicht: Viele Lehrende laden schon vor dem
+ * Semester alles hoch (BWL Woche 7 am 7. September), Lerneinheiten tragen den Tag, an dem Ordo sie gedruckt hat.
+ * Deshalb: frühestens der Montag ihrer Vorlesungswoche; kam sie danach (Lösung zwei Wochen später), ihr Datum;
+ * mehr als drei Wochen danach ist es meist ein Druck- oder Kopierdatum, dann wieder die Woche.
+ * Kursinfo und Altklausuren: frühestens zu Beginn der Vorlesungszeit.
+ */
+export function appearTime(fileTime: number, week: Pick<Week, "kind" | "from">): number {
+  const from = week.from;
+  if (from == null) return fileTime;
+  if (week.kind !== "week") return Math.max(from, fileTime);
+  if (fileTime < from || fileTime > from + 21 * 86_400_000) return from;
+  return fileTime;
+}
+
 /** Zeitreise: ein gemeinsamer Begriff gibt es erst, wenn ihn zwei Kurse haben (frühestes Datum je Kurs, das zweite). */
 function sharedSince(holders: GNode[]): number {
   const first = new Map<string | null, number>();
@@ -370,7 +385,7 @@ export function buildGraph(o: BuildOptions): GraphModel {
           bytes: parseSize(wf.file.size),
           words: t?.words ?? 0,
           isNew: Boolean(wf.file.isNew || wf.file.changeNote),
-          time: timeOf(wf.file, o.today),
+          time: appearTime(timeOf(wf.file, o.today), week),
           past,
         };
         add(fn);

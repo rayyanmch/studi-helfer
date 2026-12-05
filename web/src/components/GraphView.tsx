@@ -28,6 +28,7 @@ import { realCourses, useApp } from "@/lib/app-store";
 import type { Course, CourseColor } from "@/lib/mock-data";
 import { DOC_LABEL, DOC_TYPES, type DocType, docTypeOf } from "@/lib/doctype";
 import { displayName, shortWhere } from "@/lib/names";
+import { lectureWeek, semesterStart } from "@/lib/weeks";
 import { isIos } from "@/lib/platform";
 import {
   type ColorBy,
@@ -455,6 +456,7 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
             }}
             right={panelOpen ? PANEL + 28 : 0}
             visibleFiles={time == null ? model.stats.files : model.nodes.filter((n) => n.kind === "file" && n.time <= time).length}
+            today={app.today}
           />
         )}
 
@@ -938,9 +940,14 @@ function ColorKey({ prefs, theme, courses, model, right }: { prefs: GraphPrefs; 
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const dateLabel = (t: number) => {
+/** „Week 7 · Nov 23“ in der Vorlesungszeit, sonst nur das Datum. */
+const dateLabel = (t: number, today: string) => {
   const d = new Date(t);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  const date = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  const start = semesterStart(today);
+  if (d.getTime() < start.getTime() - 86_400_000) return date;
+  const n = lectureWeek(d, start);
+  return n <= 15 ? `Week ${n} · ${date}` : date;
 };
 
 function TimeBar(props: {
@@ -952,11 +959,12 @@ function TimeBar(props: {
   onChange: (t: number) => void;
   right: number;
   visibleFiles: number;
+  today: string;
 }) {
   const value = props.time ?? props.end;
   return (
     <div
-      className="absolute bottom-4 left-1/2 flex w-[min(440px,calc(100%-32px))] items-center gap-2.5 rounded-[10px] bg-surface/95 py-1.5 pl-1.5 pr-3 shadow-[0_0_0_1px_var(--line)] backdrop-blur-sm transition-transform duration-200"
+      className="absolute bottom-4 left-1/2 flex w-[min(480px,calc(100%-32px))] items-center gap-2.5 rounded-[10px] bg-surface/95 py-1.5 pl-1.5 pr-3 shadow-[0_0_0_1px_var(--line)] backdrop-blur-sm transition-transform duration-200"
       style={{ transform: `translateX(calc(-50% - ${props.right / 2}px))` }}
     >
       <button
@@ -975,11 +983,11 @@ function TimeBar(props: {
         value={value}
         onChange={(e) => props.onChange(Number(e.target.value))}
         aria-label="Semester timeline"
-        aria-valuetext={props.time == null ? "Today" : dateLabel(value)}
+        aria-valuetext={props.time == null ? "Today" : dateLabel(value, props.today)}
         className="h-1 min-w-0 flex-1 accent-[var(--accent)]"
       />
-      <span className="w-[112px] shrink-0 text-right text-[12px] tabular-nums text-muted">
-        <span className="font-semibold text-text">{props.time == null ? "Today" : dateLabel(value)}</span> · {props.visibleFiles} files
+      <span className="w-[150px] shrink-0 text-right text-[12px] tabular-nums text-muted">
+        <span className="font-semibold text-text">{props.time == null ? "Today" : dateLabel(value, props.today)}</span> · {props.visibleFiles} files
       </span>
     </div>
   );
