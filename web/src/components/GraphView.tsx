@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { Button, Spinner, Swatch, colorOf, tone } from "./ui";
 import { reducedMotion } from "./motion";
-import { GraphScene, type Theme, typeColor, weekColor } from "./graph-scene";
+import { GraphScene, type Theme, brighten, typeColor, weekColor } from "./graph-scene";
 import * as store from "@/lib/app-store";
 import { realCourses, useApp } from "@/lib/app-store";
 import type { Course, CourseColor } from "@/lib/mock-data";
@@ -67,6 +67,9 @@ function readTheme(): Theme {
   const v = (n: string) => cs.getPropertyValue(n).trim();
   const bg = v("--bg");
   const [r, g, b] = (bg.match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((x) => parseInt(x, 16));
+  const dark = 0.299 * r + 0.587 * g + 0.114 * b < 128;
+  // Hell: Kursfarben für Punkte im Ton anheben (die App-Farben sind dort für weiße Schrift abgedunkelt)
+  const dot = (c: string) => (dark ? c : brighten(c));
   return {
     bg,
     surface: v("--surface"),
@@ -75,9 +78,10 @@ function readTheme(): Theme {
     line: v("--line"),
     focus: v("--focus"),
     onSolid: v("--on-solid"),
-    course: Object.fromEntries(COLORS.map((c) => [c, { solid: v(`--c-${c}`), soft: v(`--c-${c}-soft`), ink: v(`--c-${c}-ink`) }])) as Theme["course"],
+    gray: dark ? v("--muted") : brighten(v("--muted"), 0.16, 0),
+    course: Object.fromEntries(COLORS.map((c) => [c, { solid: dot(v(`--c-${c}`)), soft: v(`--c-${c}-soft`), ink: v(`--c-${c}-ink`) }])) as Theme["course"],
     font: getComputedStyle(document.body).fontFamily,
-    dark: 0.299 * r + 0.587 * g + 0.114 * b < 128,
+    dark,
   };
 }
 
@@ -222,9 +226,11 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
     scene?.setFocus({ selected: sel?.id ?? null, hover: hoverRow, hits: search?.heat ?? null, timeCut: time });
   }, [scene, sel, hoverRow, search, time]);
 
+  // Kurs-Filter links (236 px) und Legende oder Seitenleiste rechts halten die Kamera frei
+  const keyShown = prefs.colorBy !== "course" && prefs.keyOpen;
   useEffect(() => {
-    scene?.setInsets(panelOpen ? PANEL + 24 : 0);
-  }, [scene, panelOpen]);
+    scene?.setInsets(252, panelOpen ? PANEL + 24 : keyShown ? 240 : 0);
+  }, [scene, panelOpen, keyShown]);
 
   // Kurz nach dem Tippen: Kamera zu den Treffern (nicht bei jedem Buchstaben)
   const hitKey = search && !search.loading ? [...search.heat.keys()].sort().join("|") : "";
@@ -364,7 +370,7 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
         />
 
         {/* Oben links: immer die Kurse, zugleich Filter */}
-        <CourseFilter all={all} prefs={prefs} only={only} setOnly={setOnly} />
+        <CourseFilter all={all} prefs={prefs} only={only} setOnly={setOnly} theme={theme} />
 
         {/* Oben rechts: was die Farben bedeuten (ausfahrbar), nicht bei Farbe nach Kurs */}
         {theme && prefs.colorBy !== "course" && model.stats.files > 0 && (
@@ -725,7 +731,20 @@ function FilterButton({ prefs, hasPast, active, model }: { prefs: GraphPrefs; ha
  * Oben links, immer: die Kurse als Filter. Klick blendet ein/aus, „Only“ (beim Überfahren) zeigt nur diesen Kurs.
  * Von der Kursseite kommt man mit einem Kurs (only); ein Klick auf einen anderen macht daraus normale Filter.
  */
-function CourseFilter({ all, prefs, only, setOnly }: { all: Course[]; prefs: GraphPrefs; only: string | null; setOnly: (id: string | null) => void }) {
+function CourseFilter({
+  all,
+  prefs,
+  only,
+  setOnly,
+  theme,
+}: {
+  all: Course[];
+  prefs: GraphPrefs;
+  only: string | null;
+  setOnly: (id: string | null) => void;
+  theme: Theme | null;
+}) {
+  const colorOfCourse = (c: Course) => (theme ? theme.course[c.color!].solid : tone(c.color!));
   const shown = all.filter((c) => prefs.earlier || c.semester !== "past" || c.id === only);
   if (!shown.length) return null;
   const isOn = (id: string) => (only ? id === only : !prefs.hiddenCourses.includes(id));
@@ -766,7 +785,7 @@ function CourseFilter({ all, prefs, only, setOnly }: { all: Course[]; prefs: Gra
               <span
                 aria-hidden
                 className="size-2 shrink-0 rounded-[3px]"
-                style={on ? { background: tone(c.color!) } : { boxShadow: `inset 0 0 0 1.5px ${tone(c.color!)}` }}
+                style={on ? { background: colorOfCourse(c) } : { boxShadow: `inset 0 0 0 1.5px ${colorOfCourse(c)}` }}
               />
               <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
               <span className="tabular-nums text-muted group-hover:hidden">{files}</span>
@@ -876,7 +895,7 @@ function ColorKey({ prefs, theme, courses, model, right }: { prefs: GraphPrefs; 
                 <span>Week {maxWeek}</span>
               </span>
               <span className="flex items-center gap-1.5 text-muted">
-                <span aria-hidden className="size-2 rounded-full" style={{ background: theme.muted }} /> Course info
+                <span aria-hidden className="size-2 rounded-full" style={{ background: theme.gray }} /> Course info
               </span>
               <span className="flex items-center gap-1.5 text-muted">
                 <span aria-hidden className="size-2 rounded-full" style={{ background: theme.course.rose.solid }} /> Exam prep

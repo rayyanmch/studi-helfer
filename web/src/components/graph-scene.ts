@@ -19,6 +19,7 @@ export interface Theme {
   line: string;
   focus: string;
   onSolid: string;
+  gray: string; // Punkte ohne Farbe (Kursinfo, Video, Daten)
   course: Record<CourseColor, { solid: string; soft: string; ink: string }>;
   font: string;
   dark: boolean;
@@ -69,6 +70,39 @@ function rgb(c: string): [number, number, number] {
   return [128, 128, 128];
 }
 
+/**
+ * Farbe im Ton anheben (heller und etwas kräftiger, nicht pastellig). Im Hellmodus sind die Kursfarben der App
+ * absichtlich dunkel (weiße Schrift auf voller Kursfarbe); als Punkte im Graph wirkten sie matt.
+ */
+export function brighten(c: string, dl = 0.12, ds = 0.1): string {
+  const [r, g, b] = rgb(c).map((x) => x / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  let l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+  }
+  l = Math.min(0.64, l + dl);
+  s = s > 0.05 ? Math.min(0.78, s + ds) : s;
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const ch = (t: number) => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  const hex = (x: number) => Math.round(x * 255).toString(16).padStart(2, "0");
+  return s === 0 ? `#${hex(l)}${hex(l)}${hex(l)}` : `#${hex(ch(h + 1 / 3))}${hex(ch(h))}${hex(ch(h - 1 / 3))}`;
+}
+
 function mix(a: string, b: string, t: number) {
   const x = rgb(a);
   const y = rgb(b);
@@ -84,7 +118,7 @@ export function weekColor(theme: Theme, n: number) {
 
 export function typeColor(theme: Theme, type: DocType | undefined) {
   const tone = type ? TYPE_TONE[type] : "gray";
-  return tone && tone !== "gray" ? theme.course[tone as CourseColor].solid : theme.muted;
+  return tone && tone !== "gray" ? theme.course[tone as CourseColor].solid : (theme.gray ?? theme.muted);
 }
 
 // ------------------------------------------------------------------ Größen
@@ -130,6 +164,7 @@ export class GraphScene {
   private h = 0;
   private dpr = 1;
   private insetRight = 0;
+  private insetLeft = 0;
   private frame = 0;
   private hovered: GNode | null = null;
   private pointers = new Map<number, { x: number; y: number }>();
@@ -193,9 +228,12 @@ export class GraphScene {
     this.request();
   }
 
-  /** Platz rechts, den eine Seitenleiste verdeckt (für „Fit“ und Zentrieren). */
-  setInsets(right: number) {
+  /** Platz links/rechts, den Leisten über der Fläche verdecken (Kurs-Filter, Legende, Seitenleiste): für „Fit“ und Zentrieren. */
+  setInsets(left: number, right: number) {
+    const changed = left !== this.insetLeft || right !== this.insetRight;
+    this.insetLeft = left;
     this.insetRight = right;
+    if (changed && this.autoFit) this.request();
   }
 
   /** Neues Modell: Positionen gleicher Knoten bleiben, neue starten bei ihrem Kurs bzw. ihrer Woche.
@@ -263,11 +301,11 @@ export class GraphScene {
     if (!n || n.x == null || n.y == null) return;
     const [sx, sy] = this.toScreen(n.x, n.y);
     const visibleW = this.w - this.insetRight;
-    const inside = sx > 80 && sx < visibleW - 80 && sy > 80 && sy < this.h - 80;
+    const inside = sx > this.insetLeft + 60 && sx < visibleW - 80 && sy > 80 && sy < this.h - 80;
     if (inside && !force && this.cam.k >= 0.8) return;
     this.autoFit = false;
     const k = Math.max(this.cam.k, n.kind === "file" ? 1.4 : 1);
-    this.moveCam({ x: n.x + this.insetRight / 2 / k, y: n.y, k }, this.style.reduced ? 0 : 450);
+    this.moveCam({ x: n.x + (this.insetRight - this.insetLeft) / 2 / k, y: n.y, k }, this.style.reduced ? 0 : 450);
   }
 
   resize() {
@@ -369,10 +407,10 @@ export class GraphScene {
       x1 = Math.max(x1, n.x! + r);
       y1 = Math.max(y1, n.y! + r);
     }
-    const availW = Math.max(200, this.w - this.insetRight - (only ? 360 : 80)); // Platz für Beschriftungen
+    const availW = Math.max(200, this.w - this.insetRight - this.insetLeft - (only ? 360 : 60)); // Platz für Beschriftungen
     const availH = Math.max(200, this.h - 150); // oben Kopf, unten Legende/Zeitleiste
     const k = clamp(Math.min(availW / (x1 - x0), availH / (y1 - y0)), 0.2, 1.6);
-    return { x: (x0 + x1) / 2 + this.insetRight / 2 / k, y: (y0 + y1) / 2 + 12 / k, k };
+    return { x: (x0 + x1) / 2 + (this.insetRight - this.insetLeft) / 2 / k, y: (y0 + y1) / 2 + 12 / k, k };
   }
 
   private moveCam(to: Cam, dur: number) {
@@ -578,7 +616,7 @@ export class GraphScene {
       case "type":
         return typeColor(t, n.type);
       case "week":
-        return n.weekN != null ? weekColor(t, n.weekN) : n.type === "exam" ? t.course.rose.solid : t.muted;
+        return n.weekN != null ? weekColor(t, n.weekN) : n.type === "exam" ? t.course.rose.solid : (t.gray ?? t.muted);
       case "age": {
         const days = (this.style.now - n.time) / 86_400_000;
         return mix(c.solid, c.soft, clamp(days / 100, 0, 1) * 0.82);
