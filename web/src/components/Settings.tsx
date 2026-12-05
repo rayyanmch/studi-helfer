@@ -207,7 +207,8 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
               <Row label="Ordo account" hint="If you use one, we count how many devices were active each day. Only totals, no history per device." />
             )}
             <Row label="Mensa" hint="The menu is public. The app sends nothing about you." />
-            <Row label="Weather" hint="Comes from Open-Meteo for your university’s location. Nothing about you is sent." />
+            <Row label="Weather" hint="Comes from the German Weather Service (DWD) through Bright Sky, for your university’s location. Nothing about you is sent." />
+            <Row label="Map" hint="The campus map and the places are built into Ordo and work offline. Nothing is loaded from a map server." />
             {mailAvailable() && (
               <Row label="Mail and classes" hint={`To spot cancelled or moved classes, your mails are checked with simple rules on this ${device}. Nothing is sent to an AI.`} />
             )}
@@ -220,15 +221,15 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
             )}
           </Section>
 
-          {/* Pflicht-Quellenangaben (OpenStreetMap: ODbL, Open-Meteo: CC BY 4.0) und Open-Source-Bausteine */}
+          {/* Pflicht-Quellenangaben (OpenStreetMap: ODbL, Deutscher Wetterdienst: CC BY 4.0) und Open-Source-Bausteine */}
           <Section title="Acknowledgements">
             <Row
               label="Data"
-              hint="Map data © OpenStreetMap contributors (ODbL). Weather data by Open-Meteo.com (CC BY 4.0). Mensa menus from the Kölner Studierendenwerk."
+              hint="Map data © OpenStreetMap contributors (ODbL), map tiles by Protomaps. Weather data: Deutscher Wetterdienst (CC BY 4.0), via Bright Sky, simplified by Ordo. Mensa menus from the Kölner Studierendenwerk."
             />
             <Row
               label="Open-source software"
-              hint={`Ordo is built with ${isIos() ? "Capacitor, Python (PSF License), PFERD, aiohttp, requests, urllib3, Beautiful Soup, pypdf, rich, Pygments, keyring, certifi" : "Electron, Python (PSF License), PFERD, requests, Beautiful Soup, pypdf, Mermaid, pdf.js"}, React, Next.js, Lucide, KaTeX and the Instrument Sans font. Thanks to everyone who makes them.`}
+              hint={`Ordo is built with ${isIos() ? "Capacitor, Python (PSF License), PFERD, aiohttp, requests, urllib3, Beautiful Soup, pypdf, rich, Pygments, keyring, certifi" : "Electron, Python (PSF License), PFERD, requests, Beautiful Soup, pypdf, Mermaid, pdf.js"}, React, Next.js, MapLibre, PMTiles, Lucide, KaTeX and the fonts Instrument Sans and Noto Sans. Thanks to everyone who makes them.`}
             />
           </Section>
         </div>

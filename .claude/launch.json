@@ -13,6 +13,20 @@
       "port": 3000
     },
     {
+      "name": "web-prod",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "start",
+        "--prefix",
+        "web",
+        "--",
+        "-p",
+        "3100"
+      ],
+      "port": 3100
+    },
+    {
       "name": "site",
       "runtimeExecutable": "npm",
       "runtimeArgs": [

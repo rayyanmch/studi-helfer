@@ -42,7 +42,7 @@ export default function Page() {
         </li>
         <li>
           Für einzelne Funktionen verbindet sich die App direkt mit den unten genannten Diensten, etwa für den
-          Speiseplan, das Wetter und die Karte.
+          Speiseplan und das Wetter. Karte und Lernorte sind in die App eingebaut.
         </li>
       </ul>
 
@@ -131,18 +131,19 @@ export default function Page() {
         </p>
       </Service>
 
-      <Service name="Wetter: Open-Meteo" host="api.open-meteo.com">
+      <Service name="Wetter: Bright Sky (Daten des Deutschen Wetterdienstes)" host="api.brightsky.dev">
         <p>
-          Zweck: Wettervorhersage für Köln. Übertragen werden die festen Koordinaten der Universität, nicht dein
+          Zweck: Wettervorhersage für Köln aus den offenen Daten des Deutschen Wetterdienstes (DWD). Bright Sky wird in
+          Deutschland betrieben. Übertragen werden die festen Koordinaten der Universität und die Tage, nicht dein
           Standort.
         </p>
       </Service>
 
-      <Service name="Karte und Orte: OpenStreetMap" host="tile.openstreetmap.org, overpass-api.de, overpass.kumi.systems">
+      <Service name="Karte und Orte: in die App eingebaut">
         <p>
-          Zweck: Karte und Lernorte (Bibliotheken, Mensen) rund um die Uni. Die Kartenbilder kommen von der
-          OpenStreetMap Foundation, die Ortsdaten von Overpass-Servern. Übertragen werden der Kartenausschnitt bzw. das
-          Gebiet um die Uni. Ordo fragt deinen Standort nicht ab.
+          Karte und Lernorte (Bibliotheken, Mensen) rund um die Uni stammen aus OpenStreetMap und werden mit der App
+          ausgeliefert. Beim Anzeigen der Karte wird nichts von einem Kartenserver geladen, und Ordo fragt deinen
+          Standort nicht ab.
         </p>
       </Service>
 
@@ -395,9 +396,8 @@ export default function Page() {
         die Daten deines Kontos in unserem Auftrag (Abschnitt 2.4), ebenso die Update-Abfrage und, wenn du zustimmst,
         die Nutzungsstatistik (Abschnitte 2.5 bis 2.7). Die in den Abschnitten 2 und 3 genannten
         Anbieter erhalten Daten direkt von deinem Gerät, wenn du die jeweilige Funktion nutzt. Einige von ihnen sitzen
-        außerhalb der EU, etwa im Vereinigten Königreich (OpenStreetMap Foundation) oder in den USA (GitHub, Google,
-        Anthropic). Für das Vereinigte Königreich gibt es einen Angemessenheitsbeschluss der EU-Kommission; für die USA
-        gilt ein solcher Beschluss nur für Unternehmen, die nach dem EU-US Data Privacy Framework zertifiziert sind.
+        außerhalb der EU, etwa in den USA (GitHub, Google, Anthropic). Für die USA gilt ein Angemessenheitsbeschluss der
+        EU-Kommission nur für Unternehmen, die nach dem EU-US Data Privacy Framework zertifiziert sind.
       </p>
 
       <h2>5. Deine Rechte</h2>

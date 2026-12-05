@@ -20,7 +20,6 @@ const unimail = require("./lib/unimail");
 const graphIndex = require("./lib/graph");
 const mailtools = require("./lib/mailtools");
 const vpn = require("./lib/vpn");
-const places = require("./lib/places");
 const study = require("./lib/study");
 const syncFiles = require("./lib/sync-files");
 const secureStore = require("./lib/secure-store");
@@ -444,8 +443,6 @@ graph.register(handle);
 mailtools.register(handle, packaged); // Newsletter abbestellen, Anhang in den Kursordner
 // Uni-VPN-Assistent (lib/vpn.js)
 vpn.register(handle, packaged);
-// Study places: Orte aus OpenStreetMap (lib/places.js)
-places.register(handle);
 // Lernbereich: Zusammenfassungen, Lernzettel, Karteikarten über Claude Code (lib/study.js)
 study.register(handle, { packaged, windows: () => windows, dialog, BrowserWindow, shell });
 // Abgleich zwischen Geräten: Datendateien und Lernzettel-PDFs für window.studi.sync (lib/sync-files.js, docs/sync.md)

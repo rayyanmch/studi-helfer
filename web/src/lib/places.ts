@@ -21,14 +21,7 @@ export interface Place {
 }
 
 import koelnSnapshot from "./places-koeln.json";
-import { getDesktop } from "./desktop";
-
-declare module "./desktop" {
-  interface StudiDesktop {
-    /** fehlt in älteren Fassungen der App */
-    places?: { fetch(query: string): Promise<{ ok: true; data: { elements?: unknown[] } } | { ok: false; message: string }> };
-  }
-}
+export { haversine, RADIUS } from "./places-osm";
 
 export interface UniSpot {
   id: string;
@@ -39,120 +32,22 @@ export interface UniSpot {
 
 /** Unis, deren Lage die App kennt. Neue Uni = eine Zeile. */
 export const UNI: UniSpot = { id: "koeln", name: "University of Cologne", lat: 50.9283, lon: 6.9285 };
-export const RADIUS = 1500;
+/** Mitgelieferte Orte je Uni (scripts/refresh-places.mjs). Die App fragt Overpass nicht selbst: Der öffentliche Dienst
+ *  ist für kommerzielle Apps nicht gedacht (Grenze gilt für alle Nutzer zusammen), und Bibliotheken/Mensen ändern sich
+ *  selten. Neue Uni = eigener Stand wie places-koeln.json. */
+const SNAPSHOTS: Record<string, Place[]> = { koeln: koelnSnapshot as Place[] };
 
-const CACHE_KEY = "studi.places.v2";
-const CACHE_DAYS = 7;
-
-export function haversine(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const R = 6371000;
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const dLat = rad(bLat - aLat);
-  const dLon = rad(bLon - aLon);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
-interface OsmElement {
-  type: string;
-  id: number;
-  lat?: number;
-  lon?: number;
-  center?: { lat: number; lon: number };
-  tags?: Record<string, string>;
-}
-
-function toPlace(e: OsmElement, uni: UniSpot): Place | null {
-  const t = e.tags ?? {};
-  const lat = e.lat ?? e.center?.lat;
-  const lon = e.lon ?? e.center?.lon;
-  const name = t.name?.trim();
-  if (!name || lat === undefined || lon === undefined) return null;
-  const isMensa = t.amenity === "canteen" || (t.amenity === "restaurant" && /mensa/i.test(name));
-  const kind: PlaceKind | null = t.amenity === "library" ? "library" : isMensa ? "canteen" : null;
-  if (!kind) return null;
-  const meters = Math.round(haversine(uni.lat, uni.lon, lat, lon));
-  const street = [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ");
-  return {
-    id: `${e.type}/${e.id}`,
-    kind,
-    name,
-    lat,
-    lon,
-    hours: t.opening_hours ?? null,
-    wifi: t.internet_access === "wlan" || t.internet_access === "yes" ? true : t.internet_access === "no" ? false : null,
-    outlets: t.power_supply === "yes" || t.power_supply === "outlets" ? true : t.power_supply === "no" ? false : null,
-    website: t.website ?? t["contact:website"] ?? null,
-    address: street || null,
-    meters,
-    walkMin: Math.max(1, Math.round(meters / 80)),
-  };
-}
-
-const ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
-
-/** Sofort verfügbarer Stand: zwischengespeicherte Liste, sonst die mitgelieferte (nur für Köln). */
+/** Sofort verfügbarer Stand. */
 export function startPlaces(uni: UniSpot = UNI): Place[] {
-  try {
-    const raw = window.localStorage.getItem(CACHE_KEY);
-    if (raw) {
-      const c = JSON.parse(raw) as { uni: string; places: Place[] };
-      if (c.uni === uni.id && c.places.length) return c.places;
-    }
-  } catch {
-    // egal
-  }
-  return uni.id === UNI.id ? (koelnSnapshot as Place[]) : [];
+  return SNAPSHOTS[uni.id] ?? [];
 }
 
-/** Lädt die Orte (7 Tage zwischengespeichert, bei Fehler gilt der letzte Stand). */
+/** Orte der Uni (gleiche Form wie früher mit Abruf, damit Places unverändert bleibt). */
 export async function loadPlaces(uni: UniSpot = UNI): Promise<{ places: Place[]; error: string | null; stale: boolean }> {
-  let cached: { at: number; uni: string; places: Place[] } | null = null;
-  try {
-    const raw = window.localStorage.getItem(CACHE_KEY);
-    if (raw) cached = JSON.parse(raw);
-  } catch {
-    cached = null;
-  }
-  if (cached && cached.uni === uni.id && Date.now() - cached.at < CACHE_DAYS * 86_400_000) return { places: cached.places, error: null, stale: false };
-
-  const around = `around:${RADIUS},${uni.lat},${uni.lon}`;
-  const query = `[out:json][timeout:25];(nwr(${around})[amenity=library];nwr(${around})[amenity=canteen];nwr(${around})[amenity=restaurant][name~"Mensa",i];);out center tags 400;`;
-  const parse = (data: { elements?: unknown[] }) => ((data.elements ?? []) as OsmElement[]).map((e) => toPlace(e, uni)).filter((p): p is Place => p !== null);
-  let places: Place[] | null = null;
-  try {
-    // Mac-App: die App holt es selbst (mit ehrlicher Kennung), im Browser direkt
-    const viaApp = getDesktop()?.places;
-    if (viaApp) {
-      const r = await viaApp.fetch(query);
-      if (r.ok) places = parse(r.data);
-    } else {
-      for (const url of ENDPOINTS) {
-        try {
-          const res = await fetch(`${url}?data=${encodeURIComponent(query)}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
-          if (!res.ok) continue;
-          places = parse((await res.json()) as { elements?: unknown[] });
-          break;
-        } catch {
-          // nächster Server
-        }
-      }
-    }
-  } catch {
-    places = null;
-  }
-  if (places && places.length > 0) {
-    try {
-      window.localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), uni: uni.id, places }));
-    } catch {
-      // egal
-    }
-    return { places, error: null, stale: false };
-  }
-  // Kein Netz oder der Dienst ist überlastet: letzter Stand, sonst die mitgelieferte Liste
-  if (cached && cached.uni === uni.id) return { places: cached.places, error: null, stale: true };
-  if (uni.id === UNI.id) return { places: koelnSnapshot as Place[], error: null, stale: true };
-  return { places: [], error: "Could not load places. Check your internet connection and try again.", stale: false };
+  const places = startPlaces(uni);
+  return places.length
+    ? { places, error: null, stale: false }
+    : { places: [], error: "Places aren’t available for your university yet.", stale: false };
 }
 
 // ------------------------------------------------------------------ Öffnungszeiten (einfacher Teil der OSM-Schreibweise)

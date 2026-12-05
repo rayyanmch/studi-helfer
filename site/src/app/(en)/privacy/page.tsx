@@ -42,8 +42,8 @@ export default function Page() {
           them off at any time. The website sets no cookies.
         </li>
         <li>
-          For some features the app connects directly to the services listed below, for example for the canteen menu,
-          the weather and the map.
+          For some features the app connects directly to the services listed below, for example for the canteen menu
+          and the weather. The map and the places to study are built into the app.
         </li>
       </ul>
 
@@ -132,15 +132,17 @@ export default function Page() {
         </p>
       </Service>
 
-      <Service name="Weather: Open-Meteo" host="api.open-meteo.com">
-        <p>Purpose: the weather forecast for Cologne. What is sent: the fixed coordinates of the university, not your location.</p>
+      <Service name="Weather: Bright Sky (data from Deutscher Wetterdienst)" host="api.brightsky.dev">
+        <p>
+          Purpose: the weather forecast for Cologne, from the open data of the German Weather Service (DWD). Bright Sky
+          is hosted in Germany. What is sent: the fixed coordinates of the university and the dates, not your location.
+        </p>
       </Service>
 
-      <Service name="Map and places: OpenStreetMap" host="tile.openstreetmap.org, overpass-api.de, overpass.kumi.systems">
+      <Service name="Map and places: built into the app">
         <p>
-          Purpose: a map and places to study (libraries, canteens) around the university. Map images come from the
-          OpenStreetMap Foundation, place data from Overpass servers. What is sent: the visible map area or the area
-          around the university. Ordo does not ask for your location.
+          The map and the places to study (libraries, canteens) around the university come from OpenStreetMap and ship
+          with the app. Showing the map loads nothing from a map server, and Ordo does not ask for your location.
         </p>
       </Service>
 
@@ -383,9 +385,8 @@ export default function Page() {
         our behalf (section 2.4), as well as the update check and, if you agree, the usage statistics (sections 2.5 to
         2.7). The providers named in sections 2 and 3 receive data directly from
         your device when you use the feature in question. Some of them are based outside the EU, for example in the
-        United Kingdom (OpenStreetMap Foundation) or in the USA (GitHub, Google, Anthropic). For the United Kingdom
-        there is an adequacy decision by the European Commission; for the USA, such a decision only covers companies
-        certified under the EU-US Data Privacy Framework.
+        USA (GitHub, Google, Anthropic). For the USA, an adequacy decision by the European Commission only covers
+        companies certified under the EU-US Data Privacy Framework.
       </p>
 
       <h2>5. Your rights</h2>
