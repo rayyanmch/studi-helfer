@@ -1,0 +1,12 @@
+{
+ "contentType": "text/html",
+ "request": {
+  "endpoint": "webservice/rest/server.php",
+  "wsfunction": "core_webservice_get_site_info"
+ },
+ "response": {
+  "_raw_bytes": 0,
+  "_text_head": ""
+ },
+ "status": 403
+}

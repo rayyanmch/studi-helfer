@@ -127,8 +127,8 @@ class FixturesTest(unittest.TestCase):
                     if d["modname"] == "assign":
                         a = assigns[d["cmid"]]
                         last = load(f"submission_status_{mc['key']}_{record_fixtures.slug(a['name'])}")["response"].get("lastattempt") or {}
-                        due = int(last.get("extensionduedate") or 0) or int(a["duedate"])
-                        done = any((last.get(k) or {}).get("status") == "submitted" for k in ("submission", "teamsubmission"))
+                        due = check_manifest.effective_due(int(a["duedate"]), last)  # dieselbe Regel wie der Abgleich
+                        done = check_manifest.submission_done(last)
                         if not due:
                             self.assertEqual(d["expected"], "none")
                             continue

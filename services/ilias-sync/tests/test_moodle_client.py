@@ -223,9 +223,9 @@ def transport(status: int) -> FakeResponse:
 
 
 class HardeningTest(unittest.TestCase):
-    def assertCode(self, code: str, fn: Any, *args: Any) -> None:
+    def assertCode(self, code: str, fn: Any, *args: Any, **kwargs: Any) -> None:
         with self.assertRaises(AppError) as cm:
-            fn(*args)
+            fn(*args, **kwargs)
         self.assertEqual(cm.exception.code, code)
 
     def site_with_wwwroot(self, entered: str, wwwroot: str) -> MoodleSite:
@@ -280,30 +280,61 @@ class HardeningTest(unittest.TestCase):
                 mc.site_info()
         self.assertEqual(len(attempts), 1)  # keine weiteren Passwort-Versuche (Kontosperre)
 
-    def test_accessexception_nach_neuanmeldung_ist_verweigert(self) -> None:
-        """Dienst an, Neuanmeldung klappt, Aufruf bleibt verweigert → access_denied (nicht „Sign-in expired“)."""
+    def test_verbotene_funktion_ist_verweigert(self) -> None:
+        """Dienst an, Token gültig (site_info geht), nur eine Funktion verweigert → access_denied, auch bei SSO
+        (sonst hieße es endlos „Sign in again“)."""
         class Denied(FakeSession):
             def post(self, url: str, data: Any = None, json: Any = None, timeout: Any = None,
                      allow_redirects: bool = True) -> FakeResponse:
-                if url.endswith("server.php"):
+                if url.endswith("server.php") and data["wsfunction"] == "core_course_get_contents":
                     return FakeResponse(fixture("scenario_mobile_disabled_site_info"))  # aufgenommene accessexception
-                return super().post(url, data, json, timeout, allow_redirects)  # öffentliche Konfiguration: Dienst an
-        mc = MoodleClient(BASE, MoodleToken("x"), session=Denied(), relogin=lambda: MoodleToken("y"))  # type: ignore[arg-type]
-        self.assertCode("access_denied", mc.site_info)
-        sso = MoodleClient(BASE, MoodleToken("x"), session=Denied())  # type: ignore[arg-type]
-        self.assertCode("token_invalid", sso.site_info)  # SSO ohne Neuanmeldung: Dienst an → Token abgelaufen
+                return super().post(url, data, json, timeout, allow_redirects)
+        relogins: list[int] = []
+
+        def relogin() -> MoodleToken:
+            relogins.append(1)
+            return MoodleToken("<redacted>")
+
+        mc = MoodleClient(BASE, MoodleToken("<redacted>"), session=Denied(), relogin=relogin)  # type: ignore[arg-type]
+        self.assertCode("access_denied", mc.call, "core_course_get_contents", courseid=1)
+        sso = MoodleClient(BASE, MoodleToken("<redacted>"), session=Denied())  # type: ignore[arg-type]
+        self.assertCode("access_denied", sso.call, "core_course_get_contents", courseid=1)
+        self.assertCode("access_denied", sso.call, "core_course_get_contents", courseid=1)  # bleibt so, keine Schleife
+
+    def test_alles_verweigert_ist_abgelaufen(self) -> None:
+        """Dienst an, aber auch site_info verweigert → Token ungültig (auch nach verbrauchter Neuanmeldung)."""
+        class AllDenied(FakeSession):
+            def post(self, url: str, data: Any = None, json: Any = None, timeout: Any = None,
+                     allow_redirects: bool = True) -> FakeResponse:
+                if url.endswith("server.php"):
+                    return FakeResponse(fixture("scenario_mobile_disabled_site_info"))
+                return super().post(url, data, json, timeout, allow_redirects)
+        mc = MoodleClient(BASE, MoodleToken("x"), session=AllDenied(), relogin=lambda: MoodleToken("y"))  # type: ignore[arg-type]
+        self.assertCode("token_invalid", mc.call, "core_course_get_contents", courseid=1)
+        self.assertCode("token_invalid", mc.call, "core_course_get_contents", courseid=1)  # Neuanmeldung verbraucht
+        sso = MoodleClient(BASE, MoodleToken("x"), session=AllDenied())  # type: ignore[arg-type]
+        self.assertCode("token_invalid", sso.site_info)
 
     def test_sso_ohne_neuanmeldung_bei_dienst_aus(self) -> None:
         mc = MoodleClient(BASE, MoodleToken("<redacted>"), session=FakeSession("scenario_mobile_disabled"))  # type: ignore[arg-type]
         self.assertCode("mobile_disabled", mc.site_info)
 
-    def test_codes_die_eine_handlung_verlangen(self) -> None:
+    def test_fehlercode_tabelle_vollstaendig(self) -> None:
+        """Alle bekannten errorcodes (fest hier, nicht aus client._ERRORS gelesen)."""
+        table = {
+            "invalidlogin": "wrong_password", "sitemaintenance": "maintenance", "servicenotavailable": "mobile_disabled",
+            "enablewsdescription": "mobile_disabled", "invalidtoken": "token_invalid", "accessexception": "access_denied",
+            "passwordisexpired": "password_expired", "wsaccessuserexpired": "password_expired",
+            "usernotconfirmed": "account_unconfirmed", "wsaccessuserunconfirmed": "account_unconfirmed",
+            "restoredaccountresetpassword": "password_reset_needed", "wsaccessusersuspended": "account_suspended",
+            "sitepolicynotagreed": "policy_not_accepted", "noguest": "guest_not_allowed",
+            "wsaccessuserdeleted": "wrong_password", "wsaccessusernologin": "wrong_password",
+            "requirecorrectaccess": "access_denied", "irgendwas": "moodle_error",
+        }
+        self.assertEqual(set(table) - {"irgendwas"}, set(client._ERRORS))
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            for errorcode, code in (("passwordisexpired", "password_expired"), ("wsaccessuserexpired", "password_expired"),
-                                    ("usernotconfirmed", "account_unconfirmed"), ("restoredaccountresetpassword", "password_reset_needed"),
-                                    ("wsaccessusersuspended", "account_suspended"), ("sitepolicynotagreed", "policy_not_accepted"),
-                                    ("noguest", "guest_not_allowed"), ("irgendwas", "moodle_error")):
+            for errorcode, code in table.items():
                 with self.subTest(errorcode=errorcode):
                     e = client._error(errorcode, "test")
                     self.assertEqual(e.code, code)
@@ -314,6 +345,45 @@ class HardeningTest(unittest.TestCase):
         site.public_config()
         site.config = dict(site.config, showloginform=0)
         self.assertEqual(site.login_kind(), "sso")
+
+    def test_anmeldung_trotz_veralteter_konfiguration(self) -> None:
+        """Konfiguration sagt „bereit“, token.php meldet den Dienst als aus (aufgenommen) → mobile_disabled."""
+        class Stale(FakeSession):
+            def post(self, url: str, data: Any = None, json: Any = None, timeout: Any = None,
+                     allow_redirects: bool = True) -> FakeResponse:
+                if url.endswith("login/token.php"):
+                    return FakeResponse(fixture("scenario_mobile_disabled_token"))
+                return super().post(url, data, json, timeout, allow_redirects)
+        self.assertCode("mobile_disabled", MoodleSite(BASE, session=Stale()).login_password, "student1", "x")  # type: ignore[arg-type]
+
+    def test_webservices_ganz_aus(self) -> None:
+        """enablewebservices=0: öffentliche Konfiguration meldet den App-Dienst trotzdem an (aufgenommen), token.php
+        sagt enablewsdescription, server.php antwortet 403 ohne Inhalt → beides mobile_disabled."""
+        site = MoodleSite(BASE, session=FakeSession("scenario_webservices_off"))  # type: ignore[arg-type]
+        site.check_ready()  # irreführend „bereit“
+        self.assertCode("mobile_disabled", site.login_password, "student1", "x")
+        mc = MoodleClient(BASE, MoodleToken("<redacted>"), session=FakeSession("scenario_webservices_off"))  # type: ignore[arg-type]
+        self.assertCode("mobile_disabled", mc.site_info)
+
+    def test_client_nur_https(self) -> None:
+        with self.assertRaises(AppError) as cm:
+            MoodleClient("http://moodle.example.org", MoodleToken(DUMMY_TOKEN))
+        self.assertEqual(cm.exception.code, "insecure")
+
+    def test_netzfehler_ohne_token_im_log(self) -> None:
+        import requests
+
+        class Broken(FakeSession):
+            def post(self, url: str, data: Any = None, json: Any = None, timeout: Any = None,
+                     allow_redirects: bool = True) -> FakeResponse:
+                raise requests.ConnectionError(f"Verbindung zu {url} fehlgeschlagen")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            mc = MoodleClient(BASE, MoodleToken(DUMMY_TOKEN), session=Broken())  # type: ignore[arg-type]
+            self.assertCode("unreachable", mc.site_info)
+            self.assertCode("unreachable", MoodleSite(BASE, session=Broken()).login_password, "student1", DUMMY_TOKEN)  # type: ignore[arg-type]
+        self.assertIn("ConnectionError", err.getvalue())
+        self.assertNotIn(DUMMY_TOKEN, err.getvalue())
 
     def test_user_agent_ohne_moodlemobile(self) -> None:
         s = client._session(None)
@@ -334,6 +404,16 @@ class CredentialsTest(unittest.TestCase):
         credentials.delete(url, "student1")  # zweimal ist kein Fehler
         self.assertIsNone(credentials.load_token(url, "student1"))
         self.assertFalse([k for k in tests.KEYRING.items if k[0] == "Studi-Helfer ILIAS"])
+
+    def test_kaputter_eintrag(self) -> None:
+        url = "https://moodle.example.org"
+        tests.KEYRING.items[("Ordo Moodle", credentials.account(url, "s"))] = f"kein json {DUMMY_TOKEN}"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertIsNone(credentials.load_token(url, "s"))
+            self.assertIsNone(credentials.load_password(url, "s"))
+        self.assertNotIn(DUMMY_TOKEN, err.getvalue())
+        credentials.delete(url, "s")
 
     def test_mehrere_seiten_auf_einem_host(self) -> None:
         credentials.save("https://moodle.uni.example/ws2324", "s", MoodleToken("alt"))

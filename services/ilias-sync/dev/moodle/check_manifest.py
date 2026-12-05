@@ -43,6 +43,16 @@ BERLIN = ZoneInfo("Europe/Berlin")
 EXAM = re.compile(r"\b(klausur\w*|prüfung\w*|exam\w*|zwischentest\w*|testat\w*|nachklausur)\b", re.I)
 
 
+def submission_done(lastattempt: dict[str, Any]) -> bool:
+    """Erledigt: eigene Abgabe oder (Gruppenabgabe) die der Gruppe ist „submitted“ (README, „Fristen“)."""
+    return any((lastattempt.get(k) or {}).get("status") == "submitted" for k in ("submission", "teamsubmission"))
+
+
+def effective_due(duedate: int, lastattempt: dict[str, Any]) -> int:
+    """Fälligkeit für den Nutzer: Verlängerung (nur im Abgabestand) vor duedate (Überschreibung schon eingerechnet)."""
+    return int(lastattempt.get("extensionduedate") or 0) or int(duedate or 0)
+
+
 def due_fields(ts: int) -> tuple[str, str]:
     """Abgabezeitpunkt → (date, time) wie deadlines.classify: 00:00 heißt „bis Mitternacht“ am Vortag. ts > 0."""
     dt = datetime.fromtimestamp(ts, BERLIN)
@@ -281,7 +291,7 @@ def main() -> int:
                     continue
                 st = ws("mod_assign_get_submission_status", assignid=a["id"])
                 last = st.get("lastattempt") or {}
-                ext = int(last.get("extensionduedate") or 0)
+                ext = int(last.get("extensionduedate") or 0)  # Rohwert für den Vergleich unten
                 # Rohwerte: Überschreibung ist in duedate eingerechnet, Verlängerung steht nur im Abgabestand
                 check(int(a["duedate"]) == raw.get("overrideduedate", raw["duedate"])
                       and int(a["cutoffdate"]) == raw["cutoffdate"] and ext == raw.get("extensionduedate", 0)
@@ -293,9 +303,8 @@ def main() -> int:
                       and bool(int(a.get("teamsubmission") or 0)) == bool(raw.get("teamsubmission")),
                       f"{mc['key']}: Abgabestand {d['name']!r}: Moodle eigene={own} team={a.get('teamsubmission')} "
                       f"≠ Manifest {raw.get('submissionstatus')}/{raw.get('teamsubmission')}")
-                effective = ext or int(a["duedate"])
-                # erledigt: eigene Abgabe oder (bei Gruppenabgabe) die der Gruppe
-                done = any((last.get(k) or {}).get("status") == "submitted" for k in ("submission", "teamsubmission"))
+                effective = effective_due(int(a["duedate"]), last)
+                done = submission_done(last)
                 if not effective:
                     got_d: Any = "none"
                 else:

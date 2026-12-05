@@ -47,6 +47,19 @@ SECRET_PARAMS = re.compile(r"((?:token|sesskey|privatekey|MoodleSession[A-Za-z0-
 LEFTOVER = re.compile(r"(?:token|sesskey|privatekey|MoodleSession[A-Za-z0-9]*)=(?!<redacted>)|\b[0-9a-f]{32,}\b")
 
 
+def redact(text: str, secrets: set[str]) -> str:
+    """Bekannte Geheimnisse und jedes token=/sesskey=/privatekey=/MoodleSession…= durch <redacted> ersetzen."""
+    for sec in secrets:
+        if sec:
+            text = text.replace(sec, REDACTED)
+    return SECRET_PARAMS.sub(lambda m: m.group(1) + REDACTED, text)
+
+
+def leftover(text: str, secrets: set[str]) -> bool:
+    """Sieht nach dem Ersetzen noch etwas wie ein Geheimnis aus (auch unbekannte: lange Hex-Werte)?"""
+    return any(sec and sec in text for sec in secrets) or bool(LEFTOVER.search(text))
+
+
 def url_ok(url: str, base: str) -> bool:
     """Adressen zeigen aufs Test-Moodle; sonst nur Moodles feste Adressen (download.moodle.org für die App) und
     reservierte Beispiel-Domains aus den Testdaten."""
@@ -220,6 +233,7 @@ def record(manifest_path: Path, out: Path, scenarios: bool = True) -> list[str]:
             scenario("scenario_maintenance_cli", lambda: moodle_sh("cli", "maintenance.php", "--enable"),
                      lambda: moodle_sh("cli", "maintenance.php", "--disable"))
             scenario("scenario_sso_only", lambda: setting("typeoflogin", "2"), lambda: setting("typeoflogin", "1"))
+            scenario("scenario_webservices_off", lambda: setting("webservices", "0"), lambda: setting("webservices", "1"))
         finally:
             signal.signal(signal.SIGTERM, old_term)
         state = json.loads(public_config()[2])[0]["data"]
@@ -229,12 +243,9 @@ def record(manifest_path: Path, out: Path, scenarios: bool = True) -> list[str]:
     # schreiben, vorher Geheimnisse ersetzen und gegenprüfen
     texts: dict[str, str] = {}
     for name, fx in sorted(fixtures.items()):
-        text = json.dumps(fx, ensure_ascii=False, indent=1, sort_keys=True)
-        for sec in secrets:
-            text = text.replace(sec, REDACTED)
-        text = SECRET_PARAMS.sub(lambda m: m.group(1) + REDACTED, text)
+        text = redact(json.dumps(fx, ensure_ascii=False, indent=1, sort_keys=True), secrets)
         # alles, was danach noch wie ein Geheimnis aussieht (auch unbekannte), stoppt die Aufnahme
-        if any(sec in text for sec in secrets) or LEFTOVER.search(text):
+        if leftover(text, secrets):
             raise SystemExit(f"Möglicher Rest eines Geheimnisses in {name}, nichts geschrieben")
         for url in re.findall(r"https?://[^\s\"]+", text):
             if not url_ok(url, base):

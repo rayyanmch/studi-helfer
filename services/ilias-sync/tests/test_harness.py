@@ -91,13 +91,21 @@ class HarnessTest(unittest.TestCase):
     def test_localhost_erlaubt(self) -> None:
         server = socket.socket()
         server.bind(("127.0.0.1", 0))
-        server.listen(1)
+        server.listen(8)  # mit 1 wurde die zweite Verbindung ohne accept() manchmal zurückgesetzt (wackelte)
         port = server.getsockname()[1]
         try:
             socket.create_connection(("127.0.0.1", port), timeout=1).close()
             socket.create_connection(("localhost", port), timeout=1).close()
         finally:
             server.close()
+
+    def test_verschluckte_sperre_laesst_den_lauf_scheitern(self) -> None:
+        """Fängt Code einen gesperrten Zugriff doch ab (except BaseException), endet der Lauf trotzdem mit Exit 1."""
+        code = ("import tests, socket\ntry:\n    socket.getaddrinfo('example.org', 80)\nexcept BaseException:\n    pass\n")
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=str(ROOT),
+                           env=tests.subprocess_env(), timeout=60)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("unerwartete gesperrte Netzzugriffe", r.stderr)
 
     def test_unterprozesse_erben_den_schutz(self) -> None:
         code = ("import os, json, pathlib, keyring; print(json.dumps({'data': os.environ.get('STUDI_DATA_DIR'), "

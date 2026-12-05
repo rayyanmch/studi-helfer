@@ -25,6 +25,7 @@ Bekannte Grenze: Wer ``_socket`` direkt benutzt, umgeht die Sperre (im Helfer ni
 """
 
 import atexit
+import faulthandler
 import json
 import os
 import shutil
@@ -60,6 +61,9 @@ os.environ["STUDI_DATA_DIR"] = str(DATA_DIR)
 os.environ["HOME"] = str(HOME_DIR)
 os.environ["ORDO_DEFAULT_TARGET"] = str(TEST_ROOT / "Uni-default")
 atexit.register(shutil.rmtree, TEST_ROOT, True)
+# Zeitgrenze für den ganzen Lauf: eine Endlosschleife (z. B. in einer Neuanmelde-Logik) endet mit Traceback statt
+# den Lauf ewig hängen zu lassen (der ganze Lauf dauert heute unter einer Minute)
+faulthandler.dump_traceback_later(300, exit=True)
 
 # ------------------------------------------------------------------ 2. Schlüsselbund
 
@@ -121,7 +125,7 @@ def _host_of(address: Any) -> Optional[str]:
     return None
 
 
-_orig = {name: getattr(socket.socket, name) for name in ("connect", "connect_ex", "sendto")}
+_orig = {name: getattr(socket.socket, name) for name in ("connect", "connect_ex", "sendto", "sendmsg")}
 _orig_mod = {name: getattr(socket, name) for name in ("getaddrinfo", "gethostbyname", "gethostbyname_ex", "getnameinfo")}
 
 
@@ -146,6 +150,12 @@ def _connect_ex(self: socket.socket, address: Any) -> Any:
 def _sendto(self: socket.socket, data: Any, *args: Any) -> Any:
     _guard_addr(self, args[-1], "sendto")
     return _orig["sendto"](self, data, *args)
+
+
+def _sendmsg(self: socket.socket, buffers: Any, ancdata: Any = (), flags: int = 0, address: Any = None) -> Any:
+    if address is not None:
+        _guard_addr(self, address, "sendmsg")
+    return _orig["sendmsg"](self, buffers, ancdata, flags, *([address] if address is not None else []))
 
 
 def _name(host: Any) -> Optional[str]:
@@ -177,6 +187,7 @@ def _getnameinfo(sockaddr: Any, flags: int) -> Any:
 socket.socket.connect = _connect  # type: ignore[method-assign]
 socket.socket.connect_ex = _connect_ex  # type: ignore[method-assign]
 socket.socket.sendto = _sendto  # type: ignore[method-assign]
+socket.socket.sendmsg = _sendmsg  # type: ignore[method-assign]
 socket.getaddrinfo = _getaddrinfo  # type: ignore[assignment]
 socket.gethostbyname = _gethostbyname  # type: ignore[assignment]
 socket.gethostbyname_ex = _gethostbyname_ex  # type: ignore[assignment]
@@ -190,6 +201,7 @@ def _fail_on_blocked() -> None:
     if unexpected > 0:
         sys.stderr.write(f"\nTestgerüst: {unexpected} unerwartete gesperrte Netzzugriffe: {BLOCKED}\n")
         sys.stderr.flush()
+        shutil.rmtree(TEST_ROOT, ignore_errors=True)  # os._exit überspringt die übrigen atexit-Handler
         os._exit(1)
 
 

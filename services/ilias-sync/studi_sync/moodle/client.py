@@ -335,8 +335,13 @@ class MoodleClient:
     def close(self) -> None:
         self.session.close()
 
-    def _diagnose(self, errorcode: str, where: str) -> AppError:
-        """`accessexception`/`invalidtoken` ohne (weitere) Neuanmeldung: liegt es an Dienst oder Wartung?"""
+    def _diagnose(self, function: str, errorcode: str, where: str) -> AppError:
+        """`accessexception`/`invalidtoken` ohne (weitere) Neuanmeldung klären:
+        1. Dienst aus oder Wartung (öffentliche Konfiguration) → mobile_disabled / maintenance;
+        2. `invalidtoken` → token_invalid;
+        3. `accessexception`: gilt das Token noch? Probe mit core_webservice_get_site_info (im Dienst immer erlaubt):
+           geht sie, ist nur diese Funktion verboten → access_denied; sonst ist das Token abgelaufen → token_invalid.
+           (Sonst hieße es bei SSO bei jeder verbotenen Funktion „Sign in again“, endlos.)"""
         site = MoodleSite(self.url, session=self.session)
         site.entered = self.url
         try:
@@ -344,11 +349,17 @@ class MoodleClient:
         except AppError as e:
             if e.code in ("mobile_disabled", "maintenance"):
                 return e
-        if errorcode == "invalidtoken" or not self._relogin_used:
-            # Token abgelaufen/widerrufen (bei SSO: nicht still neu holbar)
-            log_detail(where, RuntimeError(f"Moodle errorcode {errorcode}"))
+        log_detail(where, RuntimeError(f"Moodle errorcode {errorcode}"))
+        if errorcode == "invalidtoken" or function == "core_webservice_get_site_info":
             return AppError("token_invalid", MSG_TOKEN_INVALID)
-        return _error(errorcode, where)  # nach erfolgreicher Neuanmeldung immer noch verweigert → access_denied
+        data = {"wstoken": self.token.token, "wsfunction": "core_webservice_get_site_info", **WS_SETTINGS}
+        try:
+            probe = _decode(_post(self.session, f"{self.url}/webservice/rest/server.php", where, data=data), where)
+        except AppError:
+            return AppError("token_invalid", MSG_TOKEN_INVALID)
+        if isinstance(probe, dict) and "userid" in probe and "errorcode" not in probe:
+            return AppError("access_denied", MSG_ACCESS_DENIED)
+        return AppError("token_invalid", MSG_TOKEN_INVALID)
 
     def call(self, function: str, **params: Any) -> Any:
         where = f"moodle-{function}"
@@ -365,7 +376,7 @@ class MoodleClient:
                 self._relogin_used = True  # vor dem Versuch: auch ein fehlgeschlagener zählt (Kontosperre)
                 self.token = self.relogin()
                 continue
-            raise self._diagnose(errorcode, where)
+            raise self._diagnose(function, errorcode, where)
         raise AppError("token_invalid", MSG_TOKEN_INVALID)
 
     def site_info(self) -> dict[str, Any]:

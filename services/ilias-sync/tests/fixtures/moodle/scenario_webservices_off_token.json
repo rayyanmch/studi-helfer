@@ -1,0 +1,16 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "endpoint": "login/token.php",
+  "password": "<redacted>",
+  "username": "student1"
+ },
+ "response": {
+  "debuginfo": null,
+  "error": "Webservices müssen in den 'Zusatzoptionen' aktiviert werden.",
+  "errorcode": "enablewsdescription",
+  "reproductionlink": null,
+  "stacktrace": null
+ },
+ "status": 200
+}
