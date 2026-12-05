@@ -1,0 +1,180 @@
+# Moodle für Ordo
+
+Ordo holt heute alles aus dem ILIAS der Uni Köln (PFERD + eigene Abrufe). Dieser Ordner beschreibt, wie Moodle als zweite Quelle dazukommt: anmelden (Passwort oder SSO), Kurse wählen, Dateien sortiert in `~/Uni`, Fristen in der Woche, auf dem Mac und auf dem iPad.
+
+- **Stand:** in Arbeit, siehe `STATUS.md`. Noch ist kein Moodle-Code eingebaut. Alles kommt hinter einen Schalter, der standardmäßig aus ist.
+- **Wer baut:** der autonome Loop nach `LOOP.md` (eigener Klon `~/ordo-moodle-loop`).
+- **Was gilt für echte Unis:** Geprüft wird gegen ein lokales Test-Moodle. „Geht im Test-Moodle“ heißt nicht „geht an jeder Uni“. Was an echten Seiten öffentlich geprüft wurde, steht unter „Quellen“.
+
+## Architektur
+
+### Grundidee: gleiche Dateien, gleiche JSON-Formen
+
+Alles, was Ordo nach dem Download macht (Module, Themenwochen, Fristen aus Blättern, Stundenplan aus Orga-Folien, Seitenformat, Volltextsuche, Study, iPad), liest nur zwei Dinge:
+
+1. die Dateien unter `<targetDir>/<Kursordner>/…`,
+2. JSON-Dateien im Datenordner (`~/Library/Application Support/Studi-Helfer`, im Test `STUDI_DATA_DIR`).
+
+Der Moodle-Teil ersetzt deshalb nur das, was heute PFERD und die ILIAS-Abrufe tun. Er schreibt dieselben Dateien in denselben Formen. Dann laufen alle Schritte danach ohne Sonderweg.
+
+```text
+Electron (desktop/)          Python-Helfer (services/ilias-sync/studi_sync)       Quelle
+  main.js, lib/backend.js ──▶  __main__.py ── sync.py ──┬─ PFERD (ILIAS) ───────▶ ILIAS Uni Köln
+  (iPad: appapi/, gleich)                               └─ moodle/ (neu) ───────▶ Moodle REST (Dienst moodle_mobile_app)
+            ▲                                │
+            └──── liest ──── Dateien in <targetDir>/<Kursordner>/ + JSON im Datenordner
+```
+
+### Andockpunkte im heutigen Code
+
+Diese Formen muss der Moodle-Teil genau treffen. Stand: `main` am 2026-12-05.
+
+**1. Ergebnis eines Abrufs: Eintrag in `runs.jsonl`**
+
+- Geschrieben am Ende von `_sync_logged()` in `services/ilias-sync/studi_sync/sync.py` (Variable `record`).
+- Felder: `id` (Startzeit in Sekunden als Text), `start`, `end`, `duration`, `trigger` (`auto`/`manual`), `status` (`ok`, `error`, `offline`, `login`, `cancelled`), `attempts`, `exit`, `iliasDown`, `courses`, `initialCourses`, `added`, `changed`, `deleted`, `problems`.
+- `courses` hat je Kurs-Id `{title, status, added, changed, problems, duration?}`. `status` ist `waiting`, `running`, `done`, `error` oder `cancelled` (Klasse `Run` und `_after_pferd()`).
+- `added`, `changed`, `deleted` sind Listen von `{course, path}`. Bei `changed` kommt `previous` dazu: der absolute Pfad der gesicherten alten Fassung.
+- **`path` ist relativ zum Kursordner**, nicht zu `targetDir`. Grund: `recentChanges()` in `desktop/lib/backend.js` baut den Schlüssel `` `${course}\u0000${path}` `` und vergleicht ihn mit `` `${courseId}\u0000${f.rel}` `` aus `listFiles()`. Dort ist `f.rel = path.relative(<Kursordner>, Datei)`, so wie `readdir` den Namen von der Platte liest. Die Unicode-Form (NFC/NFD) muss also gleich sein wie auf der Platte, sonst wird eine neue Datei nie „New“.
+- Kurse in `initialCourses` (und jeder Kurs in seinem ersten Lauf) zählen in `recentChanges()` nicht als neu. Der erste Import füllt also nicht „New“.
+- Kursordner = `<targetDir>/<c.folder>`. `folder` vergibt `saveSetup()` in `desktop/main.js` einmal (Vorschlag aus `folderName(title)`). `applyLayout()` in `backend.js` verschiebt die Ordner danach ins Modul-Layout (`<Modul>/<Teil>`). Fehlt `folder`, rechnen `sync.py`, `listFiles()` und `appapi/files.py` mit `folder_name(title)`, `sheets.py`, `orga.py`, `pdfshape.py` und `textindex.py` dagegen mit dem rohen Titel. Moodle-Kurse brauchen deshalb immer ein `folder`.
+
+**2. Fortschritt: `state.json`**
+
+- `Run.state()` in `sync.py` schreibt laufend `{running, pid, trigger, startedAt, currentCourse, order, courses, initialCourses, etaSeconds, etaAt, …}`. Am Ende schreibt `_sync_logged()` `{running: false, lastEnd, lastStatus}`.
+- Electron beobachtet die Datei, egal wer den Lauf gestartet hat. Die Restzeit (`eta()`) rechnet mit den Kursdauern früherer Läufe (`course_history()` aus `runs.jsonl`). Der Moodle-Abruf setzt deshalb `start_course()`/`finish_course()` wie der PFERD-Weg.
+
+**3. Kursliste: `list_courses()` in `ilias.py`**
+
+- Je Kurs `{id, kind, refId, title, semester, parent, suggested}`. `semester` ist `current`, `past` oder `unknown`; `suggested` nur für Kurse (`kind == "crs"`) im aktuellen Semester, und wenn es keinen aktuellen Kurs gibt, auch für `unknown`; `parent` nur bei Gruppen. Sortierung: aktuell, unbekannt, vergangen, dann Titel.
+- `listCourses()` in `main.js` reicht die Liste durch und baut daraus Module für die Einrichtung (`buildModules`).
+- **Vorschlag Moodle:** `id = "mdl-<Moodle-Kurs-Id>"`, `refId = "<Moodle-Kurs-Id>"`, `kind = "crs"`, `parent = null`. `semester` aus Moodles Einteilung (`inprogress` → current, `past` → past, `future` → unknown), nicht nur aus dem Titel. Offen: Bei mehreren Moodle-Seiten gleichzeitig reicht `mdl-<Id>` nicht (gleiche Ids auf zwei Seiten). Das wird in M3 entschieden, bevor die Konfiguration mehrere Quellen bekommt.
+
+**4. Fristen: `deadlines.json` und Geschwister**
+
+- Form (`refresh()` in `deadlines.py`): `{id, courseId, title, date, time, kind, category, source, start, url, location}`.
+  - `date`: Tag als `YYYY-MM-DD` in Europe/Berlin.
+  - `time`: `"by HH:MM"` bei Abgaben, `"HH:MM"` bei Sitzungen, `"all day"`. „Bis Mitternacht“ (00:00 am Folgetag) wird `"by midnight"` am Vortag (`classify()`).
+  - `kind`: `abgabe`, `klausur` oder `termin`. Klausur-Erkennung mit der Regel `EXAM` in `deadlines.py`.
+  - `id`: `deadline_id(courseId, title, date)`; dieselbe Regel hat `deadlineId()` in `web/src/lib/desktop.ts`.
+- Datei: `{updatedAt, deadlines: [...]}`.
+- **Vorschlag Moodle:** eigene Datei `moodle-deadlines.json` in derselben Form. `refresh()` in `deadlines.py` überschreibt `deadlines.json` komplett, eine gemeinsame Datei würde sich gegenseitig löschen.
+- Zusammengeführt wird in `getDeadlines()` in `backend.js` (Liste `sources`: ILIAS-Kalender, Blätter, weitere Kalender, KI, Uni-Termine; danach Stundenplan), im Python-Port genauso in `get_deadlines()` in `studi_sync/appapi/deadlines.py`. Die erste Quelle gewinnt. Ein späterer Eintrag fällt weg bei gleicher Id, bei gleichem Titel im selben Modul am selben Tag, oder bei gleicher Art (nicht `termin`) im selben Modul am selben Tag, **außer** er hat `category: "exercise"`.
+- **Vorschlag Moodle:** Die Moodle-Datei kommt direkt hinter den ILIAS-Kalender, vor die Blätter, Abgaben mit `category: "exercise"`. Dann verdrängt die Moodle-Abgabe die Frist, die `sheets.py` aus dem geladenen Blatt liest, und bekommt deren `file` („Open the sheet“, nur bei passender Nummer). Hinter den Blättern stünde sie doppelt da.
+- Damit die Oberfläche neu lädt, gehört die Datei auch in die beobachteten Listen: `stamp` in `desktop/main.js` (um Z. 482) und `_DEADLINE_FILES` in `studi_sync/appapi/__init__.py`.
+- Abgehakt: `deadlines-done.json` (Ids, von Hand gesetzt). „Abgegeben in Moodle → erledigt“ darf diese Liste nicht überschreiben (Weg wird in M2 festgelegt).
+
+**5. Was ohne Zutun mitläuft, sobald die Dateien da sind**
+
+`sheets.py` (Fristen aus Blättern), `orga.py` (Stundenplan, Klausurtermine, ECTS), `pdfshape.py`, `textindex.py`, Module (`desktop/lib/modules.js`), Wochen (`web/src/lib/weeks.ts`), Study. Sie lesen `config.json` (`courses`, `targetDir`) und die Dateien. Voraussetzung: Der Moodle-Kurs steht in `config.json` unter `courses` mit `selected: true` und `folder`. (`calendars.py` gehört nicht dazu: Es liest nur `cfg.calendars` und lädt die Kalender-Abos aus dem Netz, läuft aber unabhängig von der Quelle weiter.)
+
+### Was heute ILIAS voraussetzt
+
+Die Liste steht in `LOOP.md` unter „Bekannte ILIAS-Annahmen“ und wird in M3 abgearbeitet. Am wichtigsten:
+
+- `saveSetup()` in `main.js` und `save_setup()` in `appapi/files.py` verwerfen jede Id außer `^(crs|grp)-\d+$`. Ein `mdl-`-Kurs verschwindet beim Speichern der Einrichtung.
+- `write_pferd_config()` schreibt jeden ausgewählten Kurs als PFERD-Crawler (ILIAS-Adresse fest in `common.py`: `BASE_URL`, `CLIENT_ID`, Schlüsselbund-Dienst `KEYCHAIN_SERVICE = "Studi-Helfer ILIAS"`).
+- `_sync_logged()` meldet sich bei Status ok/error immer bei ILIAS an (Kalender, Lernmodule), beim ersten Import schon vorab. Fehler dabei verschluckt `except Exception`.
+- `listFiles()` in `backend.js` baut für jedes Modul `iliasUrl` auf `www.ilias.uni-koeln.de`.
+- Texte: „from ILIAS“, „Your ILIAS sign-in expired“, Fehlertexte in `common.py`.
+
+Bei der Prüfung von Runde 1 zusätzlich gefunden (auch in `LOOP.md` ergänzt):
+
+- **Netz-Prüfung nur gegen ILIAS:** `wait_for_network()` in `sync.py` prüft `ILIAS_HOST:443`. Ist ILIAS nicht erreichbar, endet der Lauf als `offline` („Can't reach ILIAS“) und lädt nichts, auch für reine Moodle-Nutzer.
+- **Wartende Kurse werden Fehler:** `_after_pferd()` setzt jeden Kurs, der noch `waiting` ist, auf `error`. `Run` enthält alle ausgewählten Kurse. Läuft PFERD vor dem Moodle-Teil, stünden die Moodle-Kurse danach als fehlgeschlagen da.
+- **Abbrechen auf dem Mac:** `on_term` in `_sync()` wirft `Cancelled`, wenn gerade kein PFERD-Prozess läuft. Gefangen wird das nur in der Abruf-Schleife und in der Zufallsverzögerung. Ein Moodle-Download außerhalb davon hinterließe keinen `runs.jsonl`-Eintrag und `state.json` bliebe auf `running: true`.
+- **Morgen-Mitteilung:** `deadline_digest()` in `sync.py` (bei geschlossener App) liest nur `deadlines.json` und `sheet-deadlines.json`.
+- **iPad:** Die Kursliste holt `fetch_ilias_courses()` in `appapi/files.py` mit eigener ILIAS-Anmeldung; `iliasUrl` steht dort ebenfalls fest (`appapi/files.py`, Modul-Liste).
+- **Gleichnamige Kurse:** `buildModules()` in `desktop/lib/modules.js` trennt gleichnamige Kurse nur nach dem Semester im Titel. Zwei Moodle-Kurse „Mathematik I“ (vergangen und laufend, ohne Semester im Titel) würden ein Modul und bekämen denselben Ordner `<Modul>/Lecture` (`desiredFolders`/`applyLayout` in `backend.js`).
+
+### Moodle-Schnittstelle
+
+Ordo spricht die Schnittstelle der offiziellen Moodle-App: Dienst `moodle_mobile_app` (`MOODLE_OFFICIAL_MOBILE_SERVICE`), REST über `webservice/rest/server.php`. Alle Funktionen unten sind in Moodle 4.5 diesem Dienst zugeordnet (Fundstelle: `services.php` der Komponente).
+
+Jeder Aufruf schickt `moodlewsrestformat=json` (sonst XML, `webservice/rest/locallib.php`), `moodlewssettingfilter=true` (Standard ist `false`, dann kommen `multilang`-Namen roh) und `moodlewssettingfileurl=true` (Standard ist schon `true`, wir schicken es trotzdem ausdrücklich). `fileurl` schreibt nur `@@PLUGINFILE@@`-Links in formatierten Texten um (`lib/external/classes/util.php`); die `fileurl` der Dateien in `core_course_get_contents` zeigt immer auf `webservice/pluginfile.php` (`course/externallib.php`). Standardwerte: `webservice/lib.php` (`$externalsettings`).
+
+| Zweck | Funktion | Fundstelle (Moodle 4.5) |
+|---|---|---|
+| Öffentliche Konfiguration, ohne Anmeldung | `tool_mobile_get_public_config` | `admin/tool/mobile/db/services.php` (`ajax`, `loginrequired => false`) |
+| Konto, Version, privater Zugangsschlüssel | `core_webservice_get_site_info` | `lib/db/services.php` |
+| Kurse (laufend/vergangen/künftig) | `core_course_get_enrolled_courses_by_timeline_classification` | `lib/db/services.php` |
+| Kurse (alle eingeschriebenen) | `core_enrol_get_users_courses` | `lib/db/services.php` |
+| Inhalte eines Kurses | `core_course_get_contents` | `lib/db/services.php` |
+| Aufgaben mit Fristen | `mod_assign_get_assignments` | `mod/assign/db/services.php` |
+| Abgabestand | `mod_assign_get_submission_status` | `mod/assign/db/services.php` |
+| Tests mit Schließdatum | `mod_quiz_get_quizzes_by_courses` | `mod/quiz/db/services.php` |
+| Kurs-Termine | `core_calendar_get_calendar_events` | `lib/db/services.php` |
+| Zeitleiste (lässt Eingereichtes weg) | `core_calendar_get_action_events_by_timesort` | `lib/db/services.php` |
+| Nur Änderungen (Backlog) | `core_course_get_updates_since`, `core_course_check_updates` | `lib/db/services.php` |
+| Ankündigungen (Backlog) | `mod_forum_get_forums_by_courses`, `mod_forum_get_forum_discussions` | `mod/forum/db/services.php` |
+
+Öffentliche Konfiguration: POST `lib/ajax/service-nologin.php?info=tool_mobile_get_public_config` mit `[{"index":0,"methodname":"tool_mobile_get_public_config","args":{}}]`. Wichtig sind `enablemobilewebservice`, `typeoflogin` (Konstanten in `admin/tool/mobile/classes/api.php`: 1 = in der App, 2 = Browser, 3 = eingebetteter Browser; ohne Einstellung 1), `launchurl`, `identityproviders`, Seitenname.
+
+### Anmeldung
+
+**Passwort** (`typeoflogin = 1`): `login/token.php?service=moodle_mobile_app` mit Benutzername und Passwort im POST-Körper. Geht nur, wenn die Seite Passwort-Anmeldung erlaubt, nicht bei reinem SSO.
+
+**SSO** (`typeoflogin = 2/3`), Ablauf aus `admin/tool/mobile/launch.php`:
+
+1. Ordo öffnet `admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=<zufall>&urlscheme=moodlemobile` in einem eigenen Fenster. Wer nicht angemeldet ist, landet erst auf der Anmeldeseite der Uni und kommt danach zurück.
+2. Moodle rechnet `siteid = md5(wwwroot + passport)` und schickt `moodlemobile://token=<base64(siteid:::token[:::privatetoken])>`.
+3. `privatetoken` kommt nur bei HTTPS und nur für Nicht-Admins dazu (`is_https() and !$siteadmin`), und nur wenn der Nutzer gerade angemeldet wurde oder das Token neu ist (`$SESSION->justloggedin`, `timecreated`). Mit schon angemeldeter Sitzung und altem Token fehlt es also auch an echten Seiten. Im Test-Moodle ohne HTTPS fehlt es immer: „nicht geprüft“.
+4. Das Schema ersetzt Moodle durch `forcedurlscheme`, wenn gesetzt. Standardwert ist `moodlemobile` (`admin/tool/mobile/settings.php`).
+5. Umleitung: per `Location`-Header, außer nach der Bestätigungsseite (`confirmed`) oder bei iOS-User-Agent. Dann klickt JavaScript einen Link. Electron muss also `will-redirect` **und** `will-navigate` abfangen. Auf dem iPad: `ASWebAuthenticationSession`.
+6. Ordo prüft `siteid` gegen den eigenen `passport`, gibt das Token per stdin an den Helfer, der es in den Schlüsselbund legt. Gerechnet wird mit Moodles `$CFG->wwwroot`, nicht mit der eingetippten Adresse: Ordo nimmt `wwwroot` aus der öffentlichen Konfiguration (`admin/tool/mobile/classes/api.php`), sonst scheitert die Prüfung schon an einem Schrägstrich am Ende.
+
+Das Schema `moodlemobile://` ist Moodles Vorgabe für alle Apps. Ob eine Uni damit einverstanden ist, dass Ordo es nutzt, gehört zur Erlaubnis-Frage an jede Uni.
+
+**Token:** gilt standardmäßig 12 Wochen (`tokenduration` in `admin/settings/security.php`: `12 * WEEKSECS`). Abgelaufen: Der erste Aufruf liefert `errorcode: "accessexception"` („Access control exception“), Moodle löscht dabei das Token; jeder weitere liefert `errorcode: "invalidtoken"` (`webservice/lib.php`, `webservice_access_exception`). Der Text „token expired“ steht nur in `debuginfo` und kommt nur bei eingeschaltetem Debug. Ordo erkennt den Ablauf also am `errorcode`: bei Passwort-Anmeldung still neu holen, bei SSO Status `login` → „Sign in again“.
+
+**Nie die offizielle App vortäuschen.** Kein User-Agent mit „MoodleMobile“. `tool_mobile_get_autologin_key` und `tool_mobile_get_tokens_for_qr_login` prüfen genau das (`core_useragent::is_moodle_app()` in `admin/tool/mobile/classes/external.php`) und werden deshalb nicht gebaut.
+
+### Datei-Abruf (Plan für M1)
+
+- `core_course_get_contents` liefert Abschnitte → Module → `contents` (Dateien mit `filename`, `filepath`, `filesize`, `fileurl`, `timemodified`). Abschnitt = Ordner, Moodle-Ordner (`filepath`) = Unterordner.
+- **Kein Inhalts-Hash:** neu oder geändert über `timemodified` + `filesize`, gemerkt je Kurs in einer eigenen Datei im Datenordner.
+- Vor dem Überschreiben kommt die alte Fassung nach `versions/`, `changed[].previous` zeigt darauf (wie `pferd_run.py`).
+- Verhalten wie PFERD mit `on_conflict = no-delete`: In Moodle entfernte Dateien bleiben lokal liegen. Lokal gelöschte Dateien lädt PFERD beim nächsten Lauf neu und meldet sie als `Added` (`PFERD/output_dir.py`); der Moodle-Teil macht es genauso.
+- „Geändert“ meldet PFERD nur bei anderem Inhalt (Bytevergleich mit `filecmp`). Ändern sich `timemodified` oder `filesize`, lädt der Moodle-Teil deshalb in eine Temp-Datei und vergleicht die Bytes: gleich → nur den gemerkten Stand aktualisieren, kein `changed`, keine Sicherung.
+- Laden: `fileurl` + `token`, oder `tokenpluginfile.php/<userprivateaccesskey>/…` (Schlüssel aus `core_webservice_get_site_info`, `webservice/externallib.php`; geprüft in `tokenpluginfile.php` per `require_user_key_login`). Beides enthält ein Geheimnis.
+- Abbrechen per Flag (`SyncControl` im selben Prozess, SIGTERM auf dem Mac), 2 Downloads gleichzeitig wie bei PFERD.
+
+### Schalter und Weiche (Plan für M3)
+
+- Schalter zum Entwickeln: `ORDO_MOODLE=1`, später ein Feld in `config.json`. Ohne Schalter und ohne neue Felder verhält sich alles wie heute.
+- `sync.py` trennt die Kurse nach Quelle: ILIAS-Kurse wie bisher über PFERD, Moodle-Kurse über `studi_sync/moodle/`. ILIAS-Anmeldung, ILIAS-Kalender und Lernmodule nur, wenn ILIAS-Kurse dabei sind.
+- Moodle-Module werden nur innerhalb der Moodle-Befehle importiert, nie oben in `__main__.py` oder `sync.py`. Ein Fehler beim Import würde sonst in der fertigen App alle Befehle lahmlegen.
+- Eigener Schlüsselbund-Dienst (Vorschlag `Ordo Moodle`), `Studi-Helfer ILIAS` bleibt unberührt.
+
+### Sicherheit
+
+- Token und Passwort nur im Schlüsselbund, nie in `config.json`, Logs, Fehlertexten, Argumenten oder gespeicherten Adressen. Datei-Adressen werden vor jedem Log gekürzt.
+- Datei- und Abschnittsnamen aus Moodle sind fremde Daten: `..`, `/`, absolute Pfade, `:`, Steuerzeichen, Überlänge und reservierte Namen werden abgefangen; geschrieben wird nur unter dem Kursordner (gegengeprüft mit dem aufgelösten Pfad).
+- Nur HTTPS, außer `localhost` fürs Test-Moodle.
+- SSO-Fenster: eigene Sitzung (Partition), kein Node, nur `moodlemobile://` abfangen, `siteid` prüfen.
+
+## Test-Moodle
+
+Wird in Runde 2 gebaut (Skripte unter `services/ilias-sync/dev/moodle/`). Stand heute:
+
+- Docker über colima (läuft schon für Supabase). Compose v2 per Homebrew (`brew install docker-compose`, eingebunden als `~/.docker/cli-plugins/docker-compose`).
+- Quellen außerhalb des Repos in `~/ordo-moodle-dev/`: `moodle` (Zweig `MOODLE_405_STABLE`, Moodle 4.5.17) und `moodle-docker`.
+- Images geladen: `moodlehq/moodle-php-apache:8.3` (auch arm64) und `postgres:17`.
+- Compose-Projekt `ordo-moodle`, Ports anders als Supabase (dort belegt: 54321–54324, 54327).
+- Aus Moodle und `moodle-docker` (GPL) kommt nichts ins Repo. Die eigenen Skripte rufen die Klone außerhalb auf.
+
+## Moodle-DL: kein Bauteil
+
+Moodle-DL lädt Moodle-Kurse über dieselbe Schnittstelle. Ordo baut es nicht ein:
+
+- Lizenz GPL-3.0: Eingebaut müsste die ganze App unter der GPL stehen, Ordo soll aber als eigene App verkauft werden.
+- Viele Abhängigkeiten (u. a. `yt_dlp`, `sentry_sdk`, `aiodns`) und eine eigene Datenbank für den Stand.
+
+Es taugt als Vergleich (in eigener venv gegen das Test-Moodle) und seine Issues als Katalog echter Moodle-Eigenheiten. Kein Code daraus. (Lizenz laut `NOTIZEN.md`, Abhängigkeiten und eigene Datenbank laut `LOOP.md`, beides vom 2026-12-05; vor einem Vergleichslauf an PyPI nachprüfen.)
+
+## Quellen
+
+- Moodle-Quellcode 4.5.17 (`MOODLE_405_STABLE`, Commit `9bf85a81`, 2026-12-04), geprüft am 2026-12-05. Alle Fundstellen oben beziehen sich darauf. Ab Moodle 5.1 liegt der Code unter `public/`.
+- `moodlehq/moodle-docker`, Commit `f0583ec` (2026-10-19).
+- Öffentliche Abfrage TH Köln (2026-12-05): siehe `NOTIZEN.md` → „Wissen und Stolperfallen“ → „TH Köln geprüft“.
+- Ordo-Code: Stand `main` am 2026-12-05, Fundstellen oben mit Datei und Funktion.

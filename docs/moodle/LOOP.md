@@ -31,7 +31,7 @@ Ordo kann Moodle so gut wie ILIAS: anmelden (Passwort und SSO), Kurse wählen, D
   - Moodle ersetzt das Schema standardmäßig still durch `moodlemobile` (`forcedurlscheme`).
   - Je nach Seite kommt die Umleitung per Location-Header oder per JavaScript. Also `will-redirect` **und** `will-navigate` abfangen, getestet mit frischer und mit schon angemeldeter Sitzung.
   - Auf dem iPad: `ASWebAuthenticationSession`.
-- **Token:** gilt standardmäßig 12 Wochen (`tokenduration`). Eine erneute Anmeldung verlängert es nicht. Danach kommt „Invalid token - token expired“. Ohne HTTPS (Test-Moodle) gibt es kein `privatetoken`: Das ist „nicht geprüft“.
+- **Token:** gilt standardmäßig 12 Wochen (`tokenduration`). Eine erneute Anmeldung verlängert es nicht. Danach kommt einmal `errorcode: "accessexception"` (Moodle löscht dabei das Token), danach `invalidtoken`; der Text „token expired“ steht nur in `debuginfo` (korrigiert in Runde 1, Beleg in README). Ohne HTTPS (Test-Moodle) gibt es kein `privatetoken`: Das ist „nicht geprüft“.
 - **Daten** (am 05.12. im Quellcode von 4.5 geprüft, alle im Dienst `moodle_mobile_app`):
   - **Kurse:** `core_course_get_enrolled_courses_by_timeline_classification` (`inprogress`, `past`, `future`; `offset` gilt vor dem Filtern) oder `core_enrol_get_users_courses` mit `returnusercount=false`.
   - **Inhalte:** `core_course_get_contents`. Abschnitte werden Ordner. Dateien haben `filename`, `filepath`, `filesize`, `fileurl`, `timemodified`. **Kein Inhalts-Hash**: Änderungen über `timemodified` + Größe erkennen.
@@ -67,6 +67,13 @@ Gefunden am 05.12. Jede davon bricht Moodle still, bis sie behoben ist:
 - Mitteilungen sagen „from ILIAS“ und „Your ILIAS sign-in expired“. Fehlertexte in `common.py` nennen ILIAS.
 - `sync()` verlangt `cfg.username`. Der Schlüsselbund-Dienst ist fest `Studi-Helfer ILIAS`.
 - `mobile/parity/node_dump.js` baut `listCourses`/`saveSetup` aus `main.js` nach. Ändert sich `main.js`, muss diese Datei mit.
+- (ergänzt R1) `wait_for_network()` in `sync.py` prüft nur `ILIAS_HOST:443`; ILIAS nicht erreichbar → Lauf `offline`, auch für Moodle.
+- (ergänzt R1) `_after_pferd()` setzt alle noch wartenden Kurse auf `error`, also auch Moodle-Kurse, wenn PFERD zuerst läuft.
+- (ergänzt R1) `on_term` wirft `Cancelled` außerhalb der Abruf-Schleife ungefangen: kein `runs.jsonl`-Eintrag, `state.json` bleibt `running: true`.
+- (ergänzt R1) `deadline_digest()` liest nur `deadlines.json` und `sheet-deadlines.json`.
+- (ergänzt R1) iPad: `fetch_ilias_courses()` und `iliasUrl` in `appapi/files.py` setzen ILIAS voraus.
+- (ergänzt R1) `buildModules()` trennt gleichnamige Kurse nur nach dem Semester im Titel, nicht nach Moodles laufend/vergangen.
+- (ergänzt R1) `sheets.py`, `orga.py`, `pdfshape.py`, `textindex.py` nehmen ohne `folder` den rohen Titel als Ordner.
 
 ## Harte Regeln (nie brechen)
 
