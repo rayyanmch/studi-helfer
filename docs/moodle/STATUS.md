@@ -8,23 +8,33 @@ Noch nicht fertig. Hier steht am Ende die Zusammenfassung für Rayyan und Mika.
 
 ## Aktuelle Runde
 
-- Letzte Runde: 2026-12-05 19:06 (Start)
-- Runde: 0 (Ausgangslage)
-- Ziel: Einrichtung im Klon, Momentaufnahmen, volle Regression als Ausgangslage, Eintrag „In Arbeit“.
-- Abnahme: Ausgangslage unten eingetragen (je Prüfung Ergebnis), Eintrag in NOTIZEN.md gepusht.
-- Testbefehl: volle Regression aus LOOP.md („Werkzeuge und Befehle“).
+- Letzte Runde: 2026-12-05 19:20 (Runde 0 fertig)
+- Runde: 0 (Ausgangslage) → als Nächstes Runde 1
+- Nächster Schritt (Runde 1): `docs/moodle/README.md` (Architektur, Schalter, Quellen). Parallel im Hintergrund: Docker Compose v2 per Homebrew einrichten, `moodle-docker` und Moodle 4.5 nach `~/ordo-moodle-dev/` klonen, Images laden (dauert, deshalb früh anstoßen). Runde 2 ist danach das Test-Moodle-Skript, Runde 3 die erste Prüfrunde.
 
 ## Ausgangslage (Runde 0)
 
 Ergebnis der vollen Regression vor der ersten Änderung. „Grün“ heißt später: keine neuen Rückschritte gegenüber dieser Liste.
 
-- (wird in Runde 0 eingetragen)
+Gemessen am 2026-12-05 im Klon auf `ea56afc` (= `e473f8d` + Notizen), Python 3.15.2 (wie Rayyans venv), Node 24.18.0. Logs im Scratchpad der Sitzung (`regress0/`).
+
+| Prüfung | Ergebnis |
+|---|---|
+| `unittest discover -s tests` | rot, erwartet: `ImportError: Start directory is not importable: 'tests'` (Ordner gibt es noch nicht, kommt mit dem Testgerüst in M0) |
+| `eval/run.py --no-save` (uni-snapshot) | grün: „0 Fehler · 146/146 Fälle bestanden“, 22,4 s |
+| `eval/run-web.mjs --no-save` (uni-snapshot) | grün: „0 Fehler · 42/42 Fälle bestanden“ |
+| `mobile/parity/run.sh` (data-snapshot) | grün: „Paritätstest: 206/206 gleich“, „Abgleich + Study: 257/257 gleich“ |
+| `mobile/parity/session_test.py` | grün: „53/53 bestanden“ |
+| `npm run lint` (web) | grün, keine Warnungen |
+| `npm run build` (web) | grün |
+
+Hinweise: Laufzeit-Warnungen „über 0,5 s“ in `eval/run.py` (orga 0,52 s, sheets 0,86 s) gab es schon vorher, sie zählen nicht als Fehler. Golden-Test für den ILIAS-Abruf gibt es noch nicht (erste Aufgabe in M3).
 
 ## Meilensteine
 
 ### M0 Grundlagen und Test-Moodle
 
-- [ ] Runde 0 erledigt: Einrichtung im Klon, Momentaufnahmen (`uni-snapshot`, `data-snapshot`), Ausgangslage oben eingetragen, Eintrag unter „In Arbeit“ in NOTIZEN.md gepusht.
+- [x] Runde 0 erledigt: Einrichtung im Klon, Momentaufnahmen (`uni-snapshot`, `data-snapshot`), Ausgangslage oben eingetragen, Eintrag unter „In Arbeit“ in NOTIZEN.md gepusht. (Beleg: Rundenprotokoll Runde 0)
 - [ ] `docs/moodle/README.md`: Architektur (Zielbild aus LOOP.md, ausgearbeitet), Test-Moodle aufsetzen, Schalter, Abschnitt „Quellen“.
 - [ ] Test-Moodle 4.5 LTS läuft reproduzierbar per Skript im Repo (`COMPOSE_PROJECT_NAME=ordo-moodle`), Web-Services und Mobile-Dienst an, Zeitzone Europe/Berlin, deutsches Sprachpaket; Testnutzer `student1` holt per `login/token.php` ein Token. Beleg: Aufruf mit gekürztem Token.
 - [ ] Testdaten per eigenem Skript (nur ausgedacht), dazu `manifest.json` mit erwarteten Pfaden, Größen und Fristen:
@@ -93,9 +103,24 @@ Ergebnis der vollen Regression vor der ersten Änderung. „Grün“ heißt spä
 
 Neueste unten. Je Runde ein Eintrag: Datum · Aufgabe · Beleg (Befehl → Ergebnis) · Prüfer-Befunde · nächster Schritt.
 
+- **Runde 0** · 2026-12-05 19:06–19:20 · Ausgangslage.
+  - Sperre `~/ordo-moodle-dev/loop.lock` geschrieben (keine fremde vorhanden). `git status --porcelain` im Klon leer, `git pull` holte `e473f8d` (Graph-Ansicht).
+  - launchd-Prüfsumme Start: `a3461230cfb65eeeb933739fffa1b8563406a8c5`.
+  - Einrichtung: `services/ilias-sync/setup.sh` → „Python-Umgebung bereit (PFERD 3.10.1)“; `npm ci` in `web/` und `desktop/` → exit 0.
+  - Momentaufnahmen: `cp -cR ~/Uni ~/ordo-moodle-dev/uni-snapshot` (469 MB als APFS-Klon); Datenordner per `rsync` nach `~/ordo-moodle-dev/data-snapshot` (42 MB), in `config.json` `targetDir` → uni-snapshot, `schedule.enabled = false`, `notifications = false`; absolute `~/Uni`-Pfade in `orga-events.json`, `pdf-shapes.json`, `sheet-deadlines.json`, `pferd.cfg` auf die Momentaufnahme umgeschrieben (danach `grep -c /Users/rayyan/Uni` → 0 Treffer).
+  - Volle Regression → Tabelle unter „Ausgangslage“.
+  - Eintrag „In Arbeit“: Commit `ea56afc`, gepusht.
+  - `caffeinate -is` gestartet, PID im Scratchpad (`caffeinate.pid`).
+  - Docker: colima läuft (4 CPU, 8 GiB, ~5,6 GB frei, Disk 40 GiB, ~8 GB belegt), dort nur Supabase (`*_studi-helfer`, Ports 54321/54322). `docker compose` fehlt („unknown command“), `docker-compose` auch.
+  - Kein Code geändert, deshalb kein Prüfer. Nächster Schritt: siehe „Aktuelle Runde“.
+
 ## Entscheidungen
 
 Vom Loop selbst getroffen, mit Grund. Rayyan kann jede davon kippen.
+
+- 2026-12-05 (R0): **Sitzung lief in Rayyans Ordner an, gearbeitet wird trotzdem nur im Klon.** Die Loop-Sitzung wurde in `~/Desktop/Projekt/studi-helfer` gestartet statt in `~/ordo-moodle-loop`. Alle Befehle laufen mit absoluten Pfaden im Klon; in Rayyans Ordner ändert der Loop nichts (der Sync-Hook dort holt nur die gepushten Commits). Grund: Regel 1 schützt Rayyans Ordner, nicht den Startort der Sitzung.
+- 2026-12-05 (R0): **Datenkopie strenger als vorgeschrieben.** Zusätzlich zu den Ausschlüssen aus LOOP.md fehlen in `data-snapshot` auch `account.bin` (Ordo-Konto), `google-client.json` (Google-Zugang), `DevToolsActivePort`, `app.pid`, GPU-Caches, `Local State`, `debug/`. Grund: Geheimnisse bzw. Zustand der laufenden App, der Paritätstest braucht sie nicht (206/206 grün ohne sie).
+- 2026-12-05 (R0): **Python 3.15 für die venv** (wie Rayyans venv und `setup.sh`), obwohl Actions mit 3.13 baut. Ein 3.13 gibt es auf dem Mac nicht. Vorschlag für das Testgerüst: ein Test prüft die Moodle-Module mit `ast.parse(..., feature_version=(3, 13))` (nur Syntax, keine Garantie für Bibliotheksfunktionen).
 
 ## Fragen an Rayyan
 
@@ -104,6 +129,20 @@ Nur, was wirklich Menschen klären müssen (echte Konten, Erlaubnis der Uni, Des
 ## Ideen-Backlog
 
 Bewertet nach Nutzen für Erstis (hoch/mittel/niedrig) und Aufwand (S/M/L). Startliste in LOOP.md unter „Kreative Optionen“.
+
+Erste Einschätzung (R0, noch ohne Prüfung an Doku/Code):
+
+- Abgegeben → erledigt, „Feedback available“ · Nutzen hoch · S (Teil von M2)
+- Wochenformat-Abschnitte als sichere Themenwochen für `weeks.ts` · hoch · M
+- Umfrage Hochschul-Moodles → `unis.json` + Uni-Auswahl im Login · hoch · M (steht schon in M6)
+- Ankündigungen im Nachrichtenforum mit den Regeln aus `event-mail.ts` · mittel · M
+- Schnellerer Abruf über `core_course_get_updates_since` / `check_updates` · mittel · M
+- Bücher/Textseiten als PDF über den Lernmodul-Druck · mittel · M
+- Moodle-Kalender-Export für `calendars.py` · niedrig (Fristen kommen schon aus M2) · S
+- Abschluss-Status für den Progress-Tab · niedrig · M
+- Moodle-DL als Vergleich in eigener venv · mittel (findet Lücken im Abruf) · S
+- Zweite Moodle-Version im Test (4.1 LTS oder 5.x) · mittel · M
+- Echter SAML-Login im Test (SimpleSAMLphp + `auth_saml2`) · mittel · L
 
 ## Abgelehnte Prüfer-Befunde
 
