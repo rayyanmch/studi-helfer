@@ -8,11 +8,11 @@ Noch nicht fertig. Hier steht am Ende die Zusammenfassung für Rayyan und Mika.
 
 ## Aktuelle Runde
 
-- Letzte Runde: – (noch nicht gestartet)
-- Runde: –
-- Ziel: –
-- Abnahme: –
-- Testbefehl: –
+- Letzte Runde: 2026-12-05 19:06 (Start)
+- Runde: 0 (Ausgangslage)
+- Ziel: Einrichtung im Klon, Momentaufnahmen, volle Regression als Ausgangslage, Eintrag „In Arbeit“.
+- Abnahme: Ausgangslage unten eingetragen (je Prüfung Ergebnis), Eintrag in NOTIZEN.md gepusht.
+- Testbefehl: volle Regression aus LOOP.md („Werkzeuge und Befehle“).
 
 ## Ausgangslage (Runde 0)
 

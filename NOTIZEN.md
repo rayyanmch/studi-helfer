@@ -7,6 +7,7 @@ Gemeinsames Gedächtnis für alle KI-Agenten und Menschen im Projekt. Wird über
 
 Wer gerade woran arbeitet (Person, Aufgabe, betroffene Dateien). Eintragen beim Start, löschen wenn fertig.
 
+- Rayyans Agent, **Loop Moodle** (autonom, eigener Klon `~/ordo-moodle-loop`, Anweisung `docs/moodle/LOOP.md`, Stand `docs/moodle/STATUS.md`), läuft bis spätestens 2026-12-08. Dateien: `docs/moodle/`, neu `services/ilias-sync/studi_sync/moodle/`, `services/ilias-sync/tests/`, `services/ilias-sync/dev/moodle/`; später kleine Weichen (hinter Schalter, standardmäßig aus) in `sync.py`, `__main__.py`, `desktop/main.js`, `desktop/lib/backend.js`, `studi_sync/appapi/`, `mobile/parity/node_dump.js`. Bitte dort vorher kurz hier melden.
 
 
 
