@@ -26,6 +26,7 @@ export interface GraphPrefs {
   sizeBy: SizeBy;
   links: LinkMode;
   terms: boolean; // gemeinsame Begriffe als Knoten
+  glow: boolean; // weicher Schein um die Punkte
   labels: LabelMode;
   hiddenCourses: string[];
   hiddenTypes: DocType[];
@@ -34,10 +35,11 @@ export interface GraphPrefs {
 }
 
 export const DEFAULT_PREFS: GraphPrefs = {
-  colorBy: "course",
+  colorBy: "type",
   sizeBy: "pages",
-  links: "strong",
+  links: "more",
   terms: true,
+  glow: true,
   labels: "auto",
   hiddenCourses: [],
   hiddenTypes: [],

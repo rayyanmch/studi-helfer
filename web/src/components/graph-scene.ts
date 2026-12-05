@@ -28,6 +28,7 @@ export interface SceneStyle {
   colorBy: ColorBy;
   sizeBy: SizeBy;
   labels: LabelMode;
+  glow: boolean;
   reduced: boolean;
   now: number;
 }
@@ -119,7 +120,7 @@ export class GraphScene {
   private model: GraphModel | null = null;
   private sim: Simulation<GNode, GLink> | null = null;
   private theme: Theme | null = null;
-  private style: SceneStyle = { colorBy: "course", sizeBy: "pages", labels: "auto", reduced: false, now: Date.now() };
+  private style: SceneStyle = { colorBy: "type", sizeBy: "pages", labels: "auto", glow: true, reduced: false, now: Date.now() };
   private focus: SceneFocus = { selected: null, hover: null, hits: null, timeCut: null };
   private vis = new Map<string, Vis>();
   private cam: Cam = { x: 0, y: 0, k: 1 };
@@ -135,6 +136,7 @@ export class GraphScene {
   private drag: { node: GNode | null; sx: number; sy: number; cam: Cam; moved: boolean; pinch?: { d: number; k: number } } | null = null;
   private lastClick: { id: string; t: number } | null = null;
   private widths = new Map<string, number>();
+  private glows = new Map<string, HTMLCanvasElement>(); // weicher Schein je Farbe, einmal vorgezeichnet
   private ro: ResizeObserver;
   private destroyed = false;
 
@@ -172,6 +174,7 @@ export class GraphScene {
   setTheme(theme: Theme) {
     this.theme = theme;
     this.widths.clear();
+    this.glows.clear();
     this.request();
   }
 
@@ -547,6 +550,25 @@ export class GraphScene {
     return w;
   }
 
+  /** Runder, weicher Schein in einer Farbe (128 px, Mitte kräftig, Rand durchsichtig). Als Bild gecacht: billig zu zeichnen. */
+  private glowOf(color: string): HTMLCanvasElement {
+    let c = this.glows.get(color);
+    if (c) return c;
+    c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d")!;
+    const [r, gr, b] = rgb(color);
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, `rgba(${r},${gr},${b},0.85)`);
+    grad.addColorStop(0.28, `rgba(${r},${gr},${b},0.42)`);
+    grad.addColorStop(0.6, `rgba(${r},${gr},${b},0.12)`);
+    grad.addColorStop(1, `rgba(${r},${gr},${b},0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    this.glows.set(color, c);
+    return c;
+  }
+
   private fill(n: GNode, t: Theme): string {
     const c = t.course[n.color ?? "blue"];
     if (n.kind !== "file") return c.solid;
@@ -658,6 +680,16 @@ export class GraphScene {
         a *= lit ? 0.7 : 0.22;
         dash = [2, 3];
       }
+      if (lit && this.style.glow) {
+        ctx.globalAlpha = a * 0.18;
+        ctx.strokeStyle = l.kind === "solution" || l.kind === "tree" ? t.course[s.color ?? "blue"].solid : color;
+        ctx.lineWidth = 5 / k;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y!);
+        ctx.lineTo(e.x, e.y!);
+        ctx.stroke();
+      }
       ctx.globalAlpha = a;
       ctx.strokeStyle = color;
       ctx.lineWidth = (lit ? width + 0.4 : width) / k;
@@ -668,6 +700,40 @@ export class GraphScene {
       ctx.stroke();
     }
     ctx.setLineDash([]);
+
+    // Schein: im Dunkeln addiert (Gruppen leuchten stärker), im Hellen ein zarter farbiger Hof.
+    // Stärker bei Kursen, Hervorgehobenem und Treffern; Punkte, die gerade erscheinen, blitzen kurz auf.
+    if (this.style.glow) {
+      ctx.globalCompositeOperation = t.dark ? "lighter" : "source-over";
+      const base = t.dark ? 1 : 0.55;
+      for (const n of model.nodes) {
+        if (n.x == null || n.kind === "term") continue;
+        const a = alpha(n);
+        const sc = scale(n);
+        if (a < 0.05 || sc < 0.01) continue;
+        if (n.kind === "week" && !n.current) continue;
+        const r = Math.max(radius(n, this.style.sizeBy), 1.3 / k) * sc;
+        const lit = focus?.has(n.id) && focus.size < 60;
+        const flash = this.style.reduced ? 0 : (1 - sc) * 1.6; // erscheint gerade
+        let strength = n.kind === "course" ? 0.6 : n.kind === "week" ? 0.38 : n.isNew ? 0.4 : 0.3;
+        if (lit) strength *= 1.9;
+        if (this.hovered?.id === n.id || this.focus.selected === n.id || this.focus.hover === n.id) strength = Math.max(strength, 0.75);
+        const size = r * (n.kind === "course" ? 2.9 : 3.5) + 2 / k;
+        ctx.globalAlpha = Math.min(1, (strength + flash) * base * a);
+        ctx.drawImage(this.glowOf(this.fill(n, t)), n.x - size, n.y! - size, size * 2, size * 2);
+      }
+      if (hits) {
+        for (const [id, heat] of hits) {
+          const n = model.byId.get(id);
+          if (!n || n.x == null || n.kind === "term") continue;
+          const r = Math.max(radius(n, this.style.sizeBy), 1.3 / k);
+          const size = r * (3.4 + heat * 1.8) + 4 / k;
+          ctx.globalAlpha = Math.min(1, (0.35 + heat * 0.45) * base * alpha(n) * scale(n));
+          ctx.drawImage(this.glowOf(t.focus), n.x - size, n.y! - size, size * 2, size * 2);
+        }
+      }
+      ctx.globalCompositeOperation = "source-over";
+    }
 
     // Knoten: Dateien, Wochen, Kurse (Begriffe als Etiketten in Bildschirmgröße weiter unten)
     const order: GNode["kind"][] = ["file", "week", "course"];
@@ -760,8 +826,9 @@ export class GraphScene {
       dots.push([sx - r, sy - r, sx + r, sy + r, n.id]);
     }
     let self = "";
-    const free = (x: number, y: number, w: number, h: number) => {
+    const free = (x: number, y: number, w: number, h: number, overDots = false) => {
       for (const [a, b, c, d] of placed) if (x < c && x + w > a && y < d && y + h > b) return false;
+      if (overDots) return true;
       for (const [a, b, c, d, id] of dots) if (id !== self && x < c && x + w > a && y < d && y + h > b) return false;
       return true;
     };
@@ -812,7 +879,8 @@ export class GraphScene {
         const w = this.textWidth(n.label, 500, 11) + 16;
         const x = sx - w / 2;
         const y = sy - 10;
-        if (!free(x, y, w, 20) && !lit) continue;
+        // Begriffe sind selbst Knoten: sie dürfen über Punkten liegen, nur nicht über anderen Beschriftungen
+        if (!free(x, y, w, 20, true) && !lit) continue;
         placed.push([x, y, x + w, y + 20]);
         ctx.globalAlpha = a;
         ctx.beginPath();

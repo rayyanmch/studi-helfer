@@ -215,8 +215,8 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
   }, [scene, model, courseKey]);
 
   useEffect(() => {
-    scene?.setStyle({ colorBy: prefs.colorBy, sizeBy: prefs.sizeBy, labels: prefs.labels, reduced: reducedMotion(), now: Date.now() });
-  }, [scene, prefs.colorBy, prefs.sizeBy, prefs.labels]);
+    scene?.setStyle({ colorBy: prefs.colorBy, sizeBy: prefs.sizeBy, labels: prefs.labels, glow: prefs.glow, reduced: reducedMotion(), now: Date.now() });
+  }, [scene, prefs.colorBy, prefs.sizeBy, prefs.labels, prefs.glow]);
 
   useEffect(() => {
     scene?.setFocus({ selected: sel?.id ?? null, hover: hoverRow, hits: search?.heat ?? null, timeCut: time });
@@ -664,10 +664,20 @@ function DisplayButton({ prefs }: { prefs: GraphPrefs }) {
             ]}
           />
           <div className="mt-3 border-t border-line pt-2">
+            <Toggle label="Glow" on={prefs.glow} onChange={(glow) => setGraphPrefs({ glow })} />
             <Toggle label="Shared terms between courses" on={prefs.terms} onChange={(terms) => setGraphPrefs({ terms })} />
           </div>
           <button
-            onClick={() => setGraphPrefs({ colorBy: DEFAULT_PREFS.colorBy, sizeBy: DEFAULT_PREFS.sizeBy, links: DEFAULT_PREFS.links, labels: DEFAULT_PREFS.labels, terms: DEFAULT_PREFS.terms })}
+            onClick={() =>
+              setGraphPrefs({
+                colorBy: DEFAULT_PREFS.colorBy,
+                sizeBy: DEFAULT_PREFS.sizeBy,
+                links: DEFAULT_PREFS.links,
+                labels: DEFAULT_PREFS.labels,
+                terms: DEFAULT_PREFS.terms,
+                glow: DEFAULT_PREFS.glow,
+              })
+            }
             className="mt-2 text-[12px] font-semibold text-muted hover:text-text"
           >
             Back to default
