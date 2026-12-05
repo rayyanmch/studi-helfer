@@ -5,6 +5,7 @@
 #   bash moodle.sh setup     Quellcode holen (falls nötig), starten, installieren, einrichten, Token prüfen
 #   bash moodle.sh up        nur starten (nach einem Neustart des Macs)
 #   bash moodle.sh check     Token für student1 holen und gekürzt zeigen
+#   bash moodle.sh testdata  Ordo-Testkurse neu anlegen, Manifest nach $ORDO_MOODLE_DEV/testdata/manifest.json
 #   bash moodle.sh status    Container und Moodle-Version
 #   bash moodle.sh down      stoppen (Daten bleiben)
 #   bash moodle.sh reset     stoppen und Daten des Test-Moodles löschen (nur Volumes von ordo-moodle)
@@ -164,15 +165,29 @@ status() {
   fi
 }
 
+testdata() {
+  local out="$DEV/testdata" tmp
+  mkdir -p "$out"
+  tmp=$(mktemp "$out/manifest.XXXX")
+  if ! run_php "$HERE/php/testdata.php" > "$tmp"; then
+    rm -f "$tmp"; echo "Testdaten fehlgeschlagen" >&2; exit 1
+  fi
+  python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print("Testdaten:", ", ".join("%s (%d Dateien)" % (c["key"], len(c["files"])) for c in m["courses"]))' "$tmp" \
+    || { echo "Manifest ist kein JSON (siehe $tmp)" >&2; exit 1; }
+  mv "$tmp" "$out/manifest.json"
+  echo "Manifest: $out/manifest.json"
+}
+
 cmd="${1:-}"
 [ $# -gt 0 ] && shift
 case "$cmd" in
   setup) need_tools; fetch_source; up; install; configure; check ;;
   up) need_tools; fetch_source; up ;;
   check) check ;;
+  testdata) need_tools; testdata ;;
   status) need_tools; status ;;
   down) need_tools; compose down ;;
   reset) need_tools; compose down -v ;;
   php) need_tools; run_php "$@" ;;
-  *) sed -n '2,14p' "$0"; exit 1 ;;
+  *) sed -n '2,15p' "$0"; exit 1 ;;
 esac

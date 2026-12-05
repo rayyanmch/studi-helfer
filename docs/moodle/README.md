@@ -139,6 +139,48 @@ Das Schema `moodlemobile://` ist Moodles Vorgabe für alle Apps. Ob eine Uni dam
 - Laden: `fileurl` + `token`, oder `tokenpluginfile.php/<userprivateaccesskey>/…` (Schlüssel aus `core_webservice_get_site_info`, `webservice/externallib.php`; geprüft in `tokenpluginfile.php` per `require_user_key_login`). Beides enthält ein Geheimnis.
 - Abbrechen per Flag (`SyncControl` im selben Prozess, SIGTERM auf dem Mac), 2 Downloads gleichzeitig wie bei PFERD.
 
+### Pfade auf dem Mac
+
+Festgelegt in Runde 4 (nach Prüfung verschärft). `services/ilias-sync/dev/moodle/php/testdata.php` rechnet danach die erwarteten Pfade ins Manifest, `check_manifest.py` rechnet sie unabhängig in Python aus den Daten der Schnittstelle nach. Der Moodle-Abruf in Ordo (M1) muss genau diese Pfade erzeugen.
+
+**Aufbau** (relativ zum Kursordner `<targetDir>/<folder>`, getrennt mit `/`):
+
+- Datei aus einer „Datei“-Aktivität (`resource`): `<Abschnitt>/<filepath>/<filename>`.
+- Datei aus einem „Verzeichnis“ (`folder`): `<Abschnitt>/<Name der Aktivität>/<filepath>/<filename>`.
+- `filepath` („/Lösungen/Alt/“) wird an `/` in einzelne Ordner geteilt.
+- Abschnitt = `name` aus `core_course_get_contents`. Moodle formatiert ihn immer mit `format_string` (über `get_section_name`, `course/externallib.php`), unabhängig von `moodlewssettingfilter`; Aktivitätsnamen nur mit `moodlewssettingfilter=true`. Mehrsprachige Namen sind nur aufgelöst, wenn die Seite den Filter „Mehrsprachiger Inhalt“ auch für Namen eingeschaltet hat (`filterall`, in Moodle standardmäßig aus). Im Wochenformat ist der Name ein Datumsbereich in Sprache und Zeitzone des Kontos („12. Oktober - 18. Oktober“), unbenannte Abschnitte im Themenformat heißen alle „Neuer Abschnitt“ (`format_topics`). Keine Nummer davor.
+
+**Jeder Teil** geht durch dieselbe Regel:
+
+1. Nur Abschnitts- und Aktivitätsnamen: HTML-Entities auflösen wie Pythons `html.unescape` (HTML5; Moodle liefert „Märkte &amp; Preise“). `filepath` und `filename` kommen roh.
+2. Unicode NFC (Moodle speichert Dateinamen so, wie sie hochgeladen wurden, also auch zerlegt als NFD; `backend.js` vergleicht Pfade als Text).
+3. Alle Zeichen der Unicode-Kategorien Cc und Cf entfernen: Steuerzeichen, unsichtbare Zeichen (U+200B), Richtungszeichen (U+202E lässt Moodle in Dateinamen durch; „Blatt‮fdp.command“ sähe sonst im Finder wie eine PDF aus).
+4. Jede Folge aus `/`, `\`, `:` durch „ - “ ersetzen.
+5. Folgen von Zeichen der Kategorie Z (Leerzeichen aller Art, Zeilen-/Absatztrenner) durch ein Leerzeichen ersetzen.
+6. Leerzeichen und Punkte am Anfang und Ende entfernen (damit gibt es kein `.`, `..` und keine versteckten Dateien).
+7. Höchstens 120 Unicode-Codepunkte. Beim Dateinamen (letzter Teil) bleibt die Endung erhalten (Punkt + 1–16 ASCII-Buchstaben/-Ziffern), gekürzt wird der Rest und danach wieder wie in Schritt 6 gesäubert.
+8. Leer → „Untitled“.
+
+**Eindeutig** (APFS unterscheidet weder Groß/Klein noch NFC/NFD; ohne diese Regel überschriebe „notizen.pdf“ die „Notizen.pdf“ und würde nie „New“):
+
+- Verglichen wird nach voller Unicode-Faltung (`str.casefold`, PHP `MB_CASE_FOLD`).
+- Pfade werden je Kurs in der Reihenfolge (Aktivitäts-Id, `filepath`, `filename`; Byte-Vergleich) vergeben, die erste Datei behält ihren Namen.
+- Kollidiert ein Pfad (gleich wie eine schon vergebene Datei oder ein schon benutzter Ordner, oder ein Ordner im Pfad ist schon eine Datei), bekommt der **erste** kollidierende Teil einen Zusatz und es wird neu geprüft: „ (<Aktivitäts-Id>)“, bei Dateinamen vor der Endung; kommt die Kollision aus derselben Aktivität (z. B. „Notizen.pdf“ und „notizen.pdf“ im selben Verzeichnis), „ (2)“, „ (3)“ ….
+- Aktivitäts-Ids ändern sich beim Verschieben nicht, neue Aktivitäten haben höhere Ids. Schon geladene Dateien behalten ihren Namen. Gleichnamige Abschnitte teilen sich einen Ordner; nur gleiche Dateien darin bekommen einen Zusatz.
+
+Beispiele aus den Testdaten: „Woche 3: Kosten / Leistung“ → `Woche 3 - Kosten - Leistung`; Abschnitt „../../Ausbruch“ mit Verzeichnis „../Ordner“ → `- .. - Ausbruch/- Ordner/Datei.pdf`; zweite `Folien.pdf` in einem weiteren „Neuer Abschnitt“ → `Neuer Abschnitt/Folien (<Id>).pdf`.
+
+**Offen für M1:**
+
+- Ordnernamen je Abschnitt merken (Abschnitts-Id → Ordner, wie `folder` je Kurs in `config.json`). Sonst bekommt ein Kurs neue Ordner und lädt alles neu, sobald sich Sprache oder Zeitzone des Kontos, das Startdatum (Wochenformat), das Sprachpaket oder der Name eines Abschnitts ändern; die alten Ordner blieben liegen.
+- Unterabschnitte (`mod_subsection`, in 4.5 standardmäßig aus) kommen in `core_course_get_contents` flach als eigene Abschnitte.
+- Gesamtlänge: macOS erlaubt 1024 Byte für den ganzen Pfad. Drei Teile aus je 120 CJK-Zeichen reichen dafür schon (vom Prüfer auf APFS gemessen).
+
+Moodle-Eigenheiten, die beim Bauen der Testdaten auffielen:
+
+- Moodle entfernt `&`, `<`, `>`, `"`, `` ` ``, `|`, `'`, `:`, `\`, `/` und Steuerzeichen aus Dateinamen (`PARAM_FILE`, `clean_param_value_file()` in `lib/classes/param.php`); „Angebot & Nachfrage.pdf“ heißt danach „Angebot  Nachfrage.pdf“. In Abschnitts- und Aktivitätsnamen bleiben sie erhalten.
+- Im Wochenformat setzt Moodle das Kursende standardmäßig selbst auf Start + Anzahl der Abschnitte (`automaticenddate`). Ein Wochenkurs mit wenigen Abschnitten gilt deshalb früh als „vergangen“ (`past`), obwohl das Semester läuft. Für Ordos Semester-Einteilung heißt das: `past` aus Moodle allein ist kein sicherer Beleg.
+
 ### Schalter und Weiche (Plan für M3)
 
 - Schalter zum Entwickeln: `ORDO_MOODLE=1`, später ein Feld in `config.json`. Ohne Schalter und ohne neue Felder verhält sich alles wie heute.
@@ -161,6 +203,10 @@ Ein lokales Moodle 4.5 LTS zum Entwickeln und Testen, nur auf `http://localhost:
 bash services/ilias-sync/dev/moodle/moodle.sh setup
 ```
 
+Testdaten (nur ausgedacht): `bash services/ilias-sync/dev/moodle/moodle.sh testdata` löscht frühere Ordo-Testkurse (der Kurzname-Anfang `ordo-` ist dafür reserviert), legt sie neu an und schreibt `~/ordo-moodle-dev/testdata/manifest.json` (je Datei die Rohdaten aus Moodle, Aktivitäts- und Abschnitts-Id und der erwartete Pfad). `python3 -I services/ilias-sync/dev/moodle/check_manifest.py` gleicht das Manifest streng mit der Schnittstelle ab (Kurse je Einteilung und Titel; Dateien als Liste mit Anzahl; Pfade unabhängig in Python nachgerechnet; Sicherheit und Eindeutigkeit jedes Pfads; ob alle gewollten Grenzfälle da sind).
+
+Heute (Teil 1): vier Kurse (laufend im Wochenformat mit mehrsprachigem Titel und 18 Abschnitten, laufend im Themenformat, vergangen, künftig), 23 Dateien. Grenzfälle: gleiche Dateinamen in zwei Abschnitten und zweimal im selben Abschnitt, zwei unbenannte Abschnitte („Neuer Abschnitt“), Unterordner, Umlaute, NFD-Dateiname, `&`, `/`, `..`, HTML-Tag im Abschnittsnamen, mehrsprachiger Abschnitts- und Verzeichnisname, Groß/Klein-Varianten im selben Verzeichnis, ein Name über 120 Zeichen, U+202E im Dateinamen, ein Abschnitt nur aus U+200B, eine Datei mit 15 MB, eine Orga-Folie und ein Übungsblatt mit Abgabetermin im Text. Daten relativ zum Tag des Laufs, damit laufend/vergangen/künftig stimmt. Teil 2 (Aufgaben, Tests, Termine, Forum, versteckte Inhalte) folgt.
+
 `setup` holt bei Bedarf den Moodle-Quellcode (Tag `v4.5.17`) nach `~/ordo-moodle-dev/moodle`, startet die Container, installiert Moodle, richtet es ein und ruft `check` auf. Mehrfach ausführen schadet nicht. Weitere Befehle: `up` (nach einem Neustart), `check` (öffentliche Konfiguration, Token per Passwort, echter REST-Aufruf `core_webservice_get_site_info`; Token nur gekürzt, an curl per stdin), `status`, `down`, `reset` (löscht nur die Daten dieses Test-Moodles), `php <datei.php>` (eigenes CLI-Skript im Container). Wurde eine Installation abgebrochen, sagt `setup` das und verlangt erst `reset`.
 
 - **Voraussetzungen:** Docker über colima (läuft schon für Supabase), Docker Compose v2 (`brew install docker-compose`, dann `ln -sfn "$(brew --prefix)/opt/docker-compose/bin/docker-compose" ~/.docker/cli-plugins/docker-compose`).
@@ -175,7 +221,7 @@ bash services/ilias-sync/dev/moodle/moodle.sh setup
   - keine Nutzungsrichtlinie: Mit `tool_policy` wirft an manchen Unis jeder Web-Service-Aufruf `sitepolicynotagreed`, bis man im Browser zustimmt;
   - kein Cron: Hintergrundaufgaben laufen nie;
   - Fehlertexte sind deutsch und hängen ohne Anmeldung am `Accept-Language` (`autolang`), das Sprachpaket ist die jeweils neueste 4.5-Fassung: Tests prüfen deshalb nur `errorcode`, nie Texte;
-  - `student1` ist noch in keinem Kurs (Testdaten kommen mit dem nächsten Skript).
+  - Daten nur ausgedacht und klein; `student1` ist erst nach `moodle.sh testdata` eingeschrieben.
 
 ## Moodle-DL: kein Bauteil
 
