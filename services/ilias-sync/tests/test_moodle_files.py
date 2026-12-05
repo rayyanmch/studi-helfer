@@ -16,6 +16,8 @@ import json
 import os
 import shutil
 import tempfile
+import threading
+import time
 import unicodedata
 import unittest
 from pathlib import Path
@@ -481,17 +483,223 @@ class SyncOfflineTest(unittest.TestCase):
         self.assertEqual(list(self.dir.rglob(".*")), [])
 
     def test_abbrechen(self) -> None:
-        calls = {"n": 0}
+        """Abbruch nach zwei übernommenen Dateien (Flag im aufrufenden Thread gesetzt): genau die bleiben, nichts
+        Halbes, der nächste Lauf holt genau den Rest (geändert R13: vorher nur zwischen zwei Dateien geprüft; Flag aus
+        dem Download-Thread wackelte unter Last, Prüfer R13)."""
+        flag = threading.Event()
+        applied: list[tuple[str, str]] = []
 
-        def cancelled() -> bool:
-            calls["n"] += 1
-            return calls["n"] > 3
+        def on_applied(kind: str, rel: str, previous: Optional[str]) -> None:
+            applied.append((kind, rel))
+            if len(applied) == 2:
+                flag.set()
 
-        r = self.run_sync(cancelled=cancelled)
+        r = self.run_sync(cancelled=flag.is_set, on_applied=on_applied)
         self.assertTrue(r["cancelled"])
-        self.assertEqual(len(r["added"]), 3)
-        r2 = self.run_sync()  # danach holt der nächste Lauf den Rest
-        self.assertEqual(len(r2["added"]), len(self.c["files"]) - 3)
+        self.assertEqual(sorted(r["added"]), sorted(rel for _, rel in applied))
+        self.assertEqual(len(r["added"]), 2)
+        self.assertEqual(set(walk(self.dir)), set(r["added"]))  # auf der Platte genau das Gemeldete
+        self.assertEqual(list(self.dir.rglob(".*")), [])
+        r2 = self.run_sync()  # danach holt der nächste Lauf genau den Rest
+        self.assertFalse(set(r["added"]) & set(r2["added"]))
+        self.assertEqual(set(r["added"]) | set(r2["added"]), {f["path"] for f in self.c["files"]})
+        self.assertEqual(r2["downloads"], len(self.c["files"]) - 2)
+
+    def test_abbrechen_mitten_in_einer_datei(self) -> None:
+        """Abbruch während eine große Datei lädt: sie hält am nächsten Block an, keine Temp-Datei bleibt."""
+        flag = threading.Event()
+        rel = "26. Oktober - 1. November/Messdaten_gross.csv"
+        path = self.url_path(rel)
+        body = self.session.body(path)
+        seen: list[int] = []
+
+        class Slow(Resp):
+            def iter_content(self, size: int) -> Any:
+                for i in range(0, len(body), 4):
+                    seen.append(i)
+                    if i >= 8:
+                        flag.set()  # nach zwei Blöcken abbrechen
+                    yield body[i:i + 4]
+
+        self.session.override[path] = Slow(200, body, "application/csv")
+        r = self.run_sync(cancelled=flag.is_set, workers=1)
+        self.assertTrue(r["cancelled"])
+        self.assertNotIn(rel, r["added"])
+        self.assertFalse((self.dir / rel).exists())
+        self.assertLess(len(seen), len(body) // 4)  # wirklich mittendrin angehalten
+        self.assertEqual(list(self.dir.rglob(".*")), [])
+
+    def test_ausnahme_im_aufrufenden_thread(self) -> None:
+        """Eine Ausnahme im aufrufenden Thread (hier aus `on_applied`, wie ein Fehler in der Einbindung), während ein
+        anderer Download mitten in seiner Datei ist: Der Download hält an, kein Thread bleibt, keine Temp-Datei,
+        das Übernommene kam schon über `on_applied`, und der nächste Lauf lädt es nicht noch einmal."""
+        class Stop(Exception):
+            pass
+
+        rel_slow = "26. Oktober - 1. November/Messdaten_gross.csv"
+        path = self.url_path(rel_slow)
+        body = self.session.body(path)
+        served: list[int] = []
+
+        class Slow(Resp):
+            def iter_content(self, size: int) -> Any:
+                for i in range(0, len(body), 2):
+                    served.append(i)
+                    time.sleep(0.02)
+                    yield body[i:i + 2]
+
+        self.session.override[path] = Slow(200, body, "text/csv")
+        applied: list[str] = []
+
+        def on_applied(kind: str, rel: str, previous: Optional[str]) -> None:
+            applied.append(rel)
+            if served:  # der langsame Download ist gerade mittendrin
+                raise Stop()
+
+        with self.assertRaises(Stop):
+            self.run_sync(on_applied=on_applied)
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline and any(th.name.startswith("ordo-moodle-download") for th in threading.enumerate()):
+            time.sleep(0.05)
+        self.assertFalse([th for th in threading.enumerate() if th.name.startswith("ordo-moodle-download")])
+        n = len(served)
+        time.sleep(0.2)
+        self.assertEqual(len(served), n)  # der langsame Download liefert nichts mehr
+        self.assertLess(n, len(body) // 2)
+        self.assertEqual(list(self.dir.rglob(".*")), [])
+        have = set(walk(self.dir))
+        self.assertEqual(have, set(applied))
+        del self.session.override[path]
+        r2 = self.run_sync()
+        self.assertFalse(have & set(r2["added"]))
+        self.assertEqual(have | set(r2["added"]), {f["path"] for f in self.c["files"]})
+
+    def test_zwei_downloads_gleichzeitig(self) -> None:
+        """Zwei Downloads laufen wirklich gleichzeitig (Schranke für zwei); mit einem einzigen Thread nicht."""
+        barrier = threading.Barrier(2, timeout=5)
+        rels = ["Allgemeines/Orga_ADS.pdf", "5. Oktober - 11. Oktober/Folien.pdf"]
+        paths = [self.url_path(rel) for rel in rels]
+        session = self.session
+
+        class Meet(Resp):
+            def iter_content(self, size: int) -> Any:
+                barrier.wait()  # wartet, bis der zweite Download auch hier ist
+                yield from super().iter_content(size)
+
+        for path in paths:
+            session.override[path] = Meet(200, session.body(path), "application/pdf")
+        r = self.run_sync()
+        self.assertEqual(r["problems"], [])
+        self.assertTrue(set(rels) <= set(r["added"]))
+        self.assertFalse(barrier.broken)
+
+    def test_fortschritt(self) -> None:
+        seen: list[dict[str, int]] = []
+        threads: set[int] = set()
+
+        def progress(p: dict[str, int]) -> None:
+            seen.append(p)
+            threads.add(threading.get_ident())
+
+        r = self.run_sync(progress=progress)
+        total = sum(len(self.session.body(self.url_path(f["path"]))) for f in self.c["files"])
+        self.assertEqual(seen[0], {"files": 0, "total": len(self.c["files"]), "bytes": 0, "totalBytes": total})
+        self.assertEqual(seen[-1], {"files": len(self.c["files"]), "total": len(self.c["files"]), "bytes": total,
+                                    "totalBytes": total})
+        self.assertEqual(r["bytes"], total)
+        self.assertIsInstance(r["seconds"], float)
+        for a, b in zip(seen, seen[1:]):  # nur vorwärts, nie doppelt
+            self.assertNotEqual(a, b)
+            self.assertLessEqual(a["files"], b["files"])
+            self.assertLessEqual(a["bytes"], b["bytes"])
+        self.assertEqual(threads, {threading.get_ident()})  # nur aus dem aufrufenden Thread (Lauf mit Downloads)
+
+    def test_fortschritt_gedrosselt(self) -> None:
+        """Höchstens etwa alle 0,25 s eine Meldung, auch wenn viele kleine Downloads fertig werden."""
+        session = self.session
+        for f in self.c["files"]:
+            path = self.url_path(f["path"])
+            body = session.body(path)
+
+            class Slowish(Resp):
+                def iter_content(self, size: int, _b: bytes = body) -> Any:
+                    time.sleep(0.08)
+                    yield _b
+
+            session.override[path] = Slowish(200, body, "application/pdf")
+        calls: list[float] = []
+        t0 = time.monotonic()
+        r = self.run_sync(progress=lambda p: calls.append(time.monotonic()))
+        took = time.monotonic() - t0
+        self.assertEqual(len(r["added"]), len(self.c["files"]))
+        self.assertLessEqual(len(calls), 2 + int(took / files.PROGRESS_EVERY) + 1, (len(calls), took))
+
+    def test_uebernehmen_nur_im_aufrufenden_thread(self) -> None:
+        main = threading.get_ident()
+        orig_save, orig_replace = files.save_state, files.os.replace
+        where: set[int] = set()
+
+        def save(*a: Any, **k: Any) -> None:
+            where.add(threading.get_ident())
+            orig_save(*a, **k)
+
+        files.save_state = save  # type: ignore[assignment]
+        self.addCleanup(setattr, files, "save_state", orig_save)
+        r = self.run_sync()
+        self.assertEqual(len(r["added"]), len(self.c["files"]))
+        self.assertEqual(where, {main})
+        self.assertIs(files.os.replace, orig_replace)
+
+    def test_waehrend_des_laufs_zurueckgelegt(self) -> None:
+        """Lokal gelöschte Datei steht als neu im Plan; während sie lädt, legt der Studi seine Fassung zurück (z. B.
+        aus dem Papierkorb): sie wird gesichert statt überschrieben (Prüfer R13)."""
+        rel = "9. November - 15. November/Blatt04.pdf"
+        self.run_sync()
+        (self.dir / rel).unlink()
+        path = self.url_path(rel)
+        body = self.session.body(path)
+        target = self.dir / rel
+
+        class Restore(Resp):
+            def iter_content(self, size: int) -> Any:
+                target.write_bytes(b"meine Notizen")
+                yield body
+
+        self.session.override[path] = Restore(200, body, "application/pdf")
+        r = self.run_sync()
+        self.assertEqual([c["path"] for c in r["changed"]], [rel])
+        self.assertEqual(Path(r["changed"][0]["previous"]).read_bytes(), b"meine Notizen")
+        self.assertEqual(target.read_bytes(), body)
+
+    def test_alte_temp_dateien_werden_geloescht(self) -> None:
+        stale = self.dir / "Allgemeines" / ".0123456789abcdef.ordo-part"
+        keep = self.dir / "Allgemeines" / ".eigene-notiz"
+        stale.parent.mkdir(parents=True)
+        stale.write_bytes(b"halb")
+        keep.write_bytes(b"bleibt")
+        self.run_sync()
+        self.assertFalse(stale.exists())
+        self.assertTrue(keep.exists())
+
+    def test_unbekannte_groesse(self) -> None:
+        """Moodle lässt `filesize` weg: die Datei wird geladen, `bytes` bleibt nie über `totalBytes`."""
+        rel = "Allgemeines/Orga_ADS.pdf"
+        path = self.url_path(rel)
+
+        class NoSize(FileSession):
+            def _patch(self, f: dict[str, Any]) -> None:
+                super()._patch(f)
+                if urlsplit(f["fileurl"]).path == path:
+                    f.pop("filesize")
+
+        self.session = NoSize("ads")
+        self.client = MoodleClient(BASE, MoodleToken(DUMMY_TOKEN), session=self.session)  # type: ignore[arg-type]
+        seen: list[dict[str, int]] = []
+        r = self.run_sync(progress=seen.append)
+        self.assertIn(rel, r["added"])
+        for p in seen:
+            self.assertLessEqual(p["bytes"], p["totalBytes"], p)
+        self.assertEqual(seen[-1]["bytes"], seen[-1]["totalBytes"])
 
     def test_in_moodle_geloescht_bleibt_lokal(self) -> None:
         self.run_sync()
@@ -772,6 +980,87 @@ class GapTest(unittest.TestCase):
         self.assertTrue(long[0].startswith("Moodle: skipped "), long)
         self.assertEqual(len(r["added"]), len(course("ads")["files"]))
         self.assertEqual(list(self.dir.rglob(".*")), [])
+
+
+class HangingServerTest(unittest.TestCase):
+    """Echter lokaler Server (echtes requests): Der Download schickt Kopf und einen Block, dann nichts mehr.
+    Ein Abbruch kommt trotzdem sofort zurück, statt 30 s auf das Lese-Timeout zu warten (Prüfer R13)."""
+
+    def test_abbruch_trotz_haengender_verbindung(self) -> None:
+        for protocol in ("HTTP/1.0", "HTTP/1.1"):  # Server schließt nach der Antwort / Keep-alive (echte Moodles)
+            with self.subTest(protocol=protocol):
+                self.hanging(protocol)
+
+    def hanging(self, protocol: str) -> None:
+        import http.server
+        import socketserver
+
+        release = threading.Event()
+        self.addCleanup(release.set)
+        state: dict[str, Any] = {}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = protocol
+
+            def log_message(self, *a: Any) -> None:
+                pass
+
+            def do_POST(self) -> None:
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                base = state["base"]
+                if self.path.startswith("/webservice/rest/server.php"):
+                    body = json.dumps([{"id": 1, "name": "Woche 1", "uservisible": True, "modules": [
+                        {"id": 7, "modname": "resource", "name": "Folien", "uservisible": True, "contents": [
+                            {"type": "file", "filename": "Folien.pdf", "filepath": "/", "filesize": 10_000_000,
+                             "timemodified": 1700000000,
+                             "fileurl": f"{base}/webservice/pluginfile.php/1/mod_resource/content/1/Folien.pdf"}]}]}])
+                    if "mod_assign" in state.get("last", ""):
+                        body = json.dumps({"courses": []})
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body.encode())
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Length", "10000000")
+                self.end_headers()
+                self.wfile.write(b"x" * 1000)
+                self.wfile.flush()
+                state["hanging"] = time.monotonic()
+                release.wait(20)  # schickt nichts mehr
+
+        class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+            daemon_threads = True
+
+        server = Server(("127.0.0.1", 0), Handler)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        state["base"] = f"http://127.0.0.1:{server.server_address[1]}"
+
+        class Tracking(MoodleClient):
+            def call(self, function: str, **params: Any) -> Any:
+                state["last"] = function
+                return super().call(function, **params)
+
+        client = Tracking(state["base"], MoodleToken(DUMMY_TOKEN))
+        self.addCleanup(client.close)
+        root = tmpdir(self)
+
+        def cancelled() -> bool:
+            return "hanging" in state and time.monotonic() - state["hanging"] > 0.5
+
+        t0 = time.monotonic()
+        with contextlib.redirect_stderr(io.StringIO()):
+            r = files.sync_course(client, 1, root / "K", cancelled=cancelled, state_dir=root / "state",
+                                  versions=root / "versions")
+        took = time.monotonic() - t0
+        self.assertTrue(r["cancelled"])
+        self.assertEqual(r["added"], [])
+        self.assertLess(took, 3.5, took)  # nicht 30 s Lese-Timeout und nicht erst nach STOP_WAIT (5 s)
+        self.assertEqual(list((root / "K").rglob(".*")), [])
 
 
 class LiveTest(unittest.TestCase):

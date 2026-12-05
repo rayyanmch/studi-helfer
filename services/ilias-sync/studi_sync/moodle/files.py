@@ -16,9 +16,24 @@ Ablauf je Kurs (`sync_course`):
    geladene Datei das Änderungsdatum aus Moodle (`timemodified`; Ordos Wochen und Semester rechnen damit) und die
    üblichen Rechte (0666 ohne umask).
 5. In Moodle entfernte Dateien bleiben lokal liegen (wie PFERD mit `on_conflict = no-delete`).
+6. Zwei Downloads gleichzeitig (wie PFERD mit `downloads = 2`): Nur das Laden in die Temp-Datei läuft in Threads,
+   Vergleichen, Sichern, Ersetzen und der Stand laufen im aufrufenden Thread (keine zwei Schreiber).
+7. Abbrechen **nur über `cancelled()`** (z. B. `lambda: control.cancelled` mit `SyncControl` aus sync.py; auf dem
+   Mac setzt der SIGTERM-Handler in der Moodle-Phase nur dieses Flag, er wirft dort kein `Cancelled`): geprüft vor
+   jedem Start und zwischen zwei Blöcken; hängt ein Download im Lesen, wird seine Verbindung geschlossen. Danach
+   wartet `sync_course` höchstens 5 s auf die Threads, Temp-Dateien werden gelöscht (auch alte von abgebrochenen
+   Läufen, beim Start), der Stand fertiger Dateien bleibt. Eine Ausnahme, die *asynchron* in den aufrufenden Thread
+   geworfen wird (Signal-Handler mitten in `concurrent.futures.wait`), kann dessen Sperren halten und einen Thread
+   für immer blockieren (Prüfer R13): deshalb nie so abbrechen.
+8. Fortschritt: `progress({"files", "total", "bytes", "totalBytes"})` nur aus dem aufrufenden Thread (dort schreibt
+   sync.py `state.json`), höchstens alle 0,25 s und am Ende; `bytes` zählt je Datei höchstens bis zu ihrer Größe.
+   Moodle nennt die Größen vorab, die Restzeit lässt sich also aus den Bytes rechnen; `seconds` im Ergebnis ist die
+   Dauer des Kurses für `course_history()`. `on_applied(kind, path, previous)` meldet jede übernommene Datei sofort
+   (aufrufender Thread), damit nach einem Abbruch oder Fehler nichts verloren geht (wie `run.live` bei ILIAS).
 
 Geschrieben wird nur unter dem Kursordner (aufgelöster Pfad, also auch kein Ausbruch über Symlinks).
-Ergebnis: `{"added": [Pfad], "changed": [{"path", "previous"}], "problems": [Text], "downloads": n, "cancelled"}`,
+Ergebnis: `{"added": [Pfad], "changed": [{"path", "previous"}], "problems": [Text], "downloads": n, "cancelled",
+"bytes", "seconds"}`,
 Pfade relativ zum Kursordner in NFC (so schreibt sie Ordo auf die Platte, APFS behält die Form).
 """
 
@@ -29,7 +44,11 @@ import os
 import re
 import secrets
 import shutil
+import socket
+import threading
+import time
 import unicodedata
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -49,6 +68,10 @@ MAX_PATH_BYTES = 1023   # macOS: PATH_MAX 1024 Byte inklusive Nullbyte
 TEMP_NAME_BYTES = len(".0123456789abcdef.ordo-part")  # Temp-Datei neben dem Ziel, oft länger als der Dateiname
 CHUNK = 1 << 16
 ERROR_PROBE_BYTES = 1 << 20  # Fehler-JSON ist klein; größere Antworten sind nie eine Fehlermeldung
+WORKERS = 2             # gleichzeitige Downloads, wie PFERD (`downloads = 2`)
+PROGRESS_EVERY = 0.25   # Sekunden zwischen zwei Fortschrittsmeldungen
+STOP_WAIT = 5.0         # so lange wartet ein Abbruch höchstens auf die Download-Threads
+_TEMP_NAME = re.compile(r"^\.[0-9a-f]{16}\.ordo-part$")
 
 Key = tuple[int, str, str]  # (Aktivitäts-Id, filepath, filename)
 
@@ -367,13 +390,25 @@ def _error_json(tmp: Path, size: int, expected: int) -> Optional[str]:
     return None
 
 
-def download(client: MoodleClient, f: RemoteFile, folder: Path) -> Path:
-    """Lädt eine Datei in eine versteckte Temp-Datei in `folder` und gibt ihren Pfad zurück. Fehler → AppError
-    (die Temp-Datei ist dann schon weg)."""
+class DownloadStopped(Exception):
+    """Download wegen Abbruch angehalten (kein Fehler, nichts melden)."""
+
+
+def download(client: MoodleClient, f: RemoteFile, folder: Path, should_stop: Callable[[], bool] = lambda: False,
+             on_bytes: Callable[[int], None] = lambda n: None,
+             on_temp: Callable[[Path], None] = lambda p: None,
+             on_response: Callable[[Any], None] = lambda r: None) -> Path:
+    """Lädt eine Datei in eine versteckte Temp-Datei in `folder` und gibt ihren Pfad zurück. Fehler → AppError,
+    Abbruch (`should_stop()`, geprüft vor dem Start, nach jedem Block und am Ende) → DownloadStopped; die Temp-Datei
+    ist dann schon weg. Aus dem Download-Thread: `on_bytes(n)` geladene Bytes, `on_temp(pfad)` gleich nach dem
+    Anlegen der Temp-Datei, `on_response(antwort)` bzw. `on_response(None)` für das Abbrechen hängender Downloads."""
     url = file_url(client.url, f.fileurl)
     where = "moodle-download"
+    if should_stop():
+        raise DownloadStopped()
     folder.mkdir(parents=True, exist_ok=True)
     tmp, out = _temp_file(folder)
+    on_temp(tmp)
     try:
         try:
             resp = client.session.post(url, data={"token": client.token.token}, timeout=TIMEOUT,
@@ -381,6 +416,7 @@ def download(client: MoodleClient, f: RemoteFile, folder: Path) -> Path:
         except requests.RequestException as e:
             log_detail(where, RuntimeError(type(e).__name__))  # nur die Art: die Meldung enthielte die Adresse
             raise AppError("unreachable", MSG_UNREACHABLE) from None
+        on_response(resp)
         try:
             status = resp.status_code
             if status != 200:
@@ -390,14 +426,22 @@ def download(client: MoodleClient, f: RemoteFile, folder: Path) -> Path:
             with out:
                 try:
                     for chunk in resp.iter_content(CHUNK):
+                        if should_stop():
+                            raise DownloadStopped()
                         if chunk:
                             out.write(chunk)
                             size += len(chunk)
-                except requests.RequestException as e:
+                            on_bytes(len(chunk))
+                except (requests.RequestException, OSError) as e:
+                    if should_stop():
+                        raise DownloadStopped() from None  # Verbindung beim Abbrechen geschlossen
                     log_detail(where, RuntimeError(type(e).__name__))
                     raise AppError("unreachable", MSG_UNREACHABLE) from None
         finally:
+            on_response(None)
             resp.close()
+        if should_stop():
+            raise DownloadStopped()  # fertig, aber inzwischen abgebrochen: nichts mehr übernehmen
         if "json" in str(resp.headers.get("Content-Type", "")).lower():
             code = _error_json(tmp, size, f.filesize)
             if code is not None:
@@ -437,6 +481,38 @@ def _short_enough(target: Path) -> bool:
             and len(os.fsencode(str(target.parent))) + 1 + TEMP_NAME_BYTES <= MAX_PATH_BYTES)
 
 
+def _abort(resp: Any) -> None:
+    """Hängenden Download beenden: Socket der Antwort schließen (best effort; ein blockiertes recv endet dann).
+    Bei Keep-alive hängt der Socket an der Verbindung (urllib3 `_connection.sock`); schließt der Server nach der
+    Antwort (HTTP/1.0, `Connection: close`), gibt http.client ihn an die Antwort ab (`_fp.fp.raw._sock`)."""
+    raw = getattr(resp, "raw", None)
+    candidates = [
+        getattr(getattr(raw, "_connection", None), "sock", None),
+        getattr(getattr(getattr(getattr(raw, "_fp", None), "fp", None), "raw", None), "_sock", None),
+    ]
+    for sock in candidates:
+        if isinstance(sock, socket.socket):
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+
+def remove_stale_temps(course_dir: Path) -> int:
+    """Temp-Dateien früherer, abgebrochener Läufe (Absturz, SIGKILL, iOS beendet die App) im Kursordner löschen.
+    Es läuft immer nur ein Abruf (Sperre in sync.py), also gehört keine davon zu einem laufenden."""
+    n = 0
+    for dirpath, _dirs, names in os.walk(course_dir):  # folgt keinen Symlinks
+        for name in names:
+            if _TEMP_NAME.match(name):
+                try:
+                    (Path(dirpath) / name).unlink()
+                    n += 1
+                except OSError:
+                    pass
+    return n
+
+
 def _inside(root: Path, target: Path) -> bool:
     try:
         resolved = target.resolve()
@@ -462,9 +538,13 @@ def _backup(target: Path, course_dir: Path, rel: str, versions: Path) -> Path:
 
 def sync_course(client: MoodleClient, course_id: int, course_dir: Path, *,
                 cancelled: Callable[[], bool] = lambda: False,
+                progress: Optional[Callable[[dict[str, int]], None]] = None,
+                on_applied: Optional[Callable[[str, str, Optional[str]], None]] = None, workers: int = WORKERS,
                 state_dir: Optional[Path] = None, versions: Optional[Path] = None) -> dict[str, Any]:
     """Einen Kurs abrufen (siehe Modul-Text). Fehler der Liste (Anmeldung, Netz) → AppError; Fehler einzelner
-    Dateien → `problems`, der Rest läuft weiter. Ein abgelaufenes Token bricht den Kurs ab."""
+    Dateien → `problems`, der Rest läuft weiter. Ein abgelaufenes Token bricht den Kurs ab (AppError
+    `token_invalid`; was bis dahin übernommen wurde, kam schon über `on_applied`)."""
+    started = time.monotonic()
     course_dir = Path(course_dir)
     state_path = (state_dir or STATE_DIR) / f"mdl-{course_id}.json"
     versions = versions or VERSIONS
@@ -475,35 +555,76 @@ def sync_course(client: MoodleClient, course_id: int, course_dir: Path, *,
     save_state(state_path, state)
 
     course_dir.mkdir(parents=True, exist_ok=True)
+    remove_stale_temps(course_dir)
     root = course_dir.resolve()
-    result: dict[str, Any] = {"added": [], "changed": [], "problems": problems, "downloads": 0, "cancelled": False}
+    result: dict[str, Any] = {"added": [], "changed": [], "problems": problems, "downloads": 0, "cancelled": False,
+                              "bytes": 0, "seconds": 0.0}
     by_key = {f.key: f for f in files}
+    jobs: list[tuple[RemoteFile, str, Path]] = []
     for key in sorted(paths, key=lambda k: paths[k].encode()):
-        if cancelled():
-            result["cancelled"] = True
-            break
         f, rel = by_key[key], paths[key]
         entry = state["files"][key]
         target = course_dir / rel
         if not _inside(root, target) or not _short_enough(root / rel):  # aufgelöst: macOS prüft nach Symlinks
             problems.append(f"Moodle: skipped {rel} (unsafe or too long path)")
             continue
-        exists = target.is_file()
-        if exists and entry.get("timemodified") == f.timemodified and entry.get("filesize") == f.filesize:
+        if target.is_file() and entry.get("timemodified") == f.timemodified and entry.get("filesize") == f.filesize:
             continue
+        jobs.append((f, rel, target))
+
+    stop = threading.Event()
+    lock = threading.Lock()
+    temps: set[Path] = set()      # alle Temp-Dateien dieses Laufs (zum Aufräumen)
+    active: dict[int, Any] = {}   # Thread → laufende Antwort (zum Abbrechen hängender Downloads)
+    count = {"bytes": 0, "total": sum(job[0].filesize for job in jobs)}
+    finished = 0
+    last: dict[str, Any] = {"at": 0.0, "sent": None}
+
+    def should_stop() -> bool:
+        return stop.is_set() or cancelled()
+
+    def byte_counter(size: int) -> Callable[[int], None]:
+        seen = [0]
+
+        def on_bytes(n: int) -> None:
+            with lock:
+                if size > 0:
+                    n = max(0, min(n, size - seen[0]))  # nie mehr als die gemeldete Größe
+                else:
+                    count["total"] += n  # Größe unbekannt: wächst mit
+                seen[0] += n
+                count["bytes"] += n
+
+        return on_bytes
+
+    def on_temp(p: Path) -> None:
+        with lock:
+            temps.add(p)
+
+    def on_response(resp: Any) -> None:
+        with lock:
+            if resp is None:
+                active.pop(threading.get_ident(), None)
+            else:
+                active[threading.get_ident()] = resp
+        if resp is not None and stop.is_set():
+            _abort(resp)
+
+    def report(force: bool = False) -> None:
+        if progress is None:
+            return
+        with lock:
+            now = {"files": finished, "total": len(jobs), "bytes": count["bytes"], "totalBytes": count["total"]}
+        if now != last["sent"] and (force or time.monotonic() - last["at"] >= PROGRESS_EVERY):
+            last["at"], last["sent"] = time.monotonic(), now
+            progress(now)
+
+    def apply(f: RemoteFile, rel: str, target: Path, tmp: Path) -> None:
+        """Geladene Temp-Datei übernehmen (nur im aufrufenden Thread). Ob die Datei da ist, zählt erst jetzt: Legt
+        jemand sie während des Laufs zurück, wird sie gesichert statt überschrieben."""
+        entry = state["files"][f.key]
         try:
-            tmp = download(client, f, target.parent)
-        except AppError as e:
-            if e.code == "token_invalid":
-                raise
-            problems.append(f"Moodle: couldn't download {rel} ({e.code})")
-            continue
-        except OSError as e:
-            log_detail("moodle-download", e)
-            problems.append(f"Moodle: couldn't save {rel}")
-            continue
-        result["downloads"] += 1
-        try:
+            exists = target.is_file()
             if exists and filecmp.cmp(tmp, target, shallow=False):
                 _set_time(target, f.timemodified)  # nur Zeit/Größe in Moodle anders, gleiche Bytes: nichts melden
             elif exists:
@@ -512,19 +633,88 @@ def sync_course(client: MoodleClient, course_id: int, course_dir: Path, *,
                 except OSError as e:
                     log_detail("moodle-version", e)
                     problems.append(f"Moodle: kept your copy of {rel} (couldn't back it up)")
-                    continue
+                    return
                 _set_time(tmp, f.timemodified)
                 os.replace(tmp, target)
                 result["changed"].append({"path": rel, "previous": str(previous)})
+                if on_applied is not None:
+                    on_applied("changed", rel, str(previous))
             else:
                 _set_time(tmp, f.timemodified)
                 os.replace(tmp, target)
                 result["added"].append(rel)
+                if on_applied is not None:
+                    on_applied("added", rel, None)
             entry["timemodified"], entry["filesize"] = f.timemodified, f.filesize
             save_state(state_path, state)
         except OSError as e:
             log_detail("moodle-save", e)
             problems.append(f"Moodle: couldn't save {rel}")
-        finally:
-            tmp.unlink(missing_ok=True)
+
+    pool = ThreadPoolExecutor(max_workers=max(1, workers), thread_name_prefix="ordo-moodle-download")
+    queue = iter(jobs)
+    running: dict[Future[Path], tuple[RemoteFile, str, Path]] = {}
+
+    def fill() -> None:
+        """Nur so viele Jobs einreichen, wie Threads laufen (wenig offene Futures, Abbruch ohne Warteschlange)."""
+        while len(running) < max(1, workers) and not should_stop():
+            job = next(queue, None)
+            if job is None:
+                return
+            f = job[0]
+            running[pool.submit(download, client, f, job[2].parent, should_stop, byte_counter(f.filesize),
+                                on_temp, on_response)] = job
+
+    report(force=True)
+    try:
+        fill()
+        while running:
+            done, _ = wait(set(running), timeout=PROGRESS_EVERY, return_when=FIRST_COMPLETED)
+            for fut in sorted(done, key=lambda x: running[x][1].encode()):
+                f, rel, target = running.pop(fut)
+                try:
+                    tmp = fut.result()
+                except DownloadStopped:
+                    continue
+                except AppError as e:
+                    if e.code == "token_invalid":
+                        raise
+                    problems.append(f"Moodle: couldn't download {rel} ({e.code})")
+                    finished += 1
+                    continue
+                except OSError as e:
+                    log_detail("moodle-download", e)
+                    problems.append(f"Moodle: couldn't save {rel}")
+                    finished += 1
+                    continue
+                result["downloads"] += 1
+                finished += 1
+                try:
+                    if not should_stop():  # nach dem Abbruch nichts mehr übernehmen
+                        apply(f, rel, target, tmp)
+                finally:
+                    tmp.unlink(missing_ok=True)
+            report()
+            if should_stop():
+                break
+            fill()
+    finally:
+        stop.set()  # laufende Downloads halten an (vor dem Start, am nächsten Block, am Ende), keine neuen
+        with lock:
+            hanging = list(active.values())
+        for resp in hanging:
+            _abort(resp)
+        pool.shutdown(wait=False, cancel_futures=True)
+        wait(set(running), timeout=STOP_WAIT)  # höchstens so lange; ein hängender Thread löscht seine Datei selbst
+        with lock:
+            leftovers = list(temps)
+        for p in leftovers:
+            p.unlink(missing_ok=True)
+    result["cancelled"] = cancelled()
+    with lock:
+        result["bytes"] = count["bytes"]
+    report(force=True)
+    result["added"].sort(key=str.encode)
+    result["changed"].sort(key=lambda c: c["path"].encode())
+    result["seconds"] = round(time.monotonic() - started, 1)
     return result
