@@ -76,6 +76,7 @@ $CFG->wwwroot   = getenv('ORDO_MOODLE_WWWROOT') ?: 'http://localhost:8360';
 $CFG->dataroot  = '/var/www/moodledata';
 $CFG->admin     = 'admin';
 $CFG->directorypermissions = 02777;
+$CFG->noemailever = true;   // Test-Moodle verschickt nie Mails
 require_once(__DIR__ . '/lib/setup.php');
 PHP
 }

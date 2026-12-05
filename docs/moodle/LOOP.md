@@ -37,7 +37,7 @@ Ordo kann Moodle so gut wie ILIAS: anmelden (Passwort und SSO), Kurse wählen, D
   - **Inhalte:** `core_course_get_contents`. Abschnitte werden Ordner. Dateien haben `filename`, `filepath`, `filesize`, `fileurl`, `timemodified`. **Kein Inhalts-Hash**: Änderungen über `timemodified` + Größe erkennen.
   - **Laden:** `fileurl` + `&token=…`, oder `tokenpluginfile.php/<userprivateaccesskey>/…` (Schlüssel aus `core_webservice_get_site_info`). Beides sind Geheimnisse.
   - **Fristen:**
-    - `mod_assign_get_assignments`: `duedate`, `cutoffdate`, persönliche Verlängerungen sind eingerechnet; `introattachments` ist oft das Übungsblatt.
+    - `mod_assign_get_assignments`: `duedate`, `cutoffdate`, persönliche Überschreibungen sind eingerechnet, persönliche Verlängerungen nicht (die stehen in `mod_assign_get_submission_status`; korrigiert R5); `introattachments` ist oft das Übungsblatt.
     - `mod_assign_get_submission_status`: abgegeben → erledigt.
     - `mod_quiz_get_quizzes_by_courses`: `timeclose`.
     - Kurs-Termine aus `core_calendar_get_calendar_events`. Die haben **kein** Ort-Feld.

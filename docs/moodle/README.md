@@ -147,6 +147,8 @@ Festgelegt in Runde 4 (nach Prüfung verschärft). `services/ilias-sync/dev/mood
 
 - Datei aus einer „Datei“-Aktivität (`resource`): `<Abschnitt>/<filepath>/<filename>`.
 - Datei aus einem „Verzeichnis“ (`folder`): `<Abschnitt>/<Name der Aktivität>/<filepath>/<filename>`.
+- Anhang einer Aufgabe (`assign`, `introattachments` aus `mod_assign_get_assignments`, meist das Übungsblatt): wie eine „Datei“-Aktivität, `<Abschnitt>/<filepath>/<filename>`; der Abschnitt kommt aus `core_course_get_contents` (gleiche Aktivitäts-Id). So landet das Blatt neben den Folien der Woche und `sheets.py` findet es.
+- Buch, Textseite und Link liefern in `core_course_get_contents` auch Einträge (`index.html`, Links); Ordo lädt sie vorerst nicht (später als PDF, siehe Backlog).
 - `filepath` („/Lösungen/Alt/“) wird an `/` in einzelne Ordner geteilt.
 - Abschnitt = `name` aus `core_course_get_contents`. Moodle formatiert ihn immer mit `format_string` (über `get_section_name`, `course/externallib.php`), unabhängig von `moodlewssettingfilter`; Aktivitätsnamen nur mit `moodlewssettingfilter=true`. Mehrsprachige Namen sind nur aufgelöst, wenn die Seite den Filter „Mehrsprachiger Inhalt“ auch für Namen eingeschaltet hat (`filterall`, in Moodle standardmäßig aus). Im Wochenformat ist der Name ein Datumsbereich in Sprache und Zeitzone des Kontos („12. Oktober - 18. Oktober“), unbenannte Abschnitte im Themenformat heißen alle „Neuer Abschnitt“ (`format_topics`). Keine Nummer davor.
 
@@ -181,6 +183,26 @@ Moodle-Eigenheiten, die beim Bauen der Testdaten auffielen:
 - Moodle entfernt `&`, `<`, `>`, `"`, `` ` ``, `|`, `'`, `:`, `\`, `/` und Steuerzeichen aus Dateinamen (`PARAM_FILE`, `clean_param_value_file()` in `lib/classes/param.php`); „Angebot & Nachfrage.pdf“ heißt danach „Angebot  Nachfrage.pdf“. In Abschnitts- und Aktivitätsnamen bleiben sie erhalten.
 - Im Wochenformat setzt Moodle das Kursende standardmäßig selbst auf Start + Anzahl der Abschnitte (`automaticenddate`). Ein Wochenkurs mit wenigen Abschnitten gilt deshalb früh als „vergangen“ (`past`), obwohl das Semester läuft. Für Ordos Semester-Einteilung heißt das: `past` aus Moodle allein ist kein sicherer Beleg.
 
+### Fristen (Plan für M2, in Runde 5 am Test-Moodle und im Quellcode geprüft)
+
+**Quellen:**
+
+- **Aufgaben:** `mod_assign_get_assignments` liefert `duedate` und `cutoffdate`. Persönliche **Überschreibungen** sind eingerechnet (`update_effective_access`), persönliche **Verlängerungen nicht**: Die stehen nur in `mod_assign_get_submission_status` → `lastattempt.extensionduedate`.
+- **Erledigt:** `lastattempt.submission.status == "submitted"` **oder** `lastattempt.teamsubmission.status == "submitted"` (Gruppenabgabe; im Test steht der Stand nach der Abgabe eines Teammitglieds bei beiden, die Regel deckt auch den Fall ab, dass der eigene fehlt). Entwurf (`draft`) ist nicht erledigt.
+- **Tests:** `mod_quiz_get_quizzes_by_courses` → `timeclose` (Überschreibungen eingerechnet).
+- **Kurs-Termine** (z. B. „Klausur“): `core_calendar_get_calendar_events` mit `events[courseids][0]`, `options[userevents]=0`, `options[siteevents]=0`, danach nur `eventtype == "course"`. Gründe: Ohne den Filter kommen auch die Termine von Aufgaben und Tests (due/open/close), bei Überschreibungen mit dem falschen Datum. Und löscht man Kurse, bleiben die persönlichen Termine von Verlängerungen (`courseid` 0) gelöschter Aufgaben liegen; dann scheitert der Aufruf mit Nutzer-Terminen ganz mit `invalidrecord`. Den Ort liefert nur `core_calendar_get_calendar_event_by_id` (Feld `location`), nicht `core_calendar_get_calendar_events`.
+- **Zeitleiste** (`core_calendar_get_action_events_by_timesort`): lässt Abgegebenes weg, auch Gruppenabgaben (`mod/assign/lib.php`, `mod_assign_core_calendar_provide_event_action`). Ihr Feld `instance` ist die Aktivitäts-Id (cmid). Taugt deshalb nicht als einzige Quelle.
+- **Sichtbarkeit:** `mod_assign_get_assignments` liefert, was der Nutzer öffnen darf (`validate_context`). Versteckt eine Lehrkraft einen Abschnitt, kommen dessen Aufgaben nicht. Mit der Einstellung `allowstealth` können Aktivitäten in einem versteckten Abschnitt trotzdem verfügbar sein (per Link erreichbar); die liefert `mod_assign_get_assignments`, `core_course_get_contents` ohne `includestealthmodules` aber nicht. Ordo übernimmt deshalb die Fristen aus `mod_assign_get_assignments` so, wie sie kommen, und filtert nicht zusätzlich über `core_course_get_contents`.
+- **Aufgaben-Blatt:** `introattachments` gibt es nur, wenn die Beschreibung angezeigt wird, und bei „Anhänge nur während der Abgabe anzeigen“ nur, solange die Abgabe offen ist (`mod/assign/externallib.php`, `locallib.php`). Ein Blatt kann also fehlen, obwohl die Aufgabe da ist.
+
+**Ordo-Form** (Vorschlag, angelehnt an `deadlines.py`; die erwarteten Werte stehen je Frist im Manifest):
+
+- Abgaben und Tests: `"by HH:MM"`, 00:00 → `"by midnight"` am Vortag (wie `classify()` für ILIAS-Übungen), Europe/Berlin. `kind` `abgabe`, Tests mit Prüfungswort (`EXAM` aus `deadlines.py`) `klausur`.
+- Kein Datum (`duedate` bzw. `timeclose` 0) → keine Frist.
+- Kurs-Termine: `"HH:MM–HH:MM"`, wenn Moodle eine Dauer kennt, sonst `"HH:MM"`; `kind` `klausur` nach `EXAM`, sonst `termin`. **Bewusste Abweichung** von `deadlines.py` (ILIAS-Sitzungen haben nur einen Beginn): `backend.js` zeigt Zeitspannen mit „–“ schon heute für Kalender-Abos an.
+
+**Noch nicht abgedeckt (Testfälle und Regeln für M2):** beendeter Test → erledigt (braucht Versuche mit Fragen), Gruppen-Überschreibung, Verlängerung und Überschreibung zugleich, Termine über Mitternacht oder mehrtägig, Termin um 00:00 ohne Dauer (`"all day"`?), Gruppen-Termine (nur mit `events[groupids]`), eingeschränkte Aufgabe (kommt gar nicht), Blatt erst während der Abgabe sichtbar.
+
 ### Schalter und Weiche (Plan für M3)
 
 - Schalter zum Entwickeln: `ORDO_MOODLE=1`, später ein Feld in `config.json`. Ohne Schalter und ohne neue Felder verhält sich alles wie heute.
@@ -205,7 +227,13 @@ bash services/ilias-sync/dev/moodle/moodle.sh setup
 
 Testdaten (nur ausgedacht): `bash services/ilias-sync/dev/moodle/moodle.sh testdata` löscht frühere Ordo-Testkurse (der Kurzname-Anfang `ordo-` ist dafür reserviert), legt sie neu an und schreibt `~/ordo-moodle-dev/testdata/manifest.json` (je Datei die Rohdaten aus Moodle, Aktivitäts- und Abschnitts-Id und der erwartete Pfad). `python3 -I services/ilias-sync/dev/moodle/check_manifest.py` gleicht das Manifest streng mit der Schnittstelle ab (Kurse je Einteilung und Titel; Dateien als Liste mit Anzahl; Pfade unabhängig in Python nachgerechnet; Sicherheit und Eindeutigkeit jedes Pfads; ob alle gewollten Grenzfälle da sind).
 
-Heute (Teil 1): vier Kurse (laufend im Wochenformat mit mehrsprachigem Titel und 18 Abschnitten, laufend im Themenformat, vergangen, künftig), 23 Dateien. Grenzfälle: gleiche Dateinamen in zwei Abschnitten und zweimal im selben Abschnitt, zwei unbenannte Abschnitte („Neuer Abschnitt“), Unterordner, Umlaute, NFD-Dateiname, `&`, `/`, `..`, HTML-Tag im Abschnittsnamen, mehrsprachiger Abschnitts- und Verzeichnisname, Groß/Klein-Varianten im selben Verzeichnis, ein Name über 120 Zeichen, U+202E im Dateinamen, ein Abschnitt nur aus U+200B, eine Datei mit 15 MB, eine Orga-Folie und ein Übungsblatt mit Abgabetermin im Text. Daten relativ zum Tag des Laufs, damit laufend/vergangen/künftig stimmt. Teil 2 (Aufgaben, Tests, Termine, Forum, versteckte Inhalte) folgt.
+Inhalt: vier Kurse (laufend im Wochenformat mit mehrsprachigem Titel und 18 Abschnitten, laufend im Themenformat, vergangen, künftig), 25 Dateien, 11 Fristen-Fälle, ein Kurs-Termin mit Ort, eine Ankündigung. Das Manifest gilt bis `validUntil` (dann wird die Datei mit Voraussetzung frei), danach `testdata` neu ausführen.
+
+- **Dateien und Pfade:** gleiche Dateinamen in zwei Abschnitten und zweimal im selben Abschnitt, zwei unbenannte Abschnitte („Neuer Abschnitt“), Unterordner, Umlaute, NFD-Dateiname, `&`, `/`, `..`, HTML-Tag im Abschnittsnamen, mehrsprachiger Abschnitts- und Verzeichnisname, Groß/Klein-Varianten im selben Verzeichnis, ein Name über 120 Zeichen, U+202E im Dateinamen, ein Abschnitt nur aus U+200B, eine Datei mit 15 MB, eine Orga-Folie, Übungsblätter mit Abgabetermin im Text (auch als Aufgaben-Anhang).
+- **Fristen:** Aufgabe mit Blatt und Abgabeschluss, von `student1` abgegeben (→ erledigt), Gruppenabgabe durch ein Teammitglied (`student2`, → erledigt), Entwurf (→ offen), Abgabe 00:00 (→ „by midnight“ am Vortag; das Blatt nennt 23:59), persönliche Verlängerung, persönliche Überschreibung, Aufgabe ohne Fälligkeitsdatum (→ keine Frist), Test mit Schließdatum, Test mit Prüfungswort (→ `klausur`), Aufgabe im versteckten Abschnitt (darf keine Frist liefern). Alle Aufgaben mit Datei-Abgabe wie an Unis.
+- **Sichtbarkeit und Sonstiges:** versteckter Abschnitt mit Datei, Datei mit Voraussetzung (erst ab übernächster Woche), Buch mit Kapitel, Textseite, Link, Kurs-Termin „Klausur“ (09:30–11:30, Hörsaal A1), Ankündigung „Raumänderung“ im Nachrichtenforum.
+
+Daten relativ zum Tag des Laufs, damit laufend/vergangen/künftig und die Fristen stimmen. Das Test-Moodle verschickt keine Mails (`$CFG->noemailever`).
 
 `setup` holt bei Bedarf den Moodle-Quellcode (Tag `v4.5.17`) nach `~/ordo-moodle-dev/moodle`, startet die Container, installiert Moodle, richtet es ein und ruft `check` auf. Mehrfach ausführen schadet nicht. Weitere Befehle: `up` (nach einem Neustart), `check` (öffentliche Konfiguration, Token per Passwort, echter REST-Aufruf `core_webservice_get_site_info`; Token nur gekürzt, an curl per stdin), `status`, `down`, `reset` (löscht nur die Daten dieses Test-Moodles), `php <datei.php>` (eigenes CLI-Skript im Container). Wurde eine Installation abgebrochen, sagt `setup` das und verlangt erst `reset`.
 

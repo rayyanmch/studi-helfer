@@ -6,7 +6,13 @@
    („Pfade auf dem Mac“) berechnet = Pfade im Manifest (die rechnet testdata.php in PHP).
 4. Sicherheit jedes Pfads: kein leerer Teil, kein „.“/„..“, NFC, keine Steuer-/unsichtbaren Zeichen, kein „\\“ oder
    „:“, höchstens 120 Zeichen je Teil, eindeutig nach Unicode-Faltung, keine Datei gleich einem Ordner.
-5. Die gewollten Grenzfälle sind wirklich da (NFD-Name, „..“, große Datei, Unterordner, Kollisionen …).
+5. Unsichtbares bleibt unsichtbar: Dateien aus verstecktem Abschnitt und aus Aktivitäten mit nicht erfüllter
+   Voraussetzung tauchen in keiner Liste auf; die Aufgabe im versteckten Abschnitt liefert keine Frist.
+6. Fristen: aus mod_assign_get_assignments (Überschreibungen eingerechnet), mod_assign_get_submission_status
+   (Verlängerung, abgegeben → erledigt) und mod_quiz_get_quizzes_by_courses unabhängig in Ordo-Form gebracht
+   (wie deadlines.py: „by HH:MM“, 00:00 → „by midnight“ am Vortag) = erwartete Werte im Manifest; Kurs-Termine aus
+   core_calendar_get_calendar_events; Ankündigung im Nachrichtenforum; die Zeitleiste lässt Abgegebenes weg.
+7. Die gewollten Grenzfälle sind wirklich da (NFD-Name, „..“, große Datei, Unterordner, Kollisionen, Fristen …).
 
     python3 -I services/ilias-sync/dev/moodle/check_manifest.py [manifest.json]
 
@@ -23,11 +29,26 @@ import unicodedata
 import urllib.parse
 import urllib.request
 from collections import Counter
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any, Optional
 
 USER, PASSWORD = "student1", "ordo-test-PW-1"  # Dummy, siehe moodle.sh
 RAW_KEYS = ("section", "sectionId", "sectionName", "cmid", "modname", "module", "filepath", "filename", "size")
+FILE_MODS = ("resource", "folder")  # Dateien aus core_course_get_contents; Aufgaben-Anhänge kommen aus mod_assign
+BERLIN = ZoneInfo("Europe/Berlin")
+# gleiche Regel wie EXAM in services/ilias-sync/studi_sync/deadlines.py (hier abgeschrieben, damit das Skript nichts
+# aus studi_sync importiert, das beim Import den Datenordner anfassen könnte)
+EXAM = re.compile(r"\b(klausur\w*|prüfung\w*|exam\w*|zwischentest\w*|testat\w*|nachklausur)\b", re.I)
+
+
+def due_fields(ts: int) -> tuple[str, str]:
+    """Abgabezeitpunkt → (date, time) wie deadlines.classify: 00:00 heißt „bis Mitternacht“ am Vortag. ts > 0."""
+    dt = datetime.fromtimestamp(ts, BERLIN)
+    if (dt.hour, dt.minute) == (0, 0):
+        return (dt - timedelta(minutes=1)).date().isoformat(), "by midnight"
+    return dt.date().isoformat(), f"by {dt:%H:%M}"
 
 
 # ------------------------------------------------------------------ Pfad-Regel (eigene Umsetzung, README)
@@ -129,6 +150,10 @@ def post(url: str, data: dict[str, Any]) -> Any:
 def main() -> int:
     mpath = Path(sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/ordo-moodle-dev/testdata/manifest.json"))
     manifest = json.loads(mpath.read_text())
+    if datetime.now().timestamp() >= manifest.get("validUntil", float("inf")):
+        print("Manifest veraltet (eine Voraussetzung ist inzwischen erfüllt): bash moodle.sh testdata neu ausführen",
+              file=sys.stderr)
+        return 1
     base = manifest["wwwroot"].rstrip("/")
     host = urllib.parse.urlparse(base).hostname
     if host not in ("localhost", "127.0.0.1"):
@@ -172,13 +197,33 @@ def main() -> int:
     for mc in manifest["courses"]:
         # 2. Rohdaten, als Liste mit Anzahl
         got = []
+        anywhere: set[str] = set()   # alle Dateinamen, die student1 irgendwo sieht (für die Unsichtbarkeits-Prüfung)
+        cm_section: dict[int, dict[str, Any]] = {}
         for sec in ws("core_course_get_contents", courseid=mc["id"]):
             for mod in sec.get("modules", []):
+                cm_section[int(mod["id"])] = {"section": sec["section"], "sectionId": sec["id"],
+                                              "sectionName": sec["name"], "module": mod["name"]}
                 for f in mod.get("contents") or []:
-                    if f.get("type") == "file":
+                    if f.get("type") != "file":
+                        continue
+                    anywhere.add(f["filename"])
+                    if mod["modname"] in FILE_MODS:
                         got.append({"section": sec["section"], "sectionId": sec["id"], "sectionName": sec["name"],
                                     "cmid": mod["id"], "modname": mod["modname"], "module": mod["name"],
                                     "filepath": f["filepath"], "filename": f["filename"], "size": f["filesize"]})
+        assignments = {}
+        for course in ws("mod_assign_get_assignments", **{"courseids[0]": mc["id"]}).get("courses", []):
+            for a in course.get("assignments", []):
+                assignments[int(a["cmid"])] = a
+                for f in a.get("introattachments") or []:
+                    anywhere.add(f["filename"])
+                    loc = cm_section.get(int(a["cmid"]))
+                    if loc is None:
+                        problems.append(f"{mc['key']}: Aufgabe {a['name']!r} nicht in core_course_get_contents")
+                        continue
+                    got.append({**{k: loc[k] for k in ("section", "sectionId", "sectionName", "module")},
+                                "cmid": a["cmid"], "modname": "assign",
+                                "filepath": f["filepath"], "filename": f["filename"], "size": f["filesize"]})
         want = [{k: f[k] for k in RAW_KEYS} for f in mc["files"]]
         key = lambda d: json.dumps(d, sort_keys=True, ensure_ascii=False)  # noqa: E731
         cg, cw = Counter(map(key, got)), Counter(map(key, want))
@@ -209,6 +254,115 @@ def main() -> int:
         clash = sorted(set(folded) & dirs)
         check(not clash, f"{mc['key']}: Datei gleich Ordner: {clash}")
 
+        # 5. Unsichtbares bleibt unsichtbar
+        for h in mc.get("hiddenFiles", []):
+            check(h["filename"] not in anywhere, f"{mc['key']}: Datei ({h['reason']}) {h['filename']!r} ist sichtbar")
+
+        # 6. Fristen (beide Richtungen: jede Frist im Manifest ist in Moodle, jede Aufgabe/jeder Test in Moodle im Manifest)
+        quizzes = {int(q["coursemodule"]): q for q in
+                   ws("mod_quiz_get_quizzes_by_courses", **{"courseids[0]": mc["id"]}).get("quizzes", [])}
+        listed = {d["cmid"] for d in mc.get("deadlines", [])}
+        for cmid, a in assignments.items():
+            check(cmid in listed, f"{mc['key']}: Aufgabe {a['name']!r} in Moodle, aber nicht im Manifest")
+        for cmid, q in quizzes.items():
+            check(cmid in listed, f"{mc['key']}: Test {q['name']!r} in Moodle, aber nicht im Manifest")
+        for d in mc.get("deadlines", []):
+            raw = d["raw"]
+            if d["modname"] == "assign":
+                a = assignments.get(d["cmid"])
+                # versteckt (Abschnitt verborgen): darf gar nicht kommen; „ohne Fälligkeitsdatum“ kommt, nur ohne Datum
+                if not d["visible"]:
+                    check(a is None and d["expected"] == "none",
+                          f"{mc['key']}: versteckte Aufgabe {d['name']!r} kommt in mod_assign_get_assignments")
+                    continue
+                if a is None:
+                    problems.append(f"{mc['key']}: Aufgabe {d['name']!r} fehlt in mod_assign_get_assignments")
+                    continue
+                st = ws("mod_assign_get_submission_status", assignid=a["id"])
+                last = st.get("lastattempt") or {}
+                ext = int(last.get("extensionduedate") or 0)
+                # Rohwerte: Überschreibung ist in duedate eingerechnet, Verlängerung steht nur im Abgabestand
+                check(int(a["duedate"]) == raw.get("overrideduedate", raw["duedate"])
+                      and int(a["cutoffdate"]) == raw["cutoffdate"] and ext == raw.get("extensionduedate", 0)
+                      and int(a["id"]) == d["instance"],
+                      f"{mc['key']}: Rohwerte {d['name']!r}: Moodle duedate={a['duedate']} cutoff={a['cutoffdate']} "
+                      f"ext={ext} id={a['id']} ≠ Manifest {raw}, id={d['instance']}")
+                effective = ext or int(a["duedate"])
+                # erledigt: eigene Abgabe oder (bei Gruppenabgabe) die der Gruppe
+                done = any((last.get(k) or {}).get("status") == "submitted" for k in ("submission", "teamsubmission"))
+                if not effective:
+                    got_d: Any = "none"
+                else:
+                    date, time = due_fields(effective)
+                    got_d = {"date": date, "time": time, "kind": "abgabe", "done": done}
+            elif d["modname"] == "quiz":
+                q = quizzes.get(d["cmid"])
+                if not d["visible"]:
+                    check(q is None and d["expected"] == "none",
+                          f"{mc['key']}: versteckter Test {d['name']!r} kommt in mod_quiz_get_quizzes_by_courses")
+                    continue
+                if q is None:
+                    problems.append(f"{mc['key']}: Test {d['name']!r} fehlt in mod_quiz_get_quizzes_by_courses")
+                    continue
+                check(int(q["timeclose"]) == raw["timeclose"] and int(q["id"]) == d["instance"],
+                      f"{mc['key']}: Rohwerte {d['name']!r}: Moodle timeclose={q['timeclose']} id={q['id']} ≠ Manifest {raw}")
+                if not int(q["timeclose"]):
+                    got_d = "none"
+                else:
+                    date, time = due_fields(int(q["timeclose"]))
+                    got_d = {"date": date, "time": time, "kind": "klausur" if EXAM.search(q["name"]) else "abgabe",
+                             "done": False}
+            else:
+                problems.append(f"{mc['key']}: unbekannte Frist-Art {d['modname']}")
+                continue
+            check(got_d == d["expected"], f"{mc['key']}: Frist {d['name']!r}: Moodle → {got_d} ≠ Manifest {d['expected']}")
+        # ohne persönliche Termine: verwaiste Nutzer-Termine lassen den Aufruf sonst ganz scheitern (README);
+        # nur eventtype „course“: der Aufruf liefert auch due/open/close von Aufgaben und Tests (ohne Überschreibung)
+        evs = [x for x in ws("core_calendar_get_calendar_events", **{"events[courseids][0]": mc["id"], "options[userevents]": 0,
+                                                                     "options[siteevents]": 0}).get("events", [])
+               if x["eventtype"] == "course"]
+        names = {e["name"] for e in mc.get("events", [])}
+        for x in evs:
+            check(x["name"] in names, f"{mc['key']}: Kurs-Termin {x['name']!r} in Moodle, aber nicht im Manifest")
+        for e in mc.get("events", []):
+            ev = next((x for x in evs if x["name"] == e["name"]), None)
+            if ev is None:
+                problems.append(f"{mc['key']}: Termin {e['name']!r} fehlt in core_calendar_get_calendar_events")
+                continue
+            check(int(ev["timestart"]) == e["timestart"] and int(ev["timeduration"]) == e["timeduration"],
+                  f"{mc['key']}: Rohwerte Termin {e['name']!r}: Moodle {ev['timestart']}/{ev['timeduration']} ≠ Manifest "
+                  f"{e['timestart']}/{e['timeduration']}")
+            s = datetime.fromtimestamp(int(ev["timestart"]), BERLIN)
+            end = s + timedelta(seconds=int(ev["timeduration"]))
+            got_e = {"date": s.date().isoformat(),
+                     "time": f"{s:%H:%M}–{end:%H:%M}" if int(ev["timeduration"]) else f"{s:%H:%M}",
+                     "kind": "klausur" if EXAM.search(ev["name"]) else "termin"}
+            if "location" in e["expected"]:
+                # Ort liefert nur core_calendar_get_calendar_event_by_id, nicht core_calendar_get_calendar_events
+                one = ws("core_calendar_get_calendar_event_by_id", eventid=ev["id"]).get("event", {})
+                got_e["location"] = one.get("location")
+            check(got_e == e["expected"], f"{mc['key']}: Termin {e['name']!r}: Moodle → {got_e} ≠ Manifest {e['expected']}")
+        if mc.get("announcements"):
+            forums = ws("mod_forum_get_forums_by_courses", **{"courseids[0]": mc["id"]})
+            news = next((f for f in forums if f["type"] == "news"), None)
+            discussions = ws("mod_forum_get_forum_discussions", forumid=news["id"]).get("discussions", []) if news else []
+            for a in mc["announcements"]:
+                hit = next((x for x in discussions if html.unescape(x["subject"]) == a["subject"]), None)
+                plain = lambda s: re.sub(r"<[^>]+>", "", s).strip()  # noqa: E731
+                check(hit is not None and plain(hit["message"]) == plain(a["message"]),
+                      f"{mc['key']}: Ankündigung {a['subject']!r} fehlt oder Text anders")
+        # Zeitleiste lässt Abgegebenes weg (darum taugt sie nicht als einzige Quelle für Fristen)
+        if any(d["expected"] != "none" and d["expected"].get("done") for d in mc.get("deadlines", [])):
+            tl = ws("core_calendar_get_action_events_by_timesort", timesortfrom=int(datetime.now().timestamp()) - 30 * 86400,
+                    limitnum=50).get("events", [])
+            # Achtung: „instance“ in der Zeitleiste ist die Aktivitäts-Id (cmid), nicht die Id der Aufgabe (in R5 gesehen)
+            tl_cms = {int(x["instance"]) for x in tl if x.get("modulename") == "assign"}
+            for d in mc["deadlines"]:
+                if d["modname"] == "assign" and d["expected"] != "none":
+                    present = d["cmid"] in tl_cms
+                    check(present != d["expected"]["done"],
+                          f"{mc['key']}: Zeitleiste: {d['name']!r} {'da' if present else 'fehlt'}, erledigt={d['expected']['done']}")
+
     # 5. Gewollte Grenzfälle vorhanden
     files = [(mc, f) for mc in manifest["courses"] for f in mc["files"]]
     cases = {
@@ -232,7 +386,29 @@ def main() -> int:
                                                             for _, f in files),
         "Abschnitt wird „Untitled“": any(f["path"].startswith("Untitled/") for _, f in files),
         "unbenannte Abschnitte (Neuer Abschnitt)": sum(1 for _, f in files if f["sectionName"] == "Neuer Abschnitt") >= 2,
+        "Aufgaben-Anhang als Datei": any(f["modname"] == "assign" for _, f in files),
+        "Datei im versteckten Abschnitt": any(h["reason"] == "hidden" for mc in manifest["courses"] for h in mc.get("hiddenFiles", [])),
+        "Datei mit nicht erfüllter Voraussetzung": any(h["reason"] == "restricted" for mc in manifest["courses"]
+                                                       for h in mc.get("hiddenFiles", [])),
     }
+    dls = [d for mc in manifest["courses"] for d in mc.get("deadlines", [])]
+    cases.update({
+        "Frist: abgegeben → erledigt": any(d["expected"] != "none" and d["expected"]["done"] for d in dls),
+        "Frist: bis Mitternacht": any(d["expected"] != "none" and d["expected"]["time"] == "by midnight" for d in dls),
+        "Frist: Verlängerung": any("extensionduedate" in d["raw"] for d in dls),
+        "Frist: Überschreibung": any("overrideduedate" in d["raw"] for d in dls),
+        "Frist: Test mit Schließdatum": any(d["modname"] == "quiz" for d in dls),
+        "Frist: versteckte Aufgabe": any(d["expected"] == "none" and d["raw"].get("duedate") for d in dls),
+        "Frist: Aufgabe ohne Fälligkeitsdatum": any(d["modname"] == "assign" and not d["raw"].get("duedate") for d in dls),
+        "Frist: Gruppenabgabe durch Teammitglied → erledigt": any(d["raw"].get("teamsubmission") and d["expected"] != "none"
+                                                                  and d["expected"]["done"] for d in dls),
+        "Frist: Entwurf → nicht erledigt": any(d["raw"].get("submissionstatus") == "draft" for d in dls),
+        "Frist: Test mit Prüfungswort → klausur": any(d["modname"] == "quiz" and d["expected"] != "none"
+                                                       and d["expected"]["kind"] == "klausur" for d in dls),
+        "Kurs-Termin Klausur mit Ort": any(e["expected"]["kind"] == "klausur" and e["expected"].get("location")
+                                          for mc in manifest["courses"] for e in mc.get("events", [])),
+        "Ankündigung im Nachrichtenforum": any(mc.get("announcements") for mc in manifest["courses"]),
+    })
     for name, present in cases.items():
         check(present, f"Grenzfall fehlt in den Testdaten: {name}")
 

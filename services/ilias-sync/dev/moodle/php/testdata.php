@@ -12,6 +12,7 @@ require('/var/www/html/config.php');
 require_once($CFG->dirroot . '/course/lib.php');
 require_once($CFG->libdir . '/pdflib.php');
 require_once($CFG->dirroot . '/lib/phpunit/classes/util.php');
+require_once($CFG->dirroot . '/mod/forum/lib.php');
 
 const PREFIX = 'ordo-';
 raise_memory_limit(MEMORY_EXTRA);
@@ -167,6 +168,22 @@ function ordo_draft(array $files): int {
 foreach ($DB->get_records_select('course', $DB->sql_like('shortname', ':p'), ['p' => PREFIX . '%']) as $old) {
     delete_course($old, false);
 }
+// delete_course lässt die persönlichen Termine von Verlängerungen (courseid 0) gelöschter Aufgaben liegen.
+// Solche Waisen lassen core_calendar_get_calendar_events für den Nutzer mit „invalidrecord“ scheitern (in R5 gesehen).
+// Gelöscht werden nur Termine, deren Aufgabe/Test es nicht mehr gibt.
+foreach (['assign', 'quiz'] as $mod) {
+    $DB->execute("DELETE FROM {event} WHERE modulename = ? AND instance NOT IN (SELECT id FROM {{$mod}})", [$mod]);
+}
+// Mitteilungen an die Testnutzer aus früheren Läufen („Sie haben eine Lösung abgegeben“) überleben das Löschen der Kurse
+$student2 = $DB->get_record('user', ['username' => 'student2', 'deleted' => 0]);
+if (!$student2) {
+    // zweites Teammitglied für die Gruppenabgabe (Dummy, meldet sich nie an)
+    $student2 = $gen->create_user(['username' => 'student2', 'firstname' => 'Max', 'lastname' => 'Test',
+        'email' => 'student2@example.com', 'lang' => 'de']);
+}
+foreach ([$student->id, $student2->id] as $uid) {
+    $DB->delete_records('notifications', ['useridto' => $uid]);
+}
 
 // Daten relativ zu heute, damit „laufend / vergangen / künftig“ bei jedem Lauf stimmt (Montag 00:00, Europe/Berlin)
 $tz = new DateTimeZone('Europe/Berlin');
@@ -179,59 +196,153 @@ $manifest = [
     'wwwroot' => $CFG->wwwroot,
     'user' => 'student1',
     'pathRule' => 'docs/moodle/README.md#pfade-auf-dem-mac',
+    // ab dann ist „Folien Woche 9“ (Voraussetzung: Datum) freigeschaltet und das Manifest veraltet
+    'validUntil' => $at('+2 weeks'),
     'courses' => [],
 ];
 
 /**
- * Kurs anlegen. $sections: [nummer => name|null] (null = Standardname des Formats),
- * $items: [[abschnitt, modname, name, [[filepath, filename, inhalt], …]], …]
+ * Kurs anlegen.
+ * $sections: [nummer => name|null|['name' => …, 'visible' => 0]] (null = Standardname des Formats).
+ * $items: [[abschnitt, modname, name, [[filepath, filename, inhalt], …], optionen], …]; optionen (alle optional):
+ *   'record'   zusätzliche Felder für create_module (duedate, timeclose, availability …)
+ *   'expect'   'visible' (Standard) | 'hidden' (versteckter Abschnitt) | 'restricted' (Voraussetzung nicht erfüllt):
+ *              Dateien von hidden/restricted dürfen student1 nicht erreichen → Manifest 'hiddenFiles'
+ *   'after'    function($cm, $course): wird nach dem Anlegen aufgerufen (Abgabe, Verlängerung, Überschreibung)
+ *   'deadline' erwartete Frist in Ordo-Form ['date', 'time', 'kind', 'done'] oder 'none' (darf nicht erscheinen)
+ * $extras: ['events' => [[name, timestart, timeduration, erwartet]], 'announcements' => [[betreff, text]]]
  */
-function ordo_course(array $c, array $sections, array $items): array {
-    global $gen, $student, $DB;
+function ordo_course(array $c, array $sections, array $items, array $extras = []): array {
+    global $gen, $student, $student2, $DB, $USER;
     $course = $gen->create_course([
         'fullname' => $c['fullname'], 'shortname' => PREFIX . $c['key'], 'format' => $c['format'],
         'numsections' => max(array_keys($sections)), 'startdate' => $c['start'], 'enddate' => $c['end'],
         'summary' => 'Ausgedachter Testkurs für Ordo.',
     ]);
     $gen->enrol_user($student->id, $course->id, 'student');
-    foreach ($sections as $num => $name) {
-        if ($name !== null) {
+    $tohide = [];
+    foreach ($sections as $num => $spec) {
+        if ($spec === null) {
+            continue;
+        }
+        $spec = is_array($spec) ? $spec : ['name' => $spec];
+        if (isset($spec['visible']) && !$spec['visible']) {
+            $tohide[] = $num;   // erst nach dem Anlegen der Aktivitäten verstecken, wie eine Lehrkraft (versteckt sie mit)
+            unset($spec['visible']);
+        }
+        if ($spec) {
             $section = $DB->get_record('course_sections', ['course' => $course->id, 'section' => $num], '*', MUST_EXIST);
-            course_update_section($course, $section, ['name' => $name]);
+            course_update_section($course, $section, $spec);
         }
     }
     $course = get_course($course->id);
     $entries = [];
-    foreach ($items as [$secnum, $modname, $name, $content]) {
-        $cm = $gen->create_module($modname, ['course' => $course->id, 'section' => $secnum, 'name' => $name,
-            'files' => ordo_draft($content)]);
+    $hidden = [];
+    $deadlines = [];
+    foreach ($items as $item) {
+        [$secnum, $modname, $name, $content] = $item;
+        $opts = $item[4] ?? [];
+        $record = ['course' => $course->id, 'section' => $secnum, 'name' => $name] + ($opts['record'] ?? []);
+        if ($modname === 'assign') {
+            // Datei-Abgabe wie an Unis (ohne Abgabeart wäre der Eintrag in der Zeitleiste nur nicht „actionable“)
+            $record += ['assignsubmission_file_enabled' => 1, 'assignsubmission_file_maxfiles' => 3,
+                'assignsubmission_file_maxsizebytes' => 10485760];
+        }
+        if ($content && $modname === 'assign') {
+            $record['introattachments'] = ordo_draft($content);
+        } else if ($content) {
+            $record['files'] = ordo_draft($content);
+        }
+        $cm = $gen->create_module($modname, $record);
+        if (isset($opts['after'])) {
+            $opts['after']($cm, $course);
+            // Generatoren wechseln kurz den Nutzer (z. B. Abgabe als student1); danach gilt sonst die Sprache des Admins
+            \core\session\manager::set_user(get_admin());
+            force_current_language('de');
+        }
         $section = $DB->get_record('course_sections', ['course' => $course->id, 'section' => $secnum], '*', MUST_EXIST);
         $modctx = context_module::instance($cm->cmid);
         // Namen genau wie core_course_get_contents (course/externallib.php): Abschnitt über get_section_name
         // (formatiert immer), Aktivität über \core_external\util::format_string im Modul-Kontext
         $secname = get_section_name($course, $section);
         $modshown = \core_external\util::format_string($name, $modctx);
-        // Was Moodle tatsächlich gespeichert hat (Moodle säubert Dateinamen, z. B. fällt „&“ weg; NFD bleibt NFD)
-        $stored = get_file_storage()->get_area_files($modctx->id, 'mod_' . $modname, 'content', false, 'filepath, filename', false);
-        if (!$stored) {
-            throw new coding_exception("Aktivität ohne Dateien: $name");
+        if ($content) {
+            // Was Moodle tatsächlich gespeichert hat (Moodle säubert Dateinamen, z. B. fällt „&“ weg; NFD bleibt NFD)
+            $area = $modname === 'assign' ? 'introattachment' : 'content';
+            $stored = get_file_storage()->get_area_files($modctx->id, 'mod_' . $modname, $area, false, 'filepath, filename', false);
+            if (!$stored) {
+                throw new coding_exception("Aktivität ohne Dateien: $name");
+            }
+            foreach ($stored as $sf) {
+                $entry = [
+                    'section' => $secnum, 'sectionId' => (int)$section->id, 'sectionName' => $secname,
+                    'cmid' => (int)$cm->cmid, 'modname' => $modname, 'module' => $modshown,
+                    'filepath' => $sf->get_filepath(), 'filename' => $sf->get_filename(), 'size' => (int)$sf->get_filesize(),
+                ];
+                if (($opts['expect'] ?? 'visible') === 'visible') {
+                    $entries[] = $entry;
+                } else {
+                    $hidden[] = $entry + ['reason' => $opts['expect']];
+                }
+            }
         }
-        foreach ($stored as $sf) {
-            $entries[] = [
-                'section' => $secnum, 'sectionId' => (int)$section->id, 'sectionName' => $secname,
-                'cmid' => (int)$cm->cmid, 'modname' => $modname, 'module' => $modshown,
-                'filepath' => $sf->get_filepath(), 'filename' => $sf->get_filename(), 'size' => (int)$sf->get_filesize(),
-            ];
+        if (isset($opts['deadline'])) {
+            $raw = [];
+            if ($modname === 'assign') {
+                $a = $DB->get_record('assign', ['id' => $cm->id], 'duedate, cutoffdate, teamsubmission', MUST_EXIST);
+                $raw = ['duedate' => (int)$a->duedate, 'cutoffdate' => (int)$a->cutoffdate];
+                if ($a->teamsubmission) {
+                    $raw['teamsubmission'] = 1;
+                }
+                $flags = $DB->get_record('assign_user_flags', ['assignment' => $cm->id, 'userid' => $student->id]);
+                if ($flags && $flags->extensionduedate) {
+                    $raw['extensionduedate'] = (int)$flags->extensionduedate;
+                }
+                $override = $DB->get_record('assign_overrides', ['assignid' => $cm->id, 'userid' => $student->id]);
+                if ($override && $override->duedate) {
+                    $raw['overrideduedate'] = (int)$override->duedate;
+                }
+                $sub = $DB->get_record_select('assign_submission', 'assignment = ? AND userid = ? AND latest = 1',
+                    [$cm->id, $student->id], 'status');
+                $raw['submissionstatus'] = $sub ? $sub->status : null;
+            } else if ($modname === 'quiz') {
+                $raw = ['timeclose' => (int)$DB->get_field('quiz', 'timeclose', ['id' => $cm->id])];
+            }
+            $deadlines[] = ['cmid' => (int)$cm->cmid, 'instance' => (int)$cm->id, 'modname' => $modname,
+                'name' => $name, 'visible' => ($opts['expect'] ?? 'visible') === 'visible', 'raw' => $raw,
+                'expected' => $opts['deadline']];
         }
     }
+    foreach ($tohide as $num) {
+        set_section_visible($course->id, $num, 0);
+    }
     $files = ordo_assign_paths($entries);
+
+    $events = [];
+    foreach ($extras['events'] ?? [] as [$ename, $start, $duration, $expected]) {
+        $ev = $gen->create_event(['name' => $ename, 'eventtype' => 'course', 'courseid' => $course->id,
+            'timestart' => $start, 'timeduration' => $duration, 'userid' => $USER->id,
+            'location' => $expected['location'] ?? '']);
+        $events[] = ['id' => (int)$ev->id, 'name' => $ename, 'timestart' => $start, 'timeduration' => $duration,
+            'expected' => $expected];
+    }
+    $announcements = [];
+    foreach ($extras['announcements'] ?? [] as [$subject, $message]) {
+        $forum = forum_get_course_forum($course->id, 'news');
+        $gen->get_plugin_generator('mod_forum')->create_discussion(['course' => $course->id, 'forum' => $forum->id,
+            'userid' => $USER->id, 'name' => $subject, 'message' => $message]);
+        $announcements[] = ['subject' => $subject, 'message' => $message];
+    }
+
+    force_current_language('de');
     $ctx = context_course::instance($course->id);
     return [
         'key' => $c['key'], 'id' => (int)$course->id, 'shortname' => $course->shortname,
         'fullnameRaw' => $c['fullname'], 'title' => html_entity_decode(\core_external\util::format_string($course->fullname, $ctx), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
         'format' => $c['format'], 'classification' => $c['classification'], 'semester' => $c['semester'],
         'startdate' => (int)$course->startdate, 'enddate' => (int)$course->enddate,
-        'files' => $files,
+        'files' => $files, 'hiddenFiles' => $hidden, 'deadlines' => $deadlines,
+        'events' => $events, 'announcements' => $announcements,
     ];
 }
 
@@ -240,12 +351,14 @@ $lecture = fn(int $n, string $topic) => ordo_pdf("Vorlesung $n: $topic", [
     "Thema dieser Woche: $topic.",
     "Lernziele: Definitionen kennen, Beispiele rechnen, Laufzeiten abschätzen.",
 ]);
-$sheet = fn(int $n, string $due) => ordo_pdf("Übungsblatt $n", [
-    "Abgabe bis $due, 10:00 Uhr in Moodle.",
+$sheet = fn(int $n, string $due, string $time = '10:00') => ordo_pdf("Übungsblatt $n", [
+    "Abgabe bis $due, $time Uhr in Moodle.",
     "Aufgabe 1: Rechnen Sie das Beispiel aus der Vorlesung nach.",
     "Aufgabe 2: Beweisen Sie die Aussage aus Satz 2.",
 ], 'P');
 $duefmt = fn(string $rel) => $monday->modify($rel)->format('d.m.Y');
+$day = fn(string $rel) => $monday->modify($rel)->format('Y-m-d');            // erwartetes Datum (Europe/Berlin)
+$aGen = $gen->get_plugin_generator('mod_assign');
 
 // 1. Laufendes Semester, Wochenformat (Abschnittsnamen = Datumsbereiche des Formats), Name mehrsprachig
 $manifest['courses'][] = ordo_course(
@@ -254,7 +367,7 @@ $manifest['courses'][] = ordo_course(
      'start' => $at('-8 weeks'), 'end' => $at('+10 weeks')],
     // 18 Abschnitte wie ein echtes Semester: das Wochenformat setzt das Kursende automatisch auf Start + Abschnitte
     // (automaticenddate); mit nur 4 Abschnitten wäre der Kurs für Moodle schon „vergangen“ (in R4 gesehen)
-    array_fill(0, 19, null),
+    array_fill(0, 9, null) + [9 => ['visible' => 0]] + array_fill(10, 9, null),   // Abschnitt 9 versteckt
     [
         [0, 'resource', 'Organisatorisches', [['/', 'Orga_ADS.pdf', ordo_pdf('Organisatorisches', [
             'Vorlesung: Montag 10:00–11:30 Uhr, Hörsaal A1.',
@@ -270,6 +383,102 @@ $manifest['courses'][] = ordo_course(
             ['/Lösungen/Alt/', 'Altklausur 2025.pdf', ordo_pdf('Altklausur 2025', ['Klausur vom Februar 2025.'], 'P')],
         ]],
         [4, 'resource', 'Messdaten', [['/', 'Messdaten_gross.csv', ordo_big_csv(15 * 1024 * 1024)]]],
+
+        // ---- Teil 2: Fristen, Sichtbarkeit, andere Aktivitäten
+        // Aufgabe mit Blatt als Anhang, Abgabe nächsten Montag 10:00, Abgabeschluss zwei Tage später
+        [5, 'assign', 'Übungsblatt 3', [['/', 'Blatt03.pdf', $sheet(3, $duefmt('+1 week'))]], [
+            'record' => ['duedate' => $at('+1 week 10:00'), 'cutoffdate' => $at('+1 week +2 days 10:00')],
+            'deadline' => ['date' => $day('+1 week'), 'time' => 'by 10:00', 'kind' => 'abgabe', 'done' => false],
+        ]],
+        // von student1 abgegeben → erledigt
+        [4, 'assign', 'Übungsblatt 1', [], [
+            'record' => ['duedate' => $at('-1 week 10:00'), 'submissiondrafts' => 0, 'assignsubmission_onlinetext_enabled' => 1],
+            'after' => function($cm) use ($aGen, $student) {
+                $aGen->create_submission(['cmid' => $cm->cmid, 'userid' => $student->id,
+                    'onlinetext' => 'Meine Lösung zu Blatt 1.', 'status' => 'submitted']);
+            },
+            'deadline' => ['date' => $day('-1 week'), 'time' => 'by 10:00', 'kind' => 'abgabe', 'done' => true],
+        ]],
+        // Abgabe „bis Mitternacht“: Moodle speichert 00:00 des Folgetags → Ordo zeigt „by midnight“ am Vortag (Sonntag)
+        [6, 'assign', 'Übungsblatt 4', [['/', 'Blatt04.pdf', $sheet(4, $duefmt('+2 weeks -1 day'), '23:59')]], [
+            'record' => ['duedate' => $at('+2 weeks')],
+            'deadline' => ['date' => $day('+2 weeks -1 day'), 'time' => 'by midnight', 'kind' => 'abgabe', 'done' => false],
+        ]],
+        // persönliche Verlängerung (steht nur im Abgabestand, nicht in mod_assign_get_assignments)
+        [7, 'assign', 'Übungsblatt 5', [], [
+            'record' => ['duedate' => $at('+3 weeks 10:00')],
+            'after' => function($cm) use ($aGen, $student, $at) {
+                $aGen->create_extension(['cmid' => $cm->cmid, 'userid' => $student->id,
+                    'extensionduedate' => $at('+3 weeks +2 days 12:00')]);
+            },
+            'deadline' => ['date' => $day('+3 weeks +2 days'), 'time' => 'by 12:00', 'kind' => 'abgabe', 'done' => false],
+        ]],
+        // persönliche Überschreibung (rechnet mod_assign_get_assignments selbst ein)
+        [7, 'assign', 'Übungsblatt 5 (Gruppe B)', [], [
+            'record' => ['duedate' => $at('+3 weeks 10:00')],
+            'after' => function($cm) use ($aGen, $student, $at) {
+                $aGen->create_override(['assignid' => $cm->id, 'userid' => $student->id, 'duedate' => $at('+3 weeks +1 day 14:00')]);
+            },
+            'deadline' => ['date' => $day('+3 weeks +1 day'), 'time' => 'by 14:00', 'kind' => 'abgabe', 'done' => false],
+        ]],
+        // Gruppenabgabe: student2 gibt für das Team ab → für student1 erledigt (Stand steht in lastattempt.teamsubmission)
+        [6, 'assign', 'Gruppenprojekt Meilenstein 1', [], [
+            'record' => ['duedate' => $at('+1 week +4 days 23:00'), 'teamsubmission' => 1, 'requireallteammemberssubmit' => 0,
+                'submissiondrafts' => 0, 'assignsubmission_onlinetext_enabled' => 1],
+            'after' => function($cm, $course) use ($aGen, $gen, $student, $student2) {
+                $gen->enrol_user($student2->id, $course->id, 'student');
+                $group = $gen->create_group(['courseid' => $course->id, 'name' => 'Team A']);
+                $gen->create_group_member(['groupid' => $group->id, 'userid' => $student->id]);
+                $gen->create_group_member(['groupid' => $group->id, 'userid' => $student2->id]);
+                $aGen->create_submission(['cmid' => $cm->cmid, 'userid' => $student2->id,
+                    'onlinetext' => 'Abgabe für Team A.', 'status' => 'submitted']);
+            },
+            'deadline' => ['date' => $day('+1 week +4 days'), 'time' => 'by 23:00', 'kind' => 'abgabe', 'done' => true],
+        ]],
+        // Entwurf (noch nicht abgegeben) → nicht erledigt
+        [6, 'assign', 'Übungsblatt 6', [], [
+            'record' => ['duedate' => $at('+4 weeks 10:00'), 'submissiondrafts' => 1, 'assignsubmission_onlinetext_enabled' => 1],
+            'after' => function($cm) use ($aGen, $student) {
+                $aGen->create_submission(['cmid' => $cm->cmid, 'userid' => $student->id, 'onlinetext' => 'Erst angefangen.']);
+            },
+            'deadline' => ['date' => $day('+4 weeks'), 'time' => 'by 10:00', 'kind' => 'abgabe', 'done' => false],
+        ]],
+        // Aufgabe ohne Fälligkeitsdatum → keine Frist
+        [6, 'assign', 'Freiwillige Zusatzaufgabe', [], ['record' => ['duedate' => 0], 'deadline' => 'none']],
+        // Test mit Prüfungswort → „klausur“ (Regel EXAM wie deadlines.py)
+        [7, 'quiz', 'Zwischentest Kapitel 1–3', [], [
+            'record' => ['timeopen' => $at('+2 weeks +2 days 08:00'), 'timeclose' => $at('+2 weeks +2 days 09:00')],
+            'deadline' => ['date' => $day('+2 weeks +2 days'), 'time' => 'by 09:00', 'kind' => 'klausur', 'done' => false],
+        ]],
+        // Test mit Schließdatum
+        [5, 'quiz', 'Online-Quiz 3', [], [
+            'record' => ['timeopen' => $at('-1 day'), 'timeclose' => $at('+1 week +3 days 18:00')],
+            'deadline' => ['date' => $day('+1 week +3 days'), 'time' => 'by 18:00', 'kind' => 'abgabe', 'done' => false],
+        ]],
+        // Buch, Textseite, Link (keine Dateien für Ordo; Buch/Seite später als PDF, siehe Backlog)
+        [1, 'book', 'Skript Kapitel 1', [], ['after' => function($cm) use ($gen) {
+            $gen->get_plugin_generator('mod_book')->create_chapter(['bookid' => $cm->id, 'title' => '1.1 Grundbegriffe',
+                'content' => '<p>Ein Algorithmus ist eine eindeutige Handlungsvorschrift.</p>']);
+        }]],
+        [1, 'page', 'Lernhinweise', [], ['record' => ['content' => '<p>Bitte vor der Übung die Folien lesen.</p>']]],
+        [1, 'url', 'Externes Skript', [], ['record' => ['externalurl' => 'https://www.example.org/skript.pdf']]],
+        // versteckter Abschnitt: weder Datei noch Frist dürfen student1 erreichen
+        [9, 'resource', 'Geheim', [['/', 'Geheim.pdf', ordo_pdf('Geheim', ['Darf nicht geladen werden.'], 'P')]], ['expect' => 'hidden']],
+        [9, 'assign', 'Geheimes Blatt', [], [
+            'record' => ['duedate' => $at('+4 weeks 10:00')], 'expect' => 'hidden', 'deadline' => 'none',
+        ]],
+        // Voraussetzung (erst ab übernächster Woche): sichtbar, aber nicht abrufbar
+        [8, 'resource', 'Folien Woche 9', [['/', 'Folien_W9.pdf', $lecture(9, 'Hashing')]], [
+            'record' => ['availability' => json_encode(['op' => '&', 'c' => [['type' => 'date', 'd' => '>=', 't' => $at('+2 weeks')]],
+                'showc' => [true]])],
+            'expect' => 'restricted',
+        ]],
+    ],
+    [
+        // Kurs-Termin „Klausur“ (Dienstag in 9 Wochen, 09:30–11:30)
+        'events' => [['Klausur Algorithmen und Datenstrukturen', $at('+9 weeks +1 day 09:30'), 7200,
+            ['date' => $day('+9 weeks +1 day'), 'time' => '09:30–11:30', 'kind' => 'klausur', 'location' => 'Hörsaal A1']]],
+        'announcements' => [['Raumänderung am Montag', '<p>Die Vorlesung am Montag findet ausnahmsweise in Hörsaal B statt.</p>']],
     ]
 );
 
