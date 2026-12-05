@@ -1,7 +1,7 @@
 {
  "contentType": "application/json",
  "request": {
-  "assignid": 188,
+  "assignid": 197,
   "endpoint": "webservice/rest/server.php",
   "moodlewsrestformat": "json",
   "moodlewssettingfileurl": "true",
@@ -24,10 +24,10 @@
    "gradingstatus": "notgraded",
    "locked": false,
    "submission": {
-    "assignment": 188,
+    "assignment": 197,
     "attemptnumber": 0,
     "groupid": 0,
-    "id": 206,
+    "id": 216,
     "latest": 1,
     "plugins": [
      {
@@ -46,8 +46,8 @@
      }
     ],
     "status": "new",
-    "timecreated": 1796504159,
-    "timemodified": 1796504159,
+    "timecreated": 1796504203,
+    "timemodified": 1796504203,
     "timestarted": null,
     "userid": 3
    },
@@ -55,7 +55,7 @@
    "submissionsenabled": true,
    "timelimit": 0,
    "usergroups": [
-    21
+    22
    ]
   },
   "warnings": []

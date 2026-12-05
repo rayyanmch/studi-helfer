@@ -38,6 +38,7 @@ set_config('lang', 'de');
 set_config('timezone', 'Europe/Berlin');
 set_config('forcetimezone', '99');   // Nutzer folgen der Zeitzone der Seite
 set_config('debug', 0);
+set_config('maintenance_enabled', 0);   // falls ein abgebrochener Fixture-Lauf Wartung anließ
 set_config('debugdisplay', 0);
 
 filter_set_global_state('multilang', TEXTFILTER_ON);

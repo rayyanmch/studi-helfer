@@ -1,0 +1,16 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "endpoint": "login/token.php",
+  "password": "<redacted>",
+  "username": "student1"
+ },
+ "response": {
+  "debuginfo": null,
+  "error": "Wartungsmodus: Die Website ist momentan nicht verfügbar!",
+  "errorcode": "sitemaintenance",
+  "reproductionlink": null,
+  "stacktrace": null
+ },
+ "status": 200
+}

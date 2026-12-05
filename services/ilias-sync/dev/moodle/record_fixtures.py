@@ -1,10 +1,16 @@
 """Nimmt Antworten des Test-Moodles als Fixtures auf (für Tests des Moodle-Abrufs ohne laufendes Moodle).
 
     python3 -I services/ilias-sync/dev/moodle/record_fixtures.py            schreibt tests/fixtures/moodle/
-    python3 -I services/ilias-sync/dev/moodle/record_fixtures.py --check    nimmt neu auf und vergleicht nur die Form
+    python3 -I services/ilias-sync/dev/moodle/record_fixtures.py --check [--scenarios]
+                                                                            nimmt neu auf und vergleicht nur die Form
                                                                             (Schlüssel, Typen, Anzahl) mit den
                                                                             eingecheckten; Ids und Zeiten ändern sich
-                                                                            bei jedem `moodle.sh testdata`
+                                                                            bei jedem `moodle.sh testdata`;
+                                                                            Fehlerszenarien (Einstellungen umschalten)
+                                                                            nur mit --scenarios
+Die Fehlerszenarien schalten das Test-Moodle kurz um (App-Dienst aus, Wartung, nur SSO) und stellen es danach
+zurück, auch bei Abbruch oder SIGTERM. Wurde der Prozess hart beendet (SIGKILL): `bash moodle.sh setup` stellt alles
+zurück.
 
 Aufgenommen wird als student1 (Dummy-Zugang aus moodle.sh), was der Moodle-Abruf in Ordo braucht: öffentliche
 Konfiguration, Anmeldung, Konto, Kurslisten, Inhalte, Aufgaben samt Abgabestand, Tests, Kurs-Termine, Zeitleiste,
@@ -22,9 +28,12 @@ import hashlib
 import json
 import os
 import re
+import signal
+import subprocess
 import sys
 import tempfile
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -59,11 +68,25 @@ def slug(name: str) -> str:
 
 def post(url: str, data: dict[str, Any]) -> tuple[int, str, bytes]:
     body = urllib.parse.urlencode(data).encode()
-    with urllib.request.urlopen(urllib.request.Request(url, data=body), timeout=60) as r:
-        return r.status, r.headers.get("Content-Type", ""), r.read()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=body), timeout=60) as r:
+            return r.status, r.headers.get("Content-Type", ""), r.read()
+    except urllib.error.HTTPError as e:  # z. B. 503 im Wartungsmodus: Antwort trotzdem aufnehmen
+        return e.code, e.headers.get("Content-Type", ""), e.read()
 
 
-def record(manifest_path: Path, out: Path) -> list[str]:
+def moodle_sh(*args: str) -> str:
+    r = subprocess.run(["bash", str(HERE / "moodle.sh"), *args], capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        raise SystemExit(f"moodle.sh {args[0]} fehlgeschlagen: {r.stderr[-500:]}")
+    return r.stdout
+
+
+def setting(name: str, value: str) -> None:
+    moodle_sh("php", str(HERE / "php" / "setting.php"), f"ORDO_SETTING={name}", f"ORDO_VALUE={value}")
+
+
+def record(manifest_path: Path, out: Path, scenarios: bool = True) -> list[str]:
     manifest = json.loads(manifest_path.read_text())
     base = manifest["wwwroot"].rstrip("/")
     if urllib.parse.urlparse(base).hostname not in ("localhost", "127.0.0.1"):
@@ -76,7 +99,8 @@ def record(manifest_path: Path, out: Path) -> list[str]:
         try:
             response: Any = json.loads(text)
         except json.JSONDecodeError:
-            response = {"_raw_bytes": len(body)}
+            # z. B. HTML-Seite im Wartungsmodus: Länge und Anfang (ohne Geheimnisse, wird unten geprüft)
+            response = {"_raw_bytes": len(body), "_text_head": re.sub(r"\s+", " ", text)[:200]}
         fixtures[name] = {"request": request, "status": status, "contentType": ctype.split(";")[0], "response": response}
         return response
 
@@ -156,6 +180,52 @@ def record(manifest_path: Path, out: Path) -> list[str]:
             keep("error_file_without_token", {"endpoint": "webservice/pluginfile.php", "token": None}, r.status,
                  r.headers.get("Content-Type", ""), r.read())
 
+    # Fehlerfälle: Einstellung kurz umschalten, öffentliche Konfiguration, Anmeldung und einen Aufruf aufnehmen,
+    # danach in jedem Fall zurückstellen (auch bei Abbruch)
+    def public_config() -> tuple[int, str, bytes]:
+        req = urllib.request.Request(f"{base}/lib/ajax/service-nologin.php?info=tool_mobile_get_public_config",
+                                     data=payload, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.status, r.headers.get("Content-Type", ""), r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers.get("Content-Type", ""), e.read()
+
+    def scenario(prefix: str, on: Any, off: Any) -> None:
+        try:
+            on()  # im try: schlägt es nach dem Umschalten fehl, wird trotzdem zurückgestellt
+            keep(f"{prefix}_public_config", {"endpoint": "lib/ajax/service-nologin.php"}, *public_config())
+            s, ct, b = post(f"{base}/login/token.php", {"username": USER, "password": PASSWORD, "service": "moodle_mobile_app"})
+            try:
+                got = json.loads(b)
+                if isinstance(got, dict):
+                    secrets.update(v for v in (got.get("token"), got.get("privatetoken")) if v)
+            except json.JSONDecodeError:
+                pass
+            keep(f"{prefix}_token", {"endpoint": "login/token.php", "username": USER, "password": REDACTED}, s, ct, b)
+            s, ct, b = post(f"{base}/webservice/rest/server.php", {"wstoken": token, "wsfunction": "core_webservice_get_site_info", **FILTER})
+            keep(f"{prefix}_site_info", {"endpoint": "webservice/rest/server.php", "wsfunction": "core_webservice_get_site_info"}, s, ct, b)
+        finally:
+            off()
+
+    if scenarios:
+        # SIGTERM (z. B. Zeitlimit eines Tests) wie Strg-C behandeln, damit die finally-Blöcke zurückstellen
+        def on_term(*_: Any) -> None:
+            raise KeyboardInterrupt()
+
+        old_term = signal.signal(signal.SIGTERM, on_term)
+        try:
+            scenario("scenario_mobile_disabled", lambda: setting("mobile", "0"), lambda: setting("mobile", "1"))
+            scenario("scenario_maintenance_ui", lambda: setting("maintenance", "1"), lambda: setting("maintenance", "0"))
+            scenario("scenario_maintenance_cli", lambda: moodle_sh("cli", "maintenance.php", "--enable"),
+                     lambda: moodle_sh("cli", "maintenance.php", "--disable"))
+            scenario("scenario_sso_only", lambda: setting("typeoflogin", "2"), lambda: setting("typeoflogin", "1"))
+        finally:
+            signal.signal(signal.SIGTERM, old_term)
+        state = json.loads(public_config()[2])[0]["data"]
+        if state.get("enablemobilewebservice") != 1 or str(state.get("typeoflogin")) != "1" or state.get("maintenanceenabled"):
+            raise SystemExit(f"Test-Moodle nicht zurückgestellt: {state} (bash moodle.sh setup)")
+
     # schreiben, vorher Geheimnisse ersetzen und gegenprüfen
     texts: dict[str, str] = {}
     for name, fx in sorted(fixtures.items()):
@@ -196,7 +266,8 @@ def main() -> int:
     manifest = manifest_path()
     if "--check" in sys.argv:
         with tempfile.TemporaryDirectory() as tmp:
-            names = record(manifest, Path(tmp))
+            with_scenarios = "--scenarios" in sys.argv
+            names = record(manifest, Path(tmp), scenarios=with_scenarios)
             diffs = []
             for name in names:
                 old = OUT / f"{name}.json"
@@ -206,7 +277,8 @@ def main() -> int:
                 if shape(json.loads(old.read_text())) != shape(json.loads((Path(tmp) / f"{name}.json").read_text())):
                     diffs.append(f"andere Form: {name}")
             diffs += [f"fehlt jetzt: {p.stem}" for p in OUT.glob("*.json")
-                      if p.stem not in ("manifest", "CHECKSUMS") and p.stem not in names]
+                      if p.stem not in ("manifest", "CHECKSUMS") and p.stem not in names
+                      and (with_scenarios or not p.stem.startswith("scenario_"))]
         for d in diffs:
             print("ABWEICHUNG", d)
         print(f"Fixtures-Vergleich: {len(names)} aufgenommen, {len(diffs)} Abweichungen")

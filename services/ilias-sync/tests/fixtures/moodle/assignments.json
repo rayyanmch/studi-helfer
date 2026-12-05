@@ -1,10 +1,10 @@
 {
  "contentType": "application/json",
  "request": {
-  "courseids[0]": 82,
-  "courseids[1]": 83,
-  "courseids[2]": 84,
-  "courseids[3]": 85,
+  "courseids[0]": 86,
+  "courseids[1]": 87,
+  "courseids[2]": 88,
+  "courseids[3]": 89,
   "endpoint": "webservice/rest/server.php",
   "moodlewsrestformat": "json",
   "moodlewssettingfileurl": "true",
@@ -19,7 +19,7 @@
       "allowsubmissionsfromdate": 0,
       "attemptreopenmethod": "untilpass",
       "blindmarking": 0,
-      "cmid": 707,
+      "cmid": 742,
       "completionsubmit": 0,
       "configs": [
        {
@@ -53,24 +53,24 @@
         "value": "0"
        }
       ],
-      "course": 82,
+      "course": 86,
       "cutoffdate": 1796806800,
       "duedate": 1796634000,
       "grade": 100,
       "gradingduedate": 0,
       "hidegrader": 0,
-      "id": 181,
+      "id": 190,
       "intro": "Test assign 1",
       "introattachments": [
        {
         "filename": "Blatt03.pdf",
         "filepath": "/",
         "filesize": 145845,
-        "fileurl": "http://localhost:8360/webservice/pluginfile.php/800/mod_assign/introattachment/0/Blatt03.pdf",
+        "fileurl": "http://localhost:8360/webservice/pluginfile.php/839/mod_assign/introattachment/0/Blatt03.pdf",
         "icon": "f/pdf",
         "isexternalfile": false,
         "mimetype": "application/pdf",
-        "timemodified": 1796504154
+        "timemodified": 1796504197
        }
       ],
       "introfiles": [],
@@ -93,13 +93,13 @@
       "teamsubmission": 0,
       "teamsubmissiongroupingid": 0,
       "timelimit": 0,
-      "timemodified": 1796504154
+      "timemodified": 1796504197
      },
      {
       "allowsubmissionsfromdate": 0,
       "attemptreopenmethod": "untilpass",
       "blindmarking": 0,
-      "cmid": 708,
+      "cmid": 743,
       "completionsubmit": 0,
       "configs": [
        {
@@ -151,24 +151,24 @@
         "value": "0"
        }
       ],
-      "course": 82,
+      "course": 86,
       "cutoffdate": 0,
       "duedate": 1795424400,
       "grade": 100,
       "gradingduedate": 0,
       "hidegrader": 0,
-      "id": 182,
+      "id": 191,
       "intro": "Test assign 2",
       "introattachments": [
        {
         "filename": "Blatt01.pdf",
         "filepath": "/",
         "filesize": 145844,
-        "fileurl": "http://localhost:8360/webservice/pluginfile.php/801/mod_assign/introattachment/0/Blatt01.pdf",
+        "fileurl": "http://localhost:8360/webservice/pluginfile.php/840/mod_assign/introattachment/0/Blatt01.pdf",
         "icon": "f/pdf",
         "isexternalfile": false,
         "mimetype": "application/pdf",
-        "timemodified": 1796504154
+        "timemodified": 1796504197
        }
       ],
       "introfiles": [],
@@ -191,13 +191,13 @@
       "teamsubmission": 0,
       "teamsubmissiongroupingid": 0,
       "timelimit": 0,
-      "timemodified": 1796504154
+      "timemodified": 1796504197
      },
      {
       "allowsubmissionsfromdate": 0,
       "attemptreopenmethod": "untilpass",
       "blindmarking": 0,
-      "cmid": 709,
+      "cmid": 744,
       "completionsubmit": 0,
       "configs": [
        {
@@ -231,24 +231,24 @@
         "value": "0"
        }
       ],
-      "course": 82,
+      "course": 86,
       "cutoffdate": 0,
       "duedate": 1797202800,
       "grade": 100,
       "gradingduedate": 0,
       "hidegrader": 0,
-      "id": 183,
+      "id": 192,
       "intro": "Test assign 3",
       "introattachments": [
        {
         "filename": "Blatt04.pdf",
         "filepath": "/",
         "filesize": 145846,
-        "fileurl": "http://localhost:8360/webservice/pluginfile.php/802/mod_assign/introattachment/0/Blatt04.pdf",
+        "fileurl": "http://localhost:8360/webservice/pluginfile.php/841/mod_assign/introattachment/0/Blatt04.pdf",
         "icon": "f/pdf",
         "isexternalfile": false,
         "mimetype": "application/pdf",
-        "timemodified": 1796504154
+        "timemodified": 1796504198
        }
       ],
       "introfiles": [],
@@ -271,13 +271,13 @@
       "teamsubmission": 0,
       "teamsubmissiongroupingid": 0,
       "timelimit": 0,
-      "timemodified": 1796504154
+      "timemodified": 1796504198
      },
      {
       "allowsubmissionsfromdate": 0,
       "attemptreopenmethod": "untilpass",
       "blindmarking": 0,
-      "cmid": 710,
+      "cmid": 745,
       "completionsubmit": 0,
       "configs": [
        {
@@ -311,24 +311,24 @@
         "value": "0"
        }
       ],
-      "course": 82,
+      "course": 86,
       "cutoffdate": 0,
       "duedate": 1797843600,
       "grade": 100,
       "gradingduedate": 0,
       "hidegrader": 0,
-      "id": 184,
+      "id": 193,
       "intro": "Test assign 4",
       "introattachments": [
        {
         "filename": "Blatt05.pdf",
         "filepath": "/",
         "filesize": 145845,
-        "fileurl": "http://localhost:8360/webservice/pluginfile.php/803/mod_assign/introattachment/0/Blatt05.pdf",
+        "fileurl": "http://localhost:8360/webservice/pluginfile.php/842/mod_assign/introattachment/0/Blatt05.pdf",
         "icon": "f/pdf",
         "isexternalfile": false,
         "mimetype": "application/pdf",
-        "timemodified": 1796504154
+        "timemodified": 1796504198
        }
       ],
       "introfiles": [],
@@ -351,13 +351,13 @@
       "teamsubmission": 0,
       "teamsubmissiongroupingid": 0,
       "timelimit": 0,
-      "timemodified": 1796504154
+      "timemodified": 1796504198
      },
      {
       "allowsubmissionsfromdate": 0,
       "attemptreopenmethod": "untilpass",
       "blindmarking": 0,
-      "cmid": 711,
+      "cmid": 746,
       "completionsubmit": 0,
       "configs": [
        {
@@ -391,13 +391,13 @@
         "value": "0"
        }
       ],
-      "course": 82,
+      "course": 86,
       "cutoffdate": 0,
       "duedate": 1797944400,
       "grade": 100,
       "gradingduedate": 0,
       "hidegrader": 0,
-      "id": 185,
+      "id": 194,
       "intro": "Test assign 5",
       "introattachments": [],
       "introfiles": [],
@@ -420,13 +420,13 @@
       "teamsubmission": 0,
       "teamsubmissiongroupingid": 0,
       "timelimit": 0,
-      "timemodified": 1796504154
+      "timemodified": 1796504198
      },
      {
       "allowsubmissionsfromdate": 0,
       "attemptreopenmethod": "untilpass",
       "blindmarking": 0,
-      "cmid": 712,
+      "cmid": 747,
       "completionsubmit": 0,
       "configs": [
        {
@@ -478,13 +478,13 @@
         "value": "0"
        }
       ],
-      "course": 82,
+      "course": 86,
       "cutoffdate": 0,
       "duedate": 1797026400,
       "grade": 100,
       "gradingduedate": 0,
       "hidegrader": 0,
-      "id": 186,
+      "id": 195,
       "intro": "Test assign 6",
       "introattachments": [],
       "introfiles": [],
@@ -507,13 +507,13 @@
       "teamsubmission": 1,
       "teamsubmissiongroupingid": 0,
       "timelimit": 0,
-      "timemodified": 1796504154
+      "timemodified": 1796504198
      },
      {
       "allowsubmissionsfromdate": 0,
       "attemptreopenmethod": "untilpass",
       "blindmarking": 0,
-      "cmid": 713,
+      "cmid": 748,
       "completionsubmit": 0,
       "configs": [
        {
@@ -565,13 +565,13 @@
         "value": "0"
        }
       ],
-      "course": 82,
+      "course": 86,
       "cutoffdate": 0,
       "duedate": 1798448400,
       "grade": 100,
       "gradingduedate": 0,
       "hidegrader": 0,
-      "id": 187,
+      "id": 196,
       "intro": "Test assign 7",
       "introattachments": [],
       "introfiles": [],
@@ -594,13 +594,13 @@
       "teamsubmission": 0,
       "teamsubmissiongroupingid": 0,
       "timelimit": 0,
-      "timemodified": 1796504154
+      "timemodified": 1796504198
      },
      {
       "allowsubmissionsfromdate": 0,
       "attemptreopenmethod": "untilpass",
       "blindmarking": 0,
-      "cmid": 714,
+      "cmid": 749,
       "completionsubmit": 0,
       "configs": [
        {
@@ -634,13 +634,13 @@
         "value": "0"
        }
       ],
-      "course": 82,
+      "course": 86,
       "cutoffdate": 0,
       "duedate": 0,
       "grade": 100,
       "gradingduedate": 0,
       "hidegrader": 0,
-      "id": 188,
+      "id": 197,
       "intro": "Test assign 8",
       "introattachments": [],
       "introfiles": [],
@@ -663,40 +663,40 @@
       "teamsubmission": 0,
       "teamsubmissiongroupingid": 0,
       "timelimit": 0,
-      "timemodified": 1796504154
+      "timemodified": 1796504198
      }
     ],
     "fullname": "Algorithmen und Datenstrukturen",
-    "id": 82,
+    "id": 86,
     "shortname": "ordo-ads",
-    "timemodified": 1796504154
+    "timemodified": 1796504197
    },
    {
     "assignments": [],
     "fullname": "Grundlagen der BWL &amp; Rechnungswesen",
-    "id": 83,
+    "id": 87,
     "shortname": "ordo-bwl",
-    "timemodified": 1796504156
+    "timemodified": 1796504199
    },
    {
     "assignments": [],
     "fullname": "Mathematik für Informatik 0",
-    "id": 84,
+    "id": 88,
     "shortname": "ordo-mathe0",
-    "timemodified": 1796504156
+    "timemodified": 1796504200
    },
    {
     "assignments": [],
     "fullname": "Vorkurs Statistik",
-    "id": 85,
+    "id": 89,
     "shortname": "ordo-vorkurs",
-    "timemodified": 1796504156
+    "timemodified": 1796504200
    }
   ],
   "warnings": [
    {
     "item": "module",
-    "itemid": 721,
+    "itemid": 756,
     "message": "No access rights in module context",
     "warningcode": "1"
    }

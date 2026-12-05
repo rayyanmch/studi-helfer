@@ -20,7 +20,9 @@ MANIFEST = tests.DEV_DIR / "testdata" / "manifest.json"
 
 def run(script: str, *args: str) -> subprocess.CompletedProcess[str]:
     # Unterprozess mit dem Schutz des Gerüsts (Datenordner, Zuhause, toter Proxy, leerer Schlüsselbund)
-    env = tests.subprocess_env() | {"ORDO_MOODLE_MANIFEST": str(MANIFEST)}
+    # DOCKER_CONFIG: record_fixtures schaltet für Fehlerfälle Einstellungen über moodle.sh um (Docker); nur die
+    # Docker-Konfiguration kommt aus dem echten Zuhause, HOME bleibt der Temp-Ordner
+    env = tests.subprocess_env() | {"ORDO_MOODLE_MANIFEST": str(MANIFEST), "DOCKER_CONFIG": str(tests.REAL_HOME / ".docker")}
     return subprocess.run([sys.executable, "-I", str(DEV / script), *args], capture_output=True, text=True, timeout=600,
                           env=env)
 

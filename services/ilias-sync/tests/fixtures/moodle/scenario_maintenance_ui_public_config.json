@@ -1,0 +1,48 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "endpoint": "lib/ajax/service-nologin.php"
+ },
+ "response": [
+  {
+   "data": {
+    "agedigitalconsentverification": false,
+    "authinstructions": "",
+    "authloginviaemail": 0,
+    "authnoneenabled": 0,
+    "autolang": 1,
+    "country": "0",
+    "enablemobilewebservice": 1,
+    "enablewebservices": 1,
+    "forgottenpasswordurl": "",
+    "guestlogin": 1,
+    "httpswwwroot": "http://localhost:8360",
+    "lang": "de",
+    "langlist": "",
+    "langmenu": 1,
+    "launchurl": "http://localhost:8360/admin/tool/mobile/launch.php",
+    "locale": "",
+    "maintenanceenabled": 1,
+    "maintenancemessage": "",
+    "mobilecssurl": "",
+    "registerauth": "",
+    "rememberusername": 2,
+    "showloginform": 1,
+    "sitename": "Ordo Test-Moodle",
+    "supportavailability": 1,
+    "supportpage": "",
+    "tool_mobile_androidappid": "com.moodle.moodlemobile",
+    "tool_mobile_disabledfeatures": "",
+    "tool_mobile_iosappid": "633359593",
+    "tool_mobile_minimumversion": "",
+    "tool_mobile_qrcodetype": 1,
+    "tool_mobile_setuplink": "https://download.moodle.org/mobile",
+    "typeoflogin": 1,
+    "warnings": [],
+    "wwwroot": "http://localhost:8360"
+   },
+   "error": false
+  }
+ ],
+ "status": 200
+}

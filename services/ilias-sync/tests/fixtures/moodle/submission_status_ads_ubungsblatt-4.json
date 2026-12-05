@@ -1,7 +1,7 @@
 {
  "contentType": "application/json",
  "request": {
-  "assignid": 183,
+  "assignid": 192,
   "endpoint": "webservice/rest/server.php",
   "moodlewsrestformat": "json",
   "moodlewssettingfileurl": "true",
@@ -16,11 +16,11 @@
       "filename": "Blatt04.pdf",
       "filepath": "/",
       "filesize": 145846,
-      "fileurl": "http://localhost:8360/webservice/pluginfile.php/802/mod_assign/introattachment/0/Blatt04.pdf",
+      "fileurl": "http://localhost:8360/webservice/pluginfile.php/841/mod_assign/introattachment/0/Blatt04.pdf",
       "icon": "f/pdf",
       "isexternalfile": false,
       "mimetype": "application/pdf",
-      "timemodified": 1796504154
+      "timemodified": 1796504198
      }
     ]
    }
@@ -35,10 +35,10 @@
    "gradingstatus": "notgraded",
    "locked": false,
    "submission": {
-    "assignment": 183,
+    "assignment": 192,
     "attemptnumber": 0,
     "groupid": 0,
-    "id": 203,
+    "id": 213,
     "latest": 1,
     "plugins": [
      {
@@ -57,8 +57,8 @@
      }
     ],
     "status": "new",
-    "timecreated": 1796504158,
-    "timemodified": 1796504158,
+    "timecreated": 1796504203,
+    "timemodified": 1796504203,
     "timestarted": null,
     "userid": 3
    },
@@ -66,7 +66,7 @@
    "submissionsenabled": true,
    "timelimit": 0,
    "usergroups": [
-    21
+    22
    ]
   },
   "warnings": []

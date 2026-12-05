@@ -1,7 +1,7 @@
 {
  "contentType": "application/json",
  "request": {
-  "courseid": 83,
+  "courseid": 87,
   "endpoint": "webservice/rest/server.php",
   "moodlewsrestformat": "json",
   "moodlewssettingfileurl": "true",
@@ -12,7 +12,7 @@
   {
    "component": null,
    "hiddenbynumsections": 0,
-   "id": 660,
+   "id": 692,
    "itemid": null,
    "modules": [],
    "name": "Allgemeines",
@@ -25,7 +25,7 @@
   {
    "component": null,
    "hiddenbynumsections": 0,
-   "id": 661,
+   "id": 693,
    "itemid": null,
    "modules": [
     {
@@ -39,13 +39,13 @@
        "filename": "VL01_Einführung.pdf",
        "filepath": "/",
        "filesize": 145745,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/818/mod_resource/content/0/VL01_Einf%C3%BChrung.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/857/mod_resource/content/0/VL01_Einf%C3%BChrung.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 1,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       }
@@ -53,28 +53,28 @@
      "contentsinfo": {
       "filescount": 1,
       "filessize": 145745,
-      "lastmodified": 1796504156,
+      "lastmodified": 1796504199,
       "mimetypes": [
        "application/pdf"
       ],
       "repositorytype": ""
      },
-     "contextid": 818,
+     "contextid": 857,
      "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
      "dates": [],
      "downloadcontent": 1,
      "groupmode": 0,
-     "id": 724,
+     "id": 759,
      "indent": 0,
-     "instance": 348,
-     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "instance": 365,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504200/f/pdf?filtericon=1",
      "modname": "resource",
      "modplural": "Dateien",
      "name": "Vorlesung 1",
      "noviewlink": false,
      "onclick": "",
      "purpose": "content",
-     "url": "http://localhost:8360/mod/resource/view.php?id=724",
+     "url": "http://localhost:8360/mod/resource/view.php?id=759",
      "uservisible": true,
      "visible": 1,
      "visibleoncoursepage": 1
@@ -90,13 +90,13 @@
        "filename": "VL01_Einführung.pdf",
        "filepath": "/",
        "filesize": 145731,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/823/mod_resource/content/0/VL01_Einf%C3%BChrung.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/862/mod_resource/content/0/VL01_Einf%C3%BChrung.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 1,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       }
@@ -104,28 +104,28 @@
      "contentsinfo": {
       "filescount": 1,
       "filessize": 145731,
-      "lastmodified": 1796504156,
+      "lastmodified": 1796504199,
       "mimetypes": [
        "application/pdf"
       ],
       "repositorytype": ""
      },
-     "contextid": 823,
+     "contextid": 862,
      "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
      "dates": [],
      "downloadcontent": 1,
      "groupmode": 0,
-     "id": 729,
+     "id": 764,
      "indent": 0,
-     "instance": 352,
-     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "instance": 369,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504200/f/pdf?filtericon=1",
      "modname": "resource",
      "modplural": "Dateien",
      "name": "Vorlesung 1 (Aufzeichnung)",
      "noviewlink": false,
      "onclick": "",
      "purpose": "content",
-     "url": "http://localhost:8360/mod/resource/view.php?id=729",
+     "url": "http://localhost:8360/mod/resource/view.php?id=764",
      "uservisible": true,
      "visible": 1,
      "visibleoncoursepage": 1
@@ -141,7 +141,7 @@
   {
    "component": null,
    "hiddenbynumsections": 0,
-   "id": 662,
+   "id": 694,
    "itemid": null,
    "modules": [
     {
@@ -155,13 +155,13 @@
        "filename": "VL02 Märkte (Teil 1) – Angebot  Nachfrage #1.pdf",
        "filepath": "/",
        "filesize": 145727,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/819/mod_resource/content/0/VL02%20M%C3%A4rkte%20%28Teil%201%29%20%E2%80%93%20Angebot%20%20Nachfrage%20%231.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/858/mod_resource/content/0/VL02%20M%C3%A4rkte%20%28Teil%201%29%20%E2%80%93%20Angebot%20%20Nachfrage%20%231.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 1,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       }
@@ -169,28 +169,28 @@
      "contentsinfo": {
       "filescount": 1,
       "filessize": 145727,
-      "lastmodified": 1796504156,
+      "lastmodified": 1796504199,
       "mimetypes": [
        "application/pdf"
       ],
       "repositorytype": ""
      },
-     "contextid": 819,
+     "contextid": 858,
      "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
      "dates": [],
      "downloadcontent": 1,
      "groupmode": 0,
-     "id": 725,
+     "id": 760,
      "indent": 0,
-     "instance": 349,
-     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "instance": 366,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504200/f/pdf?filtericon=1",
      "modname": "resource",
      "modplural": "Dateien",
      "name": "Vorlesung 2",
      "noviewlink": false,
      "onclick": "",
      "purpose": "content",
-     "url": "http://localhost:8360/mod/resource/view.php?id=725",
+     "url": "http://localhost:8360/mod/resource/view.php?id=760",
      "uservisible": true,
      "visible": 1,
      "visibleoncoursepage": 1
@@ -206,7 +206,7 @@
   {
    "component": null,
    "hiddenbynumsections": 0,
-   "id": 663,
+   "id": 695,
    "itemid": null,
    "modules": [
     {
@@ -220,13 +220,13 @@
        "filename": "VL03_Kostenrechnung_Übersicht.pdf",
        "filepath": "/",
        "filesize": 145719,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/820/mod_resource/content/0/VL03_Kostenrechnung_U%CC%88bersicht.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/859/mod_resource/content/0/VL03_Kostenrechnung_U%CC%88bersicht.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 1,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       }
@@ -234,28 +234,28 @@
      "contentsinfo": {
       "filescount": 1,
       "filessize": 145719,
-      "lastmodified": 1796504156,
+      "lastmodified": 1796504199,
       "mimetypes": [
        "application/pdf"
       ],
       "repositorytype": ""
      },
-     "contextid": 820,
+     "contextid": 859,
      "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
      "dates": [],
      "downloadcontent": 1,
      "groupmode": 0,
-     "id": 726,
+     "id": 761,
      "indent": 0,
-     "instance": 350,
-     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "instance": 367,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504200/f/pdf?filtericon=1",
      "modname": "resource",
      "modplural": "Dateien",
      "name": "Vorlesung 3",
      "noviewlink": false,
      "onclick": "",
      "purpose": "content",
-     "url": "http://localhost:8360/mod/resource/view.php?id=726",
+     "url": "http://localhost:8360/mod/resource/view.php?id=761",
      "uservisible": true,
      "visible": 1,
      "visibleoncoursepage": 1
@@ -271,7 +271,7 @@
   {
    "component": null,
    "hiddenbynumsections": 0,
-   "id": 664,
+   "id": 696,
    "itemid": null,
    "modules": [
     {
@@ -284,13 +284,13 @@
        "filename": "Datei.pdf",
        "filepath": "/",
        "filesize": 145717,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/821/mod_folder/content/0/Datei.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/860/mod_folder/content/0/Datei.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 0,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       }
@@ -298,28 +298,28 @@
      "contentsinfo": {
       "filescount": 1,
       "filessize": 145717,
-      "lastmodified": 1796504156,
+      "lastmodified": 1796504199,
       "mimetypes": [
        "application/pdf"
       ],
       "repositorytype": ""
      },
-     "contextid": 821,
+     "contextid": 860,
      "customdata": "\"\"",
      "dates": [],
      "downloadcontent": 1,
      "groupmode": 0,
-     "id": 727,
+     "id": 762,
      "indent": 0,
-     "instance": 62,
-     "modicon": "http://localhost:8360/theme/image.php/boost/folder/1796504156/monologo?filtericon=1",
+     "instance": 65,
+     "modicon": "http://localhost:8360/theme/image.php/boost/folder/1796504200/monologo?filtericon=1",
      "modname": "folder",
      "modplural": "Verzeichnisse",
      "name": "../Ordner",
      "noviewlink": false,
      "onclick": "",
      "purpose": "content",
-     "url": "http://localhost:8360/mod/folder/view.php?id=727",
+     "url": "http://localhost:8360/mod/folder/view.php?id=762",
      "uservisible": true,
      "visible": 1,
      "visibleoncoursepage": 1
@@ -335,7 +335,7 @@
   {
    "component": null,
    "hiddenbynumsections": 0,
-   "id": 665,
+   "id": 697,
    "itemid": null,
    "modules": [
     {
@@ -349,13 +349,13 @@
        "filename": "VL05_Bilanz.pdf",
        "filepath": "/",
        "filesize": 145721,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/822/mod_resource/content/0/VL05_Bilanz.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/861/mod_resource/content/0/VL05_Bilanz.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 1,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       }
@@ -363,28 +363,28 @@
      "contentsinfo": {
       "filescount": 1,
       "filessize": 145721,
-      "lastmodified": 1796504156,
+      "lastmodified": 1796504199,
       "mimetypes": [
        "application/pdf"
       ],
       "repositorytype": ""
      },
-     "contextid": 822,
+     "contextid": 861,
      "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
      "dates": [],
      "downloadcontent": 1,
      "groupmode": 0,
-     "id": 728,
+     "id": 763,
      "indent": 0,
-     "instance": 351,
-     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "instance": 368,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504200/f/pdf?filtericon=1",
      "modname": "resource",
      "modplural": "Dateien",
      "name": "Vorlesung 5",
      "noviewlink": false,
      "onclick": "",
      "purpose": "content",
-     "url": "http://localhost:8360/mod/resource/view.php?id=728",
+     "url": "http://localhost:8360/mod/resource/view.php?id=763",
      "uservisible": true,
      "visible": 1,
      "visibleoncoursepage": 1
@@ -400,7 +400,7 @@
   {
    "component": null,
    "hiddenbynumsections": 0,
-   "id": 666,
+   "id": 698,
    "itemid": null,
    "modules": [
     {
@@ -414,13 +414,13 @@
        "filename": "Folien.pdf",
        "filepath": "/",
        "filesize": 145695,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/824/mod_resource/content/0/Folien.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/863/mod_resource/content/0/Folien.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 1,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       }
@@ -428,28 +428,28 @@
      "contentsinfo": {
       "filescount": 1,
       "filessize": 145695,
-      "lastmodified": 1796504156,
+      "lastmodified": 1796504199,
       "mimetypes": [
        "application/pdf"
       ],
       "repositorytype": ""
      },
-     "contextid": 824,
+     "contextid": 863,
      "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
      "dates": [],
      "downloadcontent": 1,
      "groupmode": 0,
-     "id": 730,
+     "id": 765,
      "indent": 0,
-     "instance": 353,
-     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "instance": 370,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504200/f/pdf?filtericon=1",
      "modname": "resource",
      "modplural": "Dateien",
      "name": "Folien A",
      "noviewlink": false,
      "onclick": "",
      "purpose": "content",
-     "url": "http://localhost:8360/mod/resource/view.php?id=730",
+     "url": "http://localhost:8360/mod/resource/view.php?id=765",
      "uservisible": true,
      "visible": 1,
      "visibleoncoursepage": 1
@@ -465,7 +465,7 @@
   {
    "component": null,
    "hiddenbynumsections": 0,
-   "id": 667,
+   "id": 699,
    "itemid": null,
    "modules": [
     {
@@ -479,13 +479,13 @@
        "filename": "Folien.pdf",
        "filepath": "/",
        "filesize": 145694,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/825/mod_resource/content/0/Folien.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/864/mod_resource/content/0/Folien.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 1,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       }
@@ -493,28 +493,28 @@
      "contentsinfo": {
       "filescount": 1,
       "filessize": 145694,
-      "lastmodified": 1796504156,
+      "lastmodified": 1796504199,
       "mimetypes": [
        "application/pdf"
       ],
       "repositorytype": ""
      },
-     "contextid": 825,
+     "contextid": 864,
      "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
      "dates": [],
      "downloadcontent": 1,
      "groupmode": 0,
-     "id": 731,
+     "id": 766,
      "indent": 0,
-     "instance": 354,
-     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "instance": 371,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504200/f/pdf?filtericon=1",
      "modname": "resource",
      "modplural": "Dateien",
      "name": "Folien B",
      "noviewlink": false,
      "onclick": "",
      "purpose": "content",
-     "url": "http://localhost:8360/mod/resource/view.php?id=731",
+     "url": "http://localhost:8360/mod/resource/view.php?id=766",
      "uservisible": true,
      "visible": 1,
      "visibleoncoursepage": 1
@@ -530,7 +530,7 @@
   {
    "component": null,
    "hiddenbynumsections": 0,
-   "id": 668,
+   "id": 700,
    "itemid": null,
    "modules": [
     {
@@ -543,13 +543,13 @@
        "filename": "Notizen.pdf",
        "filepath": "/",
        "filesize": 145707,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/826/mod_folder/content/0/Notizen.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/865/mod_folder/content/0/Notizen.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 0,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       },
@@ -558,13 +558,13 @@
        "filename": "notizen.pdf",
        "filepath": "/",
        "filesize": 145708,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/826/mod_folder/content/0/notizen.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/865/mod_folder/content/0/notizen.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 0,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       },
@@ -573,13 +573,13 @@
        "filename": "Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Sehr langer Dateiname Ende.pdf",
        "filepath": "/",
        "filesize": 145710,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/826/mod_folder/content/0/Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Ende.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/865/mod_folder/content/0/Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Sehr%20langer%20Dateiname%20Ende.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 0,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       },
@@ -588,13 +588,13 @@
        "filename": "Blatt‮fdp.pdf",
        "filepath": "/",
        "filesize": 145720,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/826/mod_folder/content/0/Blatt%E2%80%AEfdp.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/865/mod_folder/content/0/Blatt%E2%80%AEfdp.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 0,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       }
@@ -602,28 +602,28 @@
      "contentsinfo": {
       "filescount": 4,
       "filessize": 582845,
-      "lastmodified": 1796504156,
+      "lastmodified": 1796504199,
       "mimetypes": [
        "application/pdf"
       ],
       "repositorytype": ""
      },
-     "contextid": 826,
+     "contextid": 865,
      "customdata": "\"\"",
      "dates": [],
      "downloadcontent": 1,
      "groupmode": 0,
-     "id": 732,
+     "id": 767,
      "indent": 0,
-     "instance": 63,
-     "modicon": "http://localhost:8360/theme/image.php/boost/folder/1796504156/monologo?filtericon=1",
+     "instance": 66,
+     "modicon": "http://localhost:8360/theme/image.php/boost/folder/1796504200/monologo?filtericon=1",
      "modname": "folder",
      "modplural": "Verzeichnisse",
      "name": "Übungen &amp; Lösungen",
      "noviewlink": false,
      "onclick": "",
      "purpose": "content",
-     "url": "http://localhost:8360/mod/folder/view.php?id=732",
+     "url": "http://localhost:8360/mod/folder/view.php?id=767",
      "uservisible": true,
      "visible": 1,
      "visibleoncoursepage": 1
@@ -639,7 +639,7 @@
   {
    "component": null,
    "hiddenbynumsections": 0,
-   "id": 669,
+   "id": 701,
    "itemid": null,
    "modules": [
     {
@@ -653,13 +653,13 @@
        "filename": "Unsichtbar.pdf",
        "filepath": "/",
        "filesize": 145721,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/827/mod_resource/content/0/Unsichtbar.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/866/mod_resource/content/0/Unsichtbar.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 1,
-       "timecreated": 1796504156,
-       "timemodified": 1796504156,
+       "timecreated": 1796504199,
+       "timemodified": 1796504199,
        "type": "file",
        "userid": null
       }
@@ -667,28 +667,28 @@
      "contentsinfo": {
       "filescount": 1,
       "filessize": 145721,
-      "lastmodified": 1796504156,
+      "lastmodified": 1796504199,
       "mimetypes": [
        "application/pdf"
       ],
       "repositorytype": ""
      },
-     "contextid": 827,
+     "contextid": 866,
      "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
      "dates": [],
      "downloadcontent": 1,
      "groupmode": 0,
-     "id": 733,
+     "id": 768,
      "indent": 0,
-     "instance": 355,
-     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504156/f/pdf?filtericon=1",
+     "instance": 372,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796504200/f/pdf?filtericon=1",
      "modname": "resource",
      "modplural": "Dateien",
      "name": "Unsichtbar",
      "noviewlink": false,
      "onclick": "",
      "purpose": "content",
-     "url": "http://localhost:8360/mod/resource/view.php?id=733",
+     "url": "http://localhost:8360/mod/resource/view.php?id=768",
      "uservisible": true,
      "visible": 1,
      "visibleoncoursepage": 1

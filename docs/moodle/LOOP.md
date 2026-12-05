@@ -225,7 +225,7 @@ Gefunden am 05.12. Jede davon bricht Moodle still, bis sie behoben ist:
   - Ein Agent kopiert `services/ilias-sync` in den Scratchpad und startet **dort als Arbeitsordner**. Vorher belegt er: `python -c 'import studi_sync; print(studi_sync.__file__)'` zeigt in den Scratchpad.
   - Dann baut er gezielt einen Fehler ein (z. B. Sicherung alter Fassungen aus, Pfad-Prüfung aus, Frist einen Tag verschoben) und lässt die Moodle-Tests laufen.
   - Merken die Tests es nicht, fehlt ein Test. Nie im Repo selbst.
-- **Fixtures neu aufnehmen** (Aufnahme-Skript gegen das Test-Moodle) und mit den eingecheckten vergleichen.
+- **Fixtures neu aufnehmen** (Aufnahme-Skript gegen das Test-Moodle) und mit den eingecheckten vergleichen: `python3 -I services/ilias-sync/dev/moodle/record_fixtures.py --check --scenarios` (mit `--scenarios` auch die Fehlerfälle, die das Test-Moodle kurz umschalten; im normalen Testlauf nicht).
 - **Kreativ-Agent** (Vorlage), nur wenn das Backlog weniger als 5 bewertete Ideen hat. Du bewertest ehrlich und nimmst nur die guten.
 - **Jede 6. Runde zusätzlich „Frische Augen“:**
   - Ein Agent ohne Vorwissen bekommt nur `docs/moodle/README.md` und den Regel-Block. Er setzt das Test-Moodle auf (oder nutzt das laufende) und führt einen Moodle-Abruf mit leerem Datenordner aus.

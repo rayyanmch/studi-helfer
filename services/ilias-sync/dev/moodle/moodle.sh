@@ -10,6 +10,7 @@
 #   bash moodle.sh down      stoppen (Daten bleiben)
 #   bash moodle.sh reset     stoppen und Daten des Test-Moodles löschen (nur Volumes von ordo-moodle)
 #   bash moodle.sh php <datei.php> [VAR=wert …]   eigenes PHP-CLI-Skript im Container ausführen (per stdin)
+#   bash moodle.sh cli <skript.php> [args …]      Moodles CLI-Skript aus admin/cli ausführen (z. B. maintenance.php --enable)
 #
 # Umgebung: ORDO_MOODLE_DEV (Standard ~/ordo-moodle-dev), MOODLE_DIR (Standard $ORDO_MOODLE_DEV/moodle),
 #           ORDO_MOODLE_PORT (Standard 8360).
@@ -122,6 +123,7 @@ run_php() {
 }
 
 configure() {
+  in_web php admin/cli/maintenance.php --disable >/dev/null   # falls ein abgebrochener Fixture-Lauf sie anließ
   run_php "$HERE/php/configure.php" "ORDO_STUDENT_PASS=$STUDENT_PASS"
 }
 
@@ -190,5 +192,10 @@ case "$cmd" in
   down) need_tools; compose down ;;
   reset) need_tools; compose down -v ;;
   php) need_tools; run_php "$@" ;;
-  *) sed -n '2,15p' "$0"; exit 1 ;;
+  cli)
+    need_tools
+    [ $# -ge 1 ] && [[ "$1" =~ ^[a-z_]+\.php$ ]] || { echo "Aufruf: bash moodle.sh cli <skript.php> [args …] (aus admin/cli)" >&2; exit 1; }
+    script="$1"; shift
+    in_web php "admin/cli/$script" "$@" ;;
+  *) sed -n '2,16p' "$0"; exit 1 ;;
 esac

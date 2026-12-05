@@ -1,0 +1,16 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "endpoint": "login/token.php",
+  "password": "<redacted>",
+  "username": "student1"
+ },
+ "response": {
+  "debuginfo": null,
+  "error": "Der WebService ist nicht verfügbar (existiert nicht oder ist gesperrt).",
+  "errorcode": "servicenotavailable",
+  "reproductionlink": null,
+  "stacktrace": null
+ },
+ "status": 200
+}

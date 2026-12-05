@@ -1,0 +1,12 @@
+{
+ "contentType": "text/html",
+ "request": {
+  "endpoint": "webservice/rest/server.php",
+  "wsfunction": "core_webservice_get_site_info"
+ },
+ "response": {
+  "_raw_bytes": 1376,
+  "_text_head": "<!DOCTYPE html> <html lang=\"de\" xml:lang=\"de\"> <head> <meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" /> <title>Ordo Test-Moodle wird gewartet</title> <style> body { margin: 0; font"
+ },
+ "status": 503
+}

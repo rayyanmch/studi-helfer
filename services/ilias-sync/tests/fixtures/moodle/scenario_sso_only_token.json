@@ -1,0 +1,13 @@
+{
+ "contentType": "application/json",
+ "request": {
+  "endpoint": "login/token.php",
+  "password": "<redacted>",
+  "username": "student1"
+ },
+ "response": {
+  "privatetoken": null,
+  "token": "<redacted>"
+ },
+ "status": 200
+}

@@ -115,6 +115,26 @@ Jeder Aufruf schickt `moodlewsrestformat=json` (sonst XML, `webservice/rest/loca
 
 **Passwort** (`typeoflogin = 1`): `login/token.php?service=moodle_mobile_app` mit Benutzername und Passwort im POST-Körper. Geht nur, wenn die Seite Passwort-Anmeldung erlaubt, nicht bei reinem SSO.
 
+**Gebaut (R8):** `studi_sync/moodle/client.py` (`MoodleSite`: öffentliche Konfiguration, `check_ready`, `login_kind`, `login_password`; `MoodleClient`: `call`, `site_info`) und `studi_sync/moodle/credentials.py` (Schlüsselbund „Ordo Moodle“). Noch nirgends eingebunden. Fehlercodes und was das Test-Moodle dafür liefert (Fixtures `scenario_*`, aufgenommen von `record_fixtures.py`, das die Einstellung kurz umschaltet und zurückstellt):
+
+| Lage | öffentliche Konfiguration | `login/token.php` | Aufruf mit vorhandenem Token | Code in Ordo |
+|---|---|---|---|---|
+| App-Dienst aus | `enablemobilewebservice: 0` | `servicenotavailable` | `accessexception` | `mobile_disabled` |
+| Wartung (Oberfläche) | `maintenanceenabled: 1` | `sitemaintenance` | `sitemaintenance` | `maintenance` |
+| Wartung (Kommandozeile) | HTML, Status 503 | HTML, 503 | HTML, 503 | `maintenance` |
+| nur SSO (`typeoflogin: 2`) | `typeoflogin: 2` | im Test geht es trotzdem (Konto manuell); an SSO-Unis `invalidlogin` | ok | `sso_required` (Ordo fragt dann nicht nach dem Passwort) |
+| falsches Passwort | – | `invalidlogin` | – | `wrong_password` |
+| falsches/abgelaufenes Token | – | – | `invalidtoken` (abgelaufen erst `accessexception`) | einmal neu anmelden, sonst `token_invalid` |
+
+Weitere Codes: `unreachable` (keine Verbindung), `not_moodle` (keine Moodle-Antwort, auch Weiterleitungen), `insecure` (kein https), `wrong_address` (das `wwwroot` liegt auf einem anderen Host als eingetippt; der Text nennt ihn), `moodle_down` (HTTP 5xx oder leere/HTML-Antwort), `access_denied` (`accessexception` bleibt nach der Neuanmeldung), `password_expired`, `account_unconfirmed`, `password_reset_needed`, `account_suspended`, `policy_not_accepted`, `guest_not_allowed` (Fälle, in denen der Nutzer etwas tun muss), `moodle_error` (anderer `errorcode`, nur der Code kommt ins Log).
+
+Härtung nach der Prüfung in R8:
+- **Adressen streng:** nur http(s), Host aus Buchstaben/Ziffern/Punkt/Bindestrich (Umlaut-Domains als Punycode) oder IP; kein Benutzer/Passwort in der Adresse, kein `\`; `urllib` und `urllib3` (das `requests` benutzt) müssen denselben Host sehen. Grund: `http://evil.example\@localhost` las `urlsplit` als localhost, `requests` verband zu evil.example.
+- **`wwwroot` nur auf demselben Host** wie eingetippt und nie von https auf http; ein anderer Pfad ist erlaubt. Sonst ginge das Passwort an einen anderen Rechner.
+- **Keine Weiterleitungen** bei POST (`allow_redirects=False`): `requests` schickt bei 307/308 den Körper mit Passwort/Token mit, auch an andere Hosts.
+- **Neuanmeldung höchstens einmal je Client** (auch eine fehlgeschlagene zählt), Schleife mit fester Obergrenze. Bleibt `accessexception` ohne mögliche Neuanmeldung, klärt die öffentliche Konfiguration, ob Dienst oder Wartung schuld sind.
+- **Anmeldeart:** `typeoflogin` 2/3 oder `showloginform: 0` (nur Anbieter-Knöpfe) → SSO.
+
 **SSO** (`typeoflogin = 2/3`), Ablauf aus `admin/tool/mobile/launch.php`:
 
 1. Ordo öffnet `admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=<zufall>&urlscheme=moodlemobile` in einem eigenen Fenster. Wer nicht angemeldet ist, landet erst auf der Anmeldeseite der Uni und kommt danach zurück.
