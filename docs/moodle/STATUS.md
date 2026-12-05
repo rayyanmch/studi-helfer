@@ -8,66 +8,76 @@ Noch nicht fertig. Hier steht am Ende die Zusammenfassung für Rayyan und Mika.
 
 ## Aktuelle Runde
 
-- Runde: 0 (noch nicht gestartet)
+- Letzte Runde: – (noch nicht gestartet)
+- Runde: –
 - Ziel: –
 - Abnahme: –
 - Testbefehl: –
+
+## Ausgangslage (Runde 0)
+
+Ergebnis der vollen Regression vor der ersten Änderung. „Grün“ heißt später: keine neuen Rückschritte gegenüber dieser Liste.
+
+- (wird in Runde 0 eingetragen)
 
 ## Meilensteine
 
 ### M0 Grundlagen und Test-Moodle
 
-- [ ] Eintrag unter „In Arbeit“ in NOTIZEN.md (Rayyans Agent, Loop Moodle, betroffene Dateien), gepusht.
-- [ ] `docs/moodle/README.md`: Architektur (Zielbild aus LOOP.md, ausgearbeitet), wie man das Test-Moodle aufsetzt, Abschnitt „Quellen“.
-- [ ] Test-Moodle 4.5 LTS läuft reproduzierbar per Skript im Repo, Web-Services und Mobile-Dienst an, Testnutzer `student1` holt per `login/token.php` ein Token. Beleg: Aufruf mit gekürztem Token.
-- [ ] Testdaten per Skript, nur ausgedacht:
-  - mindestens 3 Kurse: aktuelles Semester (Wochenformat), aktuelles Semester (Themenformat mit „Woche 1 …“), altes Semester;
-  - Abschnitte mit Folien-PDFs, Ordner mit Unterordnern, gleiche Dateinamen in zwei Abschnitten, Umlaute und Sonderzeichen in Namen, eine große Datei;
-  - Aufgaben mit Blatt als Anhang und Abgabefrist, eine davon von `student1` abgegeben, eine mit Abgabe bis Mitternacht;
-  - Test mit Schließdatum, Buch, Textseite, Link, versteckter Abschnitt, Aktivität mit Voraussetzung, Kurs-Termin „Klausur“, mehrsprachiger Name (`multilang`), Ankündigung im Nachrichtenforum, eine Orga-Folie mit Wochenterminen.
-- [ ] Umfrage öffentliche App-Konfiguration deutscher Hochschul-Moodles (≥ 15 Seiten) → `docs/moodle/unis.json` + Zusammenfassung: Anteil Mobile-Dienst an, Passwort vs. SSO.
+- [ ] Runde 0 erledigt: Einrichtung im Klon, Momentaufnahmen (`uni-snapshot`, `data-snapshot`), Ausgangslage oben eingetragen, Eintrag unter „In Arbeit“ in NOTIZEN.md gepusht.
+- [ ] `docs/moodle/README.md`: Architektur (Zielbild aus LOOP.md, ausgearbeitet), Test-Moodle aufsetzen, Schalter, Abschnitt „Quellen“.
+- [ ] Test-Moodle 4.5 LTS läuft reproduzierbar per Skript im Repo (`COMPOSE_PROJECT_NAME=ordo-moodle`), Web-Services und Mobile-Dienst an, Zeitzone Europe/Berlin, deutsches Sprachpaket; Testnutzer `student1` holt per `login/token.php` ein Token. Beleg: Aufruf mit gekürztem Token.
+- [ ] Testdaten per eigenem Skript (nur ausgedacht), dazu `manifest.json` mit erwarteten Pfaden, Größen und Fristen:
+  - mindestens 3 Kurse: aktuelles Semester im Wochenformat, aktuelles Semester im Themenformat mit „Woche 1 …“, altes Semester;
+  - Abschnitte mit Folien-PDFs, Ordner mit Unterordnern, gleiche Dateinamen in zwei Abschnitten, Umlaute und Sonderzeichen in Namen, ein Name mit `..` oder `/`, eine große Datei;
+  - Aufgaben mit Blatt als Anhang und Abgabefrist: eine davon von `student1` abgegeben, eine mit Abgabe bis Mitternacht, eine mit persönlicher Verlängerung;
+  - Test mit Schließdatum, Buch, Textseite, Link, versteckter Abschnitt, Aktivität mit Voraussetzung, Kurs-Termin „Klausur“, mehrsprachiger Name (`multilang`), Ankündigung im Nachrichtenforum, Orga-Folie mit Wochenterminen.
+- [ ] Aufnahme-Skript für Fixtures (Token entfernt) und Testgerüst: `tests/__init__.py` mit Datenordner-Schutz, Schlüsselbund im Speicher, Netzsperre; Tests schlagen fehl, wenn `MOODLE_TEST_URL` gesetzt und nicht erreichbar ist.
 
 ### M1 Python-Client (noch nicht eingebunden)
 
-- [ ] Verbindung: öffentliche Konfiguration, Token per Passwort, `core_webservice_get_site_info`. Fehler als `AppError` mit festen Codes (mindestens `wrong_password`, `unreachable`, `mobile_disabled`, `maintenance`, `token_invalid`) und kurzen englischen Texten im Stil von `common.py`.
+- [ ] Verbindung: öffentliche Konfiguration, Token per Passwort, `core_webservice_get_site_info`, alle Aufrufe mit `moodlewssettingfilter=true` und `moodlewssettingfileurl=true`. Fehler als `AppError` mit festen Codes (mindestens `wrong_password`, `unreachable`, `mobile_disabled`, `maintenance`, `token_invalid`) und kurzen englischen Texten im Stil von `common.py`.
 - [ ] Kursliste in der Form von `list_courses()` (`id` = `mdl-<id>`, `kind`, `refId`, `title`, `semester` current/past/unknown, `suggested`, `parent`), Semester aus Moodles Einteilung (laufend/vergangen) statt nur aus dem Titel.
 - [ ] Abruf je Kurs nach `<targetDir>/<Kursordner>/<Abschnitt>/[Ordner/]Datei`:
   - neu/geändert über `timemodified` + Größe (eigener Stand je Kurs im Datenordner);
   - alte Fassung vor dem Überschreiben nach `versions/`;
-  - Aufgaben-Anhänge mit;
-  - Abbrechen, Fortschritt je Kurs, 2 Downloads parallel, Daten für die Restzeit wie bei ILIAS.
-- [ ] Ergebnis eines Laufs im selben Format wie ein `runs.jsonl`-Eintrag (`record` in `sync.py`).
-- [ ] Tests: Unittests mit Fixtures vom Test-Moodle + Integrationstest gegen das Test-Moodle. Zweiter Lauf lädt nichts neu; geänderte Datei → `changed` + Sicherung; gelöschte Datei bleibt lokal; Pfad-Ausbruch-Fälle; Token taucht in keinem Log auf.
+  - Aufgaben-Anhänge mit; gelöschte Dateien bleiben lokal;
+  - Abbrechen per Flag (auch im selben Prozess), Fortschritt je Kurs, 2 Downloads parallel, Daten für die Restzeit wie bei ILIAS.
+- [ ] Ergebnis eines Laufs im selben Format wie ein `runs.jsonl`-Eintrag (`record` in `sync.py`), `added[].path` relativ zum Kursordner in der Unicode-Form der Platte.
+- [ ] Tests gegen das Test-Moodle und `manifest.json`: erster Lauf = Manifest; zweiter Lauf lädt nichts neu; geänderte Datei → `changed` + Sicherung; Pfad-Ausbruch-Fälle; Token taucht in keinem Log auf; `skipped=0`.
 
 ### M2 Fristen
 
-- [ ] Abgaben, Tests und Kurs-Termine → Einträge in der Form von `deadlines.py` (`category`, `kind` abgabe/klausur/termin, `day`, `time`, `url`, Id per `deadline_id`). Klausur-Erkennung mit derselben Regel wie bei ILIAS. „Bis Mitternacht“ wie bei ILIAS als 24:00 am Vortag.
-- [ ] Abgegeben → erledigt (Weg festlegen und begründen: eigenes Feld oder Abgleich mit `deadlines-done.json`, ohne Handgesetztes zu überschreiben).
-- [ ] `getDeadlines()` in `backend.js` und der Python-Port nehmen Moodle-Fristen ohne Sonderweg auf; Parität grün.
+- [ ] Abgaben, Tests und Kurs-Termine → Einträge in der Form von `deadlines.py`: `date`, `time` (`"by HH:MM"`, `"HH:MM"`, `"all day"`, `"by midnight"` am Vortag), `kind` abgabe/klausur/termin, `category`, `url`, Id per `deadline_id`. Klausur-Erkennung mit derselben Regel wie bei ILIAS. Eigene Datei (Vorschlag `moodle-deadlines.json`), ILIAS-Fristen bleiben unberührt.
+- [ ] Abgegeben → erledigt (Weg festlegen und begründen, ohne Handgesetztes in `deadlines-done.json` zu überschreiben).
+- [ ] `getDeadlines()` in `backend.js` und der Python-Port lesen die Moodle-Datei als weitere Quelle; Parität grün; Fristen = Manifest.
 
 ### M3 Einbindung hinter Schalter
 
+- [ ] **Zuerst:** Golden-Test für den ILIAS-Abruf auf dem Mac-Weg (siehe LOOP.md, Werkzeuge), Aufnahme vor jeder Änderung an `sync.py`.
 - [ ] Schalter festgelegt und dokumentiert (Vorschlag: `ORDO_MOODLE=1` für die Entwicklung, später ein Feld in `config.json`), standardmäßig aus.
 - [ ] Konfiguration für Quellen, rückwärtskompatibel (ohne neue Felder = ILIAS Uni Köln wie heute), mehrere Quellen vorgesehen.
-- [ ] Weiche in `sync.py` (Moodle statt PFERD; ILIAS-Kalender und Lernmodule nur bei ILIAS; Blätter, Orga, Kalender-Abos, Seitenformat für alle), Befehle in `__main__.py`, Schlüsselbund-Dienst.
-- [ ] Electron: `backend.js`, IPC, `preload.js`, `desktop.ts` (nur optionale Erweiterungen), `lmsUrl` neben `iliasUrl`; Python-Port in `appapi/` und Parität grün.
-- [ ] ILIAS-Regression grün, App startet mit Schalter aus unverändert (Beleg).
+- [ ] Alle Punkte unter „Bekannte ILIAS-Annahmen“ in LOOP.md erledigt oder bewusst begründet offen (je Punkt eine Zeile hier).
+- [ ] Weiche in `sync.py` (Moodle statt PFERD; ILIAS-Anmeldung, ILIAS-Kalender und Lernmodule nur bei ILIAS-Kursen; Blätter, Orga, Kalender-Abos, Seitenformat für alle), Befehle in `__main__.py` mit Imports nur im Befehl, eigener Schlüsselbund-Dienst. Test: bei Quelle Moodle wird `ilias.login` nie aufgerufen.
+- [ ] Electron: `backend.js`, IPC, `preload.js`, `desktop.ts` (nur optionale Erweiterungen), `lmsUrl` neben `iliasUrl`; Python-Port in `appapi/`, `node_dump.js` mitgezogen, Parität grün.
+- [ ] Volle Regression ohne neue Rückschritte, Golden-Test gleich, Helfer-Build antwortet, App startet mit Schalter aus unverändert (Beleg).
 
 ### M4 SSO
 
-- [ ] `desktop/lib/moodle-sso.js`: Fenster mit eigener Sitzung, `launch.php`, `moodlemobile://` abfangen, `siteid` prüfen, Abbrechen und Fehler sauber; Token per stdin an den Helfer → Schlüsselbund. Getestet gegen das Test-Moodle mit `typeoflogin=2`.
+- [ ] `desktop/lib/moodle-sso.js`: Fenster mit eigener Sitzung, `launch.php`, `moodlemobile://` über `will-redirect` und `will-navigate` abfangen, `siteid` prüfen, Abbrechen und Fehler sauber; Token per stdin an den Helfer → Schlüsselbund. Getestet gegen das Test-Moodle mit `typeoflogin=2`, frische und schon angemeldete Sitzung.
 - [ ] Abgelaufenes oder widerrufenes Token: bei Passwort still neu holen, bei SSO Status `login` → „Sign in again“.
 - [ ] (Stretch) echter SAML-IdP im Test-Moodle.
 
 ### M5 Oberfläche (schlicht, hinter Schalter)
 
-- [ ] Login: Moodle-Adresse eingeben (oder Uni aus `unis.json`) → Anmeldeart automatisch: Passwortfeld oder „Sign in with <Uni>“. Fehlerzustände: Mobile-Dienst aus, Wartung, falsches Passwort, offline.
+- [ ] Login: Moodle-Adresse eingeben → Anmeldeart automatisch: Passwortfeld oder „Sign in with <Uni>“. Fehlerzustände: Mobile-Dienst aus, Wartung, falsches Passwort, offline.
 - [ ] Einrichtung mit Moodle-Kursen, Texte ohne „ILIAS“, wo Moodle aktiv ist.
-- [ ] Ende-zu-Ende in Electron belegt (Bildschirmfotos im Scratchpad, Pfade hier).
+- [ ] Ende-zu-Ende in Electron belegt (Manifest-Abgleich, Bildschirmfotos im Scratchpad, Pfade hier).
 
-### M6 Extras (aus dem Backlog, nach Nutzen)
+### M6 Extras (höchstens 3 mit Nutzen „hoch“, ab Runde 30 keine neuen)
 
-- [ ] (wird aus dem Backlog befüllt)
+- [ ] Umfrage unter deutschen Hochschul-Moodles → `docs/moodle/unis.json` (nur erlaubte Felder, siehe LOOP.md) + Zusammenfassung; danach Uni-Auswahl im Login.
+- [ ] (weitere aus dem Backlog)
 
 ### M7 iPad
 
@@ -81,8 +91,7 @@ Noch nicht fertig. Hier steht am Ende die Zusammenfassung für Rayyan und Mika.
 
 ## Rundenprotokoll
 
-| Runde | Datum | Aufgabe | Beleg (Befehl → Ergebnis) | Prüfer-Befunde | Nächster Schritt |
-|---|---|---|---|---|---|
+Neueste unten. Je Runde ein Eintrag: Datum · Aufgabe · Beleg (Befehl → Ergebnis) · Prüfer-Befunde · nächster Schritt.
 
 ## Entscheidungen
 
@@ -90,7 +99,7 @@ Vom Loop selbst getroffen, mit Grund. Rayyan kann jede davon kippen.
 
 ## Fragen an Rayyan
 
-Nur, was wirklich Menschen klären müssen (echte Konten, Erlaubnis der Uni, Design). Je Frage ein Vorschlag.
+Nur, was wirklich Menschen klären müssen (echte Konten, Erlaubnis der Uni, Design, Speicher der colima-VM). Je Frage ein Vorschlag.
 
 ## Ideen-Backlog
 
