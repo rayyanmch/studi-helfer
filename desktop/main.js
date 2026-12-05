@@ -52,8 +52,8 @@ async function refreshShapes() {
   } catch (e) {
     console.error("[pdf-shapes]", e);
   }
-  // Danach Volltext/Themen für den Graph, nur neue Dateien (erstmals gebaut wird er erst, wenn jemand den Graph öffnet)
-  graph.refreshIfBuilt();
+  // Danach Volltext/Themen für Suche und Graph (nur neue Dateien; fehlt der Index, wird er jetzt gebaut)
+  graph.refresh();
 }
 
 /**

@@ -1,7 +1,8 @@
 // Graph-Ansicht (Courses → „Graph“): Volltext und Themenwörter der PDFs, ohne KI.
 // Der Python-Helfer liest den Text (textindex.py, Befehl „text-index“, nur neue/geänderte Dateien) und schreibt
 // text-index.json (Wortstämme mit Seiten, für die Suche) und text-topics.json (Themen + ähnliche Dateien).
-// Hier: lesen, erstmals bauen (mit Zwischenständen an die Oberfläche), nach jedem Abruf aktuell halten.
+// Genutzt von der Suche (⌘F) und dem Graph. Hier: lesen, bauen (mit Zwischenständen an die Oberfläche), nach jedem
+// Abruf aktuell halten.
 
 const fs = require("fs");
 const path = require("path");
@@ -21,7 +22,7 @@ function readJson(file) {
   }
 }
 
-/** Gibt es den Index schon? Dann hält ihn die App nach jedem Abruf aktuell (sonst erst, wenn jemand den Graph öffnet). */
+/** Gibt es den Index schon? */
 function built() {
   return fs.existsSync(INDEX) && fs.existsSync(TOPICS);
 }
@@ -55,9 +56,10 @@ function create({ packaged, broadcast }) {
 
   return {
     build,
-    /** Nach einem Abruf / beim Start: nur wenn es den Index schon gibt (liest dann nur die neuen Dateien). */
-    refreshIfBuilt() {
-      if (built()) build().catch((e) => console.error("[graph]", e));
+    /** Beim Start und nach jedem Abruf: neue/geänderte PDFs lesen. Fehlt der Index, wird er jetzt gebaut (ca. 30 s
+     *  im Hintergrund), damit die Suche (⌘F) schon beim ersten Mal im Text der PDFs findet. */
+    refresh() {
+      build().catch((e) => console.error("[graph]", e));
     },
     register(handle) {
       handle("studi:graph:topics", () => {

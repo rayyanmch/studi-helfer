@@ -84,17 +84,37 @@ export class TextIndex {
     this.keys = [...this.vocab.keys()];
   }
 
-  /** Stämme, die zum Suchwort passen, und ob genau: gleicher Stamm (genau), Wort als Anfang („deckungsbeitrag“ →
-   *  „deckungsbeitragsrechnung“) oder Stamm im Wort („beitrag“ → „deckungsbeitrag“, „kosten“ → „fixkosten“).
+  /** Stämme, die zum Suchwort passen, und ob genau: gleicher Stamm (genau) oder Wort als Anfang („deckungsbeitrag“ →
+   *  „deckungsbeitragsrechnung“). Nur wenn es davon nichts gibt, auch Stamm mitten im Wort („kalkulationszins“ →
+   *  „mischkalkulationszins“), sonst fände „Porter“ auch „Support“ und „important“.
    *  Kurze Wörter (UML, ERP) nur genau, sonst fände „UML“ auch „Umlaufvermögen“. */
   private matching(q: { stem: string; word: string }): [string, boolean][] {
     if (q.stem.length <= 3) return this.vocab.has(q.stem) ? [[q.stem, true]] : [];
-    const out: [string, boolean][] = [];
+    const direct: [string, boolean][] = [];
+    const inner: [string, boolean][] = [];
     for (const k of this.keys) {
-      if (k === q.stem) out.push([k, true]);
-      else if (k.startsWith(q.word) || k.includes(q.stem)) out.push([k, false]);
+      if (k === q.stem) direct.push([k, true]);
+      else if (k.startsWith(q.word)) direct.push([k, false]);
+      else if (k.includes(q.stem)) inner.push([k, false]);
     }
-    return out;
+    return direct.length ? direct : inner;
+  }
+
+  private formList: string[] | null = null;
+
+  /** Je Wortstamm die häufigste Schreibweise („Did you mean …?“ in der Suche kennt so auch Wörter aus den PDFs).
+   *  Nur Wörter aus mindestens zwei Dateien, damit Tippfehler nicht zu Zufallswörtern („XYZ“) führen. */
+  words(): string[] {
+    if (!this.formList) {
+      this.formList = [];
+      for (const list of this.vocab.values()) {
+        if (list.length < 2) continue;
+        let best = list[0];
+        for (const p of list) if (p.count > best.count) best = p;
+        this.formList.push(best.form);
+      }
+    }
+    return this.formList;
   }
 
   search(query: string, only?: Set<string>): TextResult {

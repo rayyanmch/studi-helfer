@@ -71,6 +71,29 @@ export function matchesAll(words: string[][], own: Field[], context: Field[] = [
   return ownHit;
 }
 
+/**
+ * Volltext (Suche im Text der PDFs): Wörter, die einen Kurs meinen, schränken auf diesen Kurs ein, der Rest wird
+ * im Text gesucht („bwl deckungsbeitrag“ → „deckungsbeitrag“ in BWL). Ein Wort meint einen Kurs, wenn es ein Wort
+ * seines Namens ist oder (ab 4 Zeichen) dessen Anfang („software“ → Softwaretechnik). Bleibt nichts übrig („mathe“),
+ * ist es eine Kurssuche: `text` ist dann leer.
+ */
+export function splitCourseWords(query: string, courses: { id: string; names: Field[] }[]): { text: string; courseIds: string[] } {
+  const ids = new Set<string>();
+  const rest: string[] = [];
+  for (const w of query.trim().split(/\s+/).filter(Boolean)) {
+    const q = fold(w);
+    const hit =
+      q.length < 2
+        ? []
+        : courses.filter((c) =>
+            c.names.some((n) => n && fold(n).split(/[^\p{L}\p{N}]+/u).some((part) => part === q || (q.length >= 4 && part.startsWith(q)))),
+          );
+    if (hit.length) for (const c of hit) ids.add(c.id);
+    else rest.push(w);
+  }
+  return rest.length ? { text: rest.join(" "), courseIds: [...ids] } : { text: "", courseIds: [] };
+}
+
 /** Wörter (ab 3 Zeichen) aus Namen und Titeln; Schlüssel ohne Umlaute/klein, Wert die erste Schreibweise. */
 export function vocabulary(texts: Iterable<Field>): Map<string, string> {
   const out = new Map<string, string>();

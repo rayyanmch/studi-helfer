@@ -44,9 +44,9 @@ import {
   setGraphPrefs,
   useGraphPrefs,
   useGraphTopics,
-  useTextIndex,
 } from "@/lib/graph-data";
 import { type TextHit, pagesLabel } from "@/lib/graph-text";
+import { useFileText } from "@/lib/file-text";
 import type { GraphTopicFile } from "@/lib/desktop";
 
 const PANEL = 320; // Breite der Seitenleiste rechts
@@ -149,7 +149,7 @@ export function GraphView({ courseId, onBack, onOpenCourse }: { courseId: string
   );
 
   // Suche im Volltext (lädt erst, wenn jemand ins Suchfeld klickt)
-  const index = useTextIndex(searchOn || query.length > 0, topics, all);
+  const { index } = useFileText(searchOn || query.length > 0, all);
   const q = query.trim();
   const search = useMemo((): SearchState | null => {
     if (q.length < 2) return null;

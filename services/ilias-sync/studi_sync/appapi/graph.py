@@ -1,6 +1,6 @@
 """Graph-Ansicht auf dem iPad: wie desktop/lib/graph.js (window.studi.graph), Text liest textindex.py im App-Prozess.
 
-Erstmals gebaut wird der Index, wenn jemand den Graph öffnet (build); die Oberfläche fragt den Zwischenstand mit
+Erstmals gebaut wird der Index, wenn jemand sucht oder den Graph öffnet (build); die Oberfläche fragt den Zwischenstand mit
 progress ab (keine Ereignisse über die Brücke). Danach liest jeder Bau nur neue/geänderte PDFs.
 """
 

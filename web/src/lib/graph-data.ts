@@ -12,7 +12,6 @@ import { type DocType, isStudyDoc } from "./doctype";
 import { type Week, weeksOf } from "./weeks";
 import { linkSolutions } from "./solutions";
 import { getDesktop, type GraphTopicFile } from "./desktop";
-import { TextIndex } from "./graph-text";
 
 // ------------------------------------------------------------------ Einstellungen
 
@@ -159,31 +158,6 @@ export function useGraphTopics(courses: Course[]): GraphTopics {
 
   if (demo) return { files: demo.topics, built: 1, progress: null, error: null, source: "demo", version: 1 };
   return { ...state, source: "desktop" };
-}
-
-let indexCache: { version: number; index: TextIndex } | null = null;
-
-/** Volltext erst laden, wenn jemand sucht (ca. 2 MB); bleibt bis zur nächsten Änderung im Speicher. */
-export function useTextIndex(enabled: boolean, topics: GraphTopics, courses: Course[]): TextIndex | null {
-  const [loaded, setLoaded] = useState<{ version: number; index: TextIndex } | null>(null);
-  const api = typeof window === "undefined" ? null : (getDesktop()?.graph ?? null);
-  const cached = indexCache?.version === topics.version ? indexCache.index : null;
-  const index = loaded?.version === topics.version ? loaded.index : cached;
-  useEffect(() => {
-    if (!enabled || index || topics.files === null || topics.progress) return;
-    let alive = true;
-    const version = topics.version;
-    void (async () => {
-      const files = api ? (await api.index()).files : demoTopics(courses).index;
-      const ti = new TextIndex(files);
-      if (api) indexCache = { version, index: ti };
-      if (alive) setLoaded({ version, index: ti });
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [enabled, index, topics.version, topics.files, topics.progress, api, courses]);
-  return index;
 }
 
 // ------------------------------------------------------------------ Modell
@@ -543,6 +517,11 @@ function hash(s: string) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
+}
+
+/** Beispiel-Volltext für den Browser (Schlüssel = Datei-Id), siehe lib/file-text.ts. */
+export function demoTextFiles(courses: Course[]): Record<string, string> {
+  return demoTopics(courses).index;
 }
 
 let demoCache: { key: Course[]; topics: Record<string, GraphTopicFile>; index: Record<string, string> } | null = null;

@@ -41,7 +41,9 @@ import { useEventMails, type EventMail } from "@/lib/event-mail";
 import type { WeatherDay } from "@/lib/weather";
 import { Welcome } from "./Welcome";
 import { TodayView, TodayWidgets, DayWeather, useWeatherDays } from "./TodayView";
-import { matches, matchesAll, searchTerms, suggestQuery, vocabulary, wordTerms } from "@/lib/search";
+import { fold, matches, matchesAll, searchTerms, splitCourseWords, suggestQuery, vocabulary, wordTerms } from "@/lib/search";
+import { useFileText, type TextProgress } from "@/lib/file-text";
+import { type TextIndex, pagesLabel } from "@/lib/graph-text";
 
 import { MailView } from "./MailView";
 import { VpnDialogHost, VpnLine, openVpnDialog } from "./VpnPanel";
@@ -1256,6 +1258,33 @@ function runSearch(query: string, list: Course[], deadlines: Deadline[]): Found 
 
 const countFound = (f: Found) => f.courses.length + f.deadlines.length + f.files.length;
 
+type TextFile = FoundFile & { pages: number[] };
+type FoundText = { hits: TextFile[]; forms: string[] };
+
+/**
+ * Im Text der PDFs (Volltext, ohne KI): „deckungsbeitrag“ findet die Folien, in denen es vorkommt, mit Seiten.
+ * Kursnamen in der Eingabe schränken ein („bwl deckungsbeitrag“). Dateien, die schon im Namen passen, fehlen hier.
+ */
+function searchText(query: string, list: Course[], index: TextIndex | null, skip: FoundFile[]): FoundText | null {
+  if (!index) return null;
+  const names = (c: Course) => [nameOf(c), shortOf(c), c.short];
+  const { text, courseIds } = splitCourseWords(query, realCourses(list).map((c) => ({ id: c.id, names: names(c) })));
+  if (!text) return { hits: [], forms: [] };
+  const byKey = new Map<string, FoundFile>();
+  for (const c of list) for (const f of c.folders) for (const file of f.files) byKey.set(file.path ?? file.id, { file, course: c, folder: f.name });
+  const only = courseIds.length ? new Set([...byKey].filter(([, x]) => courseIds.includes(x.course.id)).map(([k]) => k)) : undefined;
+  const res = index.search(text, only);
+  const shown = new Set(skip.map((x) => x.file.id));
+  const hits = res.hits.flatMap((h) => {
+    const x = byKey.get(h.path);
+    return x && !shown.has(x.file.id) ? [{ ...x, pages: h.pages }] : [];
+  });
+  // „also as …“ nur für andere Wörter, nicht für Beugungen der Eingabe („Prozesse“ bei „Prozess“)
+  const typed = text.split(/\s+/).map(fold);
+  const forms = res.forms.filter((f) => !typed.some((t) => fold(f).startsWith(t) && f.length - t.length <= 2));
+  return { hits, forms };
+}
+
 function SearchView({
   query,
   list,
@@ -1273,28 +1302,37 @@ function SearchView({
 }) {
   const [filter, setFilter] = useState<Filter>("alles");
   const found = runSearch(query, list, deadlines);
-  const total = countFound(found);
+  const text = useFileText(true, list);
+  const inText = searchText(query, list, text.index, found.files);
+  const total = countFound(found) + (inText?.hits.length ?? 0);
   const q = found.byWords ? undefined : query; // Fundstelle hervorheben, nur wenn die Eingabe am Stück vorkommt
+  // Volltext ist noch nicht da (lädt kurz, oder wird erstmals gebaut): nicht vorschnell „No results“ sagen
+  const waiting = !inText && !text.error;
 
-  // Bekannte Wörter für „Did you mean …?“ (nur gebraucht, wenn nichts gefunden wurde)
+  // Bekannte Wörter für „Did you mean …?“ (nur gebraucht, wenn nichts gefunden wurde), auch Wörter aus den PDFs
   const vocab = useMemo(
     () =>
-      total > 0
+      total > 0 || waiting
         ? null
         : vocabulary([
             ...realCourses(list).flatMap((c) => [nameOf(c), shortOf(c), c.short, c.fullName]),
             ...list.flatMap((c) => c.folders.flatMap((f) => [f.name, ...f.files.map((x) => displayName(x.name))])),
             ...deadlines.map((d) => d.title),
+            ...(text.index?.words() ?? []),
           ]),
-    [total, list, deadlines],
+    [total, waiting, list, deadlines, text.index],
   );
   const suggestion = vocab ? suggestQuery(query, vocab) : null;
-  const useful = suggestion && countFound(runSearch(suggestion, list, deadlines)) > 0 ? suggestion : null;
+  const useful =
+    suggestion &&
+    countFound(runSearch(suggestion, list, deadlines)) + (searchText(suggestion, list, text.index, [])?.hits.length ?? 0) > 0
+      ? suggestion
+      : null;
 
   const chips: { id: Filter; label: string; n: number }[] = [
     { id: "alles", label: "All", n: total },
     { id: "abgaben", label: "Deadlines", n: found.deadlines.length },
-    { id: "dateien", label: "Files", n: found.files.length },
+    { id: "dateien", label: "Files", n: found.files.length + (inText?.hits.length ?? 0) },
     { id: "kurse", label: "Courses", n: found.courses.length },
   ];
   const show = (f: Filter) => filter === "alles" || filter === f;
@@ -1303,10 +1341,16 @@ function SearchView({
     <>
       <header>
         <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em]">
-          {total === 0 ? "No results" : `${total} ${total === 1 ? "result" : "results"}`}
+          {total > 0 ? `${total} ${total === 1 ? "result" : "results"}` : waiting ? "Searching…" : "No results"}
         </h1>
         <p className="mt-1 text-muted">
-          {total > 0 ? (
+          {total === 0 && waiting ? (
+            text.progress ? (
+              <>Ordo is reading your PDFs to search inside them{progressLabel(text.progress)}.</>
+            ) : (
+              "Looking inside your files…"
+            )
+          ) : total > 0 ? (
             found.byWords ? `with all of “${query.split(/\s+/).join("”, “")}”` : `for “${query}”`
           ) : useful ? (
             <>
@@ -1344,9 +1388,11 @@ function SearchView({
         <div className="mt-6 flex flex-col gap-6">
           {show("abgaben") && <DeadlineResults title="Deadlines" items={found.deadlines} repeats={found.repeats} done={done} q={q} onOpen={onOpen} />}
           {show("dateien") && <FileResults title="Files" items={found.files} q={q} />}
+          {show("dateien") && inText && <TextResults key={query} found={inText} />}
+          {show("dateien") && !inText && text.progress && <TextStatus progress={text.progress} />}
           {show("kurse") && <CourseResults title="Courses" items={found.courses} q={q} onOpen={onOpen} />}
         </div>
-      ) : (
+      ) : waiting && !text.progress ? null : (
         <NoResults list={list} deadlines={deadlines} done={done} onOpen={onOpen} />
       )}
     </>
@@ -1452,6 +1498,50 @@ function FileResults({ title, items, q }: { title: string; items: FoundFile[]; q
         ))}
       </ul>
     </section>
+  );
+}
+
+const progressLabel = (p: NonNullable<TextProgress>) => (p.total > 0 ? ` (${Math.round((100 * p.done) / p.total)} %)` : "");
+
+/** Treffer im Text der PDFs: Seiten zuerst, weil man genau die sucht. Erst 8, der Rest auf Wunsch. */
+function TextResults({ found }: { found: FoundText }) {
+  const [all, setAll] = useState(false);
+  if (found.hits.length === 0) return null;
+  const shown = all ? found.hits : found.hits.slice(0, 8);
+  return (
+    <section>
+      <div className="mb-2 flex min-w-0 items-baseline gap-2">
+        <h2 className="shrink-0 text-[15px] font-bold">Inside files</h2>
+        {found.forms.length > 0 && (
+          <span className="truncate text-[13px] text-muted">also as {found.forms.map((f) => `“${f}”`).join(", ")}</span>
+        )}
+      </div>
+      <ul className="rounded-[10px] bg-surface px-1.5 py-1">
+        {shown.map(({ file, course, folder, pages }) => (
+          <FileRow
+            key={file.id}
+            file={file}
+            courseId={course.id}
+            sub={[pagesLabel(pages, 5), nameOf(course), file.part, folder].filter(Boolean).join(" · ")}
+          />
+        ))}
+      </ul>
+      {found.hits.length > shown.length && (
+        <button onClick={() => setAll(true)} className="mt-2 rounded px-1 text-[13px] font-semibold text-muted hover:text-text">
+          Show all {found.hits.length}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Volltext wird erstmals gebaut: ruhiger Hinweis unter den Namens-Treffern. */
+function TextStatus({ progress }: { progress: NonNullable<TextProgress> }) {
+  return (
+    <p className="flex items-center gap-2 text-[13px] text-muted">
+      <Spinner />
+      Reading your PDFs to search inside them{progressLabel(progress)}…
+    </p>
   );
 }
 
