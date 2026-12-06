@@ -8,12 +8,13 @@
 // Die Oberfläche erreicht den Hintergrundteil nur über window.studi (preload.js).
 // Typen dazu: web/src/lib/desktop.ts.
 
-const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeImage, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeImage, session, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const backend = require("./lib/backend");
 const setupLib = require("./lib/setup");
 const { createMoodleIpc } = require("./lib/moodle-ipc");
+const { openSsoWindow } = require("./lib/moodle-sso");
 const sources = require("./lib/sources");
 const { startBundledUi } = require("./lib/ui-server");
 const updater = require("./lib/updater");
@@ -255,6 +256,9 @@ const moodleIpc = createMoodleIpc({
   runHelper: backend.runHelper,
   isPackaged: packaged,
   isRunning: () => Boolean(backend.readState().running),
+  // SSO-Fenster (desktop/lib/moodle-sso.js): eigene Sitzung im Speicher, fängt nur moodlemobile:// ab
+  openSso: (launchUrl) =>
+    openSsoWindow({ BrowserWindow, session, launchUrl, parent: BrowserWindow.getAllWindows()[0] || null }),
 });
 
 async function chooseFolder() {
@@ -312,6 +316,7 @@ handle("studi:listCourses", listCourses);
 handle("studi:saveSetup", saveSetup);
 handle("studi:moodleCheck", moodleIpc.check);
 handle("studi:moodleLogin", moodleIpc.login);
+handle("studi:moodleSsoLogin", moodleIpc.ssoLogin);
 handle("studi:moodleCourses", moodleIpc.courses);
 handle("studi:moodleLogout", moodleIpc.logout);
 handle("studi:chooseFolder", chooseFolder);

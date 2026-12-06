@@ -34,6 +34,12 @@
                                  → {"url", "username", "login"}; config.json schreibt weiter Electron.
     moodle-courses               Moodle-Kursliste (Form wie `courses`, Ids „mdl-…“); Konto aus config.json („moodle“).
     moodle-logout                Moodle-Schlüssel entfernen. stdin optional {"url", "username"}, sonst aus config.json.
+    moodle-sso-start             Anmeldung über die Hochschule beginnen. stdin: {"url"} → {"url" (geprüft), "siteRoot"
+                                 (Moodles wwwroot roh, für siteid), "passport", "launchUrl"} (Adresse für das Fenster;
+                                 das fängt die Umleitung moodlemobile:// ab).
+    moodle-sso-finish            Anmeldung über die Hochschule abschließen. stdin: {"url", "siteRoot", "passport", "redirect"} (die
+                                 abgefangene Umleitung mit Token) → {"url", "username", "login": "sso"}; Token nur in
+                                 den Schlüsselbund „Ordo Moodle“.
     pferd-run --config DATEI     Intern: PFERD mit Köln-Korrekturen starten.
 
 Ergebnis: {"type": "result", ...} oder {"type": "error", "code": ..., "message": ...} (Exit 1).
@@ -187,6 +193,20 @@ def cmd_moodle_login(args: argparse.Namespace) -> None:
     emit({"type": "result", "ok": True, **account.login(data.get("url"), data.get("username"), data.get("password"))})
 
 
+def cmd_moodle_sso_start(args: argparse.Namespace) -> None:
+    from .moodle import sso
+
+    emit({"type": "result", **sso.start(_stdin_json().get("url"))})
+
+
+def cmd_moodle_sso_finish(args: argparse.Namespace) -> None:
+    from .moodle import sso
+
+    data = _stdin_json()
+    emit({"type": "result", "ok": True, **sso.finish(data.get("url"), data.get("passport"), data.get("redirect"),
+                                                      site_root=data.get("siteRoot"))})
+
+
 def cmd_moodle_courses(args: argparse.Namespace) -> None:
     from .moodle import account
 
@@ -323,7 +343,8 @@ def main() -> int:
                      ("vpn-inspect", cmd_vpn_inspect)):
         sub.add_parser(name).set_defaults(fn=fn)
     for name, fn in (("moodle-check", cmd_moodle_check), ("moodle-login", cmd_moodle_login),
-                     ("moodle-courses", cmd_moodle_courses), ("moodle-logout", cmd_moodle_logout)):
+                     ("moodle-courses", cmd_moodle_courses), ("moodle-logout", cmd_moodle_logout),
+                     ("moodle-sso-start", cmd_moodle_sso_start), ("moodle-sso-finish", cmd_moodle_sso_finish)):
         sub.add_parser(name).set_defaults(fn=fn)  # Moodle-Module erst im Befehl laden (fertige App, Regel 10)
     p = sub.add_parser("pferd-run"); p.add_argument("--config", required=True); p.set_defaults(fn=cmd_pferd_run)
     args = parser.parse_args()

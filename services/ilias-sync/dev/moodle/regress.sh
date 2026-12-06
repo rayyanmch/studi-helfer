@@ -54,5 +54,8 @@ if [ "$BUILD" = "--build" ]; then
   # moodle-courses lädt courses und run (ohne Konto: not_logged_in), moodle-logout lädt credentials (ok)
   step helper-moodle-courses bash -c "env STUDI_DATA_DIR='$EMPTY' PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring services/ilias-sync/dist/studi-sync/studi-sync moodle-courses < /dev/null | tee /dev/stderr | grep -q '\"code\": \"not_logged_in\"'"
   step helper-moodle-logout bash -c "printf '%s' '{\"url\": \"http://localhost:8360\", \"username\": \"x\"}' | env STUDI_DATA_DIR='$EMPTY' PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring services/ilias-sync/dist/studi-sync/studi-sync moodle-logout | tee /dev/stderr | grep -q '\"ok\": true'"
+  # moodle-sso-start lädt sso (R38), ohne Anmeldung und ohne Schlüsselbund: Startadresse für das Anmeldefenster, oder
+  # (Test-Moodle normal auf typeoflogin 1 ohne OAuth2) sso_unavailable – beides geht nur mit geladenem Modul
+  step helper-moodle-sso bash -c "printf '%s' '{\"url\": \"http://localhost:8360\"}' | env STUDI_DATA_DIR='$EMPTY' PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring services/ilias-sync/dist/studi-sync/studi-sync moodle-sso-start | tee /dev/stderr | grep -qE 'launch.php[?]service=moodle_mobile_app|\"code\": \"sso_unavailable\"'"
 fi
 echo "Ergebnis: $(grep -c ' rc=0 ' "$OUT/summary.txt") grün, $(grep -c ' rc=[1-9]' "$OUT/summary.txt") rot" | tee -a "$OUT/summary.txt"

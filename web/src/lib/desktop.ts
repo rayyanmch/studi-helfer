@@ -53,6 +53,7 @@ export type DesktopErrorCode =
   | "policy_not_accepted"
   | "guest_not_allowed"
   | "moodle_error"
+  | "sso_failed" // Anmeldung über die Hochschule nicht abgeschlossen (Umleitung fehlt oder passt nicht)
   | "internal";
 
 export type Fail = { ok: false; code: DesktopErrorCode; message: string };
@@ -240,6 +241,8 @@ export interface StudiDesktop {
   moodleCheck?(url: string): Promise<Ok<{ url: string; login: "password" | "sso"; siteName: string; providers: string[] }> | Fail>;
   /** Meldet bei Moodle an (Passwort nur im Schlüsselbund). Anderes Konto als zuletzt: Moodle-Kurse fallen weg (cleared). */
   moodleLogin?(url: string, username: string, password: string): Promise<Ok<{ url: string; username: string; cleared: boolean }> | Fail>;
+  /** Anmeldung über die Seite der Hochschule (SSO, nur Mac): öffnet ein Fenster, fängt die Umleitung ab; Token nur im Schlüsselbund. Fenster geschlossen → Fail „cancelled“. */
+  moodleSsoLogin?(url: string): Promise<Ok<{ url: string; username: string; cleared: boolean }> | Fail>;
   /** Moodle-Kurse für die Einrichtung, Form wie listCourses (Ids „mdl-…“). */
   moodleCourses?(): Promise<Ok<{ courses: IliasCourse[]; modules: SetupModule[] }> | Fail>;
   /** Abmelden von Moodle; ILIAS bleibt, Moodle-Kurse und Dateien bleiben. Geht auch mit Schalter aus. */

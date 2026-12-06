@@ -15,6 +15,7 @@ const sources = require("./sources");
 const MOODLE_OFF = { ok: false, code: "invalid", message: "Moodle is turned off." };
 const SYNC_BUSY = { ok: false, code: "busy", message: "Wait until Ordo has finished checking for new files." };
 const NO_LOGIN = { ok: false, code: "wrong_password", message: "Enter your Moodle username and password." };
+const SIGNING_IN = { ok: false, code: "busy", message: "Finish the Moodle sign-in that's already open." };
 
 function helperError(res) {
   return { ok: false, code: res.code, message: res.message };
@@ -25,12 +26,23 @@ function moodleBlock(cfg) {
 }
 
 /**
- * @param {{runHelper: Function, isPackaged: () => boolean, isRunning: () => boolean, env?: object}} deps
+ * @param {{runHelper: Function, isPackaged: () => boolean, isRunning: () => boolean, env?: object,
+ *          openSso?: (launchUrl: string) => Promise<{ok: boolean, url?: string, code?: string, message?: string}>}} deps
  */
-function createMoodleIpc({ runHelper, isPackaged, isRunning, env = process.env }) {
+function createMoodleIpc({ runHelper, isPackaged, isRunning, env = process.env, openSso = null }) {
   const run = (command, input, timeoutMs) =>
     runHelper(isPackaged(), [command], { stdin: JSON.stringify(input), timeoutMs });
   const switchOn = () => sources.moodleSwitch(backend.loadConfig(), env);
+  let signingIn = false; // eine Anmeldung zur Zeit (sonst bliebe ein Schlüssel ohne Konto liegen, Prüfer R38)
+  const exclusive = (fn) => async (...args) => {
+    if (signingIn) return SIGNING_IN;
+    signingIn = true;
+    try {
+      return await fn(...args);
+    } finally {
+      signingIn = false;
+    }
+  };
 
   /** Öffentliche Abfrage der Seite (Prüfung der Eingabe macht der Helfer, wie auf dem iPad). */
   async function check(url) {
@@ -52,6 +64,14 @@ function createMoodleIpc({ runHelper, isPackaged, isRunning, env = process.env }
     if (isRunning()) return SYNC_BUSY;
     const res = await run("moodle-login", { url, username, password }, 60_000);
     if (res.type !== "result") return helperError(res);
+    return adopt(res);
+  }
+
+  /**
+   * Gerade angemeldetes Konto übernehmen (Passwort und SSO gleich): anderes Konto als zuletzt → alter Schlüssel weg,
+   * Moodle-Kurse und Stand fallen weg; hat inzwischen ein Abruf begonnen, wird ein neues Konto nicht übernommen.
+   */
+  async function adopt(res) {
     const prev = moodleBlock(backend.loadConfig());
     const same = prev.url === res.url && prev.username === res.username;
     if (!same && isRunning()) {
@@ -63,6 +83,30 @@ function createMoodleIpc({ runHelper, isPackaged, isRunning, env = process.env }
       if (old.type !== "result") console.error("[moodle] alter Schlüssel nicht gelöscht:", old.code);
     }
     return setupLib.applyMoodleLogin({ url: res.url, username: res.username, login: res.login });
+  }
+
+  /**
+   * Anmeldung über die Seite der Hochschule (SSO): Startadresse vom Helfer, Fenster (moodle-sso.js), die abgefangene
+   * Umleitung mit dem Token per stdin an den Helfer (prüft `siteid`, holt den Kontonamen, speichert das Token).
+   */
+  async function ssoLogin(url) {
+    if (!switchOn()) return MOODLE_OFF;
+    if (typeof url !== "string") return { ok: false, code: "invalid", message: "Enter your university's Moodle address." };
+    if (typeof openSso !== "function") return { ok: false, code: "invalid", message: "Signing in through your university isn't available here." };
+    if (isRunning()) return SYNC_BUSY;
+    const started = await run("moodle-sso-start", { url }, 60_000);
+    if (started.type !== "result") return helperError(started);
+    const got = await openSso(started.launchUrl);
+    if (!got || got.ok !== true || typeof got.url !== "string") {
+      return { ok: false, code: got?.code || "cancelled", message: got?.message || "Sign-in was cancelled." };
+    }
+    const res = await run(
+      "moodle-sso-finish",
+      { url: started.url, siteRoot: started.siteRoot, passport: started.passport, redirect: got.url },
+      60_000,
+    );
+    if (res.type !== "result") return helperError(res);
+    return adopt(res);
   }
 
   /** Moodle-Kurse für die Einrichtung (Form wie listCourses). */
@@ -85,7 +129,7 @@ function createMoodleIpc({ runHelper, isPackaged, isRunning, env = process.env }
     return setupLib.applyMoodleLogout();
   }
 
-  return { check, login, courses, logout };
+  return { check, login: exclusive(login), ssoLogin: exclusive(ssoLogin), courses, logout };
 }
 
 module.exports = { createMoodleIpc, MOODLE_OFF, SYNC_BUSY };
