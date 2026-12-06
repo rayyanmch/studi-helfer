@@ -30,7 +30,8 @@ MOODLE_B = {"id": "mdl-90", "source": "moodle", "kind": "crs", "refId": "90", "t
 ACCOUNT = {"enabled": True, "url": "https://moodle.example.org", "username": "student1", "login": "password"}
 
 GOOD_URLS = ["https://moodle.example.org", "https://moodle.example.org/lms", "https://moodle.example.org:8443",
-             "https://moodle.example.org/a-b/c_d.e~f%20g+h", "https://xn--mdle-0ra.example.org", "https://[2001:db8::1]",
+             "https://moodle.example.org/a-b/c_d.e~f%20g+h", "https://xn--mdle-0ra.example.org",
+             "https://" + ".".join(["a" * 63] * 3) + "." + "b" * 61,  # genau 253 Zeichen Host
              "https://10.0.0.5:8443", "http://localhost:8360", "http://127.0.0.1", "http://[::1]:8360/moodle",
              "https://moodle.example.org/my-lms", "https://a.b-c.d"]
 BAD_URLS = ["http://moodle.example.org", "https://moodle.example.org/?a=1", "https://moodle.example.org#x",
@@ -42,7 +43,10 @@ BAD_URLS = ["http://moodle.example.org", "https://moodle.example.org/?a=1", "htt
             "https://moodle.example.org/lms/index.php", "https://moodle.example.org//x", "ftp://moodle.example.org",
             "https://möodle.example.org", "https://-x.example.org", "https://moodle.example.org/ a",
             "http://localhost.evil.org", "ftp://x/https://moodle.example.org", "https://", "moodle.example.org",
-            " https://moodle.example.org", "https://moodle.example.org\n", "https://moodle.example.org:0", 5, None]
+            " https://moodle.example.org", "https://moodle.example.org\n", "https://moodle.example.org:0",
+            "https://" + ".".join(["a" * 63] * 4) + ".org",  # Host länger als 253 (client.py lehnt ab)
+            "https://[2001:db8::1]", "https://[:]", "https://[1:2]", "https://[::::]", "https://[::ffff:1.2.3.4]",
+            5, None]
 BAD_TEXT = ["", " student1", "student1 ", "stu dent", "stu\tdent", "stu\x7fdent", "stu\x85dent", "stu dent",
             "stu‮dent", " student", "stu​dent", "\ud800", None, 7]
 
@@ -129,6 +133,10 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(sources.folders_in_use(courses, "ilias"), ["analysis", "übung"])
         self.assertEqual(sources.folders_in_use(courses, "moodle"), ["kurs a"])
         self.assertEqual(sources.folder_key("ÜBUNG"), sources.folder_key("übung"))
+        for a, b in (("Straße", "STRASSE"), ("ας", "ασ"), ("ſtat", "Stat"), ("U\u0308bung", "ÜBUNG"), ("ǅ", "ǆ")):
+            with self.subTest(a=a, b=b):  # auf APFS jeweils derselbe Ordner (Skeptiker R24)
+                self.assertEqual(sources.folder_key(a), sources.folder_key(b))
+        self.assertNotEqual(sources.folder_key("Kurs A"), sources.folder_key("Kurs B"))
         self.assertEqual(sources.folders_in_use(None, "ilias"), [])
 
     def test_moodle_konto(self) -> None:
@@ -166,7 +174,7 @@ class RulesTest(unittest.TestCase):
                     self.assertEqual(normalize_url(url), url)
         for typed in ("moodle.example.org", "https://Moodle.Example.org/", "moodle.example.org/my/",
                       "https://moodle.example.org/login/index.php?x=1", "https://moodle.example.org:443/lms/",
-                      "http://localhost:8360/", "http://127.0.0.1:80/moodle/index.php", "https://[2001:DB8::1]/"):
+                      "http://localhost:8360/", "http://127.0.0.1:80/moodle/index.php"):
             with self.subTest(typed=typed):
                 self.assertTrue(sources.moodle_url_ok(normalize_url(typed)), normalize_url(typed))
         for url in [u for u in BAD_URLS if isinstance(u, str)]:  # was normalize_url ablehnt, lehnt sources auch ab
@@ -275,7 +283,7 @@ class ParityTest(unittest.TestCase):
         self.assertEqual(len(got_js), len(cases))
         diffs = [(c, py_result(c["fn"], c["args"]), j) for c, j in zip(cases, got_js) if py_result(c["fn"], c["args"]) != j]
         self.assertEqual(diffs, [], f"{len(diffs)} von {len(cases)} Fällen verschieden")
-        self.assertEqual(len(cases), 1460)  # Zahl steht im README
+        self.assertEqual(len(cases), 1568)  # Zahl steht im README
 
 
 class BackwardsTest(unittest.TestCase):

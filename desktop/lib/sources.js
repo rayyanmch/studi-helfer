@@ -13,7 +13,7 @@ const SECRET_KEYS = ["token", "privatetoken", "password", "wstoken"];
 const ID_RE = /^(crs|grp|mdl)-([1-9][0-9]{0,17})$/;
 const LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
 const URL_RE = new RegExp(
-  `^(?:(https)://(${LABEL}(?:\\.${LABEL})*|\\[[0-9a-f:]+\\])(?::([1-9][0-9]{0,4}))?((?:/[A-Za-z0-9._~%+-]+)*)` +
+  `^(?:(https)://(${LABEL}(?:\\.${LABEL})*)(?::([1-9][0-9]{0,4}))?((?:/[A-Za-z0-9._~%+-]+)*)` +
     "|(http)://(localhost|127\\.0\\.0\\.1|\\[::1\\])(?::([1-9][0-9]{0,4}))?((?:/[A-Za-z0-9._~%+-]+)*))$",
 );
 const TAIL_PAGES = ["/login/index.php", "/my/courses.php", "/my/index.php", "/my", "/index.php"];
@@ -70,9 +70,9 @@ function replaceCourses(existing, incoming, source) {
   return SOURCES.flatMap((s) => lists[s]);
 }
 
-/** Vergleichsform eines Ordnernamens: APFS unterscheidet weder Groß/klein noch NFC/NFD. */
+/** Vergleichsform eines Ordnernamens: APFS unterscheidet weder Groß/klein (auch ß/SS, ς/σ, ſ/s) noch NFC/NFD. */
 function folderKey(name) {
-  return name.normalize("NFC").toLowerCase();
+  return name.normalize("NFC").toUpperCase().toLowerCase().normalize("NFC");
 }
 
 function byCodePoint(a, b) {
@@ -101,6 +101,7 @@ function textOk(value) {
 function moodleUrlOk(url) {
   const m = typeof url === "string" ? URL_RE.exec(url) : null;
   if (!m) return false;
+  if (m[1] && m[2].length > 253) return false; // Gesamtlänge des Hosts wie client.py
   const [scheme, port, path] = m[1] ? [m[1], m[3], m[4]] : [m[5], m[7], m[8]];
   if (port !== undefined && (Number(port) > 65535 || Number(port) === (scheme === "https" ? 443 : 80))) return false;
   return !TAIL_PAGES.some((tail) => path.endsWith(tail));

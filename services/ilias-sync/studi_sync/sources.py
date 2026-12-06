@@ -28,11 +28,12 @@ LOGINS = ("password", "sso")
 SECRET_KEYS = ("token", "privatetoken", "password", "wstoken")  # gehören in den Schlüsselbund, nie in config.json
 
 _ID = re.compile(r"(crs|grp|mdl)-([1-9][0-9]{0,17})")
-# Adresse genau in der Form, die moodle/client.py normalize_url ausgibt: https mit kleingeschriebenem ASCII-Host
-# (Namensteile 1–63 Zeichen, nicht mit „-“ am Rand) oder IPv6 in Klammern, http nur für den eigenen Rechner; Port nur,
-# wenn nicht Standard; Pfad aus [A-Za-z0-9._~%+-] ohne leere Teile und ohne Schrägstrich am Ende.
+# Adresse in der Form, die moodle/client.py normalize_url ausgibt, nur strenger: https mit kleingeschriebenem
+# ASCII-Host (Namensteile 1–63 Zeichen, nicht mit „-“ am Rand, zusammen höchstens 253), http nur für den eigenen Rechner
+# (localhost, 127.0.0.1, [::1]); keine anderen IP-v6-Adressen; Port nur, wenn nicht Standard; Pfad aus
+# [A-Za-z0-9._~%+-] ohne leere Teile und ohne Schrägstrich am Ende.
 _LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-_URL = re.compile(r"(https)://(" + _LABEL + r"(?:\." + _LABEL + r")*|\[[0-9a-f:]+\])(?::([1-9][0-9]{0,4}))?"
+_URL = re.compile(r"(https)://(" + _LABEL + r"(?:\." + _LABEL + r")*)(?::([1-9][0-9]{0,4}))?"
                   r"((?:/[A-Za-z0-9._~%+-]+)*)"
                   r"|(http)://(localhost|127\.0\.0\.1|\[::1\])(?::([1-9][0-9]{0,4}))?((?:/[A-Za-z0-9._~%+-]+)*)")
 _TAIL_PAGES = ("/login/index.php", "/my/courses.php", "/my/index.php", "/my", "/index.php")  # wie client.py
@@ -96,8 +97,10 @@ def replace_courses(existing: Any, incoming: Any, source: str) -> list[Any]:
 
 
 def folder_key(name: str) -> str:
-    """Vergleichsform eines Ordnernamens: APFS unterscheidet weder Groß/klein noch NFC/NFD."""
-    return unicodedata.normalize("NFC", name).lower()
+    """Vergleichsform eines Ordnernamens: APFS unterscheidet weder Groß/klein (auch „ß“/„SS“, „ς“/„σ“, „ſ“/„s“)
+    noch NFC/NFD. Nachgebaut über groß → klein mit voller Abbildung, nicht über APFS' eigene Tabelle (kann in seltenen
+    Zeichen abweichen; das Ziel ist nur, dass zwei Kurse nie im selben Ordner landen)."""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).upper().lower())
 
 
 def folders_in_use(existing: Any, except_source: str) -> list[str]:
@@ -136,6 +139,8 @@ def moodle_url_ok(url: Any) -> bool:
     „/login/index.php“ hätte normalize_url entfernt."""
     m = _URL.fullmatch(url) if isinstance(url, str) else None
     if m is None:
+        return False
+    if m.group(1) and len(m.group(2)) > 253:  # Gesamtlänge des Hosts wie client.py
         return False
     scheme, port, path = (m.group(1), m.group(3), m.group(4)) if m.group(1) else (m.group(5), m.group(7), m.group(8))
     if port is not None and (int(port) > 65535 or int(port) == (443 if scheme == "https" else 80)):
