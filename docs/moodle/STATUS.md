@@ -4,13 +4,36 @@ Gedächtnis des Loops „Moodle“ (Anweisung: `docs/moodle/LOOP.md`). Der Loop 
 
 ## Ergebnis
 
-Noch nicht fertig. Hier steht am Ende die Zusammenfassung für Rayyan und Mika.
+Übergabe nach Runde 40 (06.12.2026, Loop beendet: Runde 40 erreicht). Für Rayyan und Mika.
+
+**Kurz:** Ordo kann Moodle als zweite Quelle neben ILIAS, im Helfer und in der Mac-App, aber nur hinter einem Schalter, der standardmäßig aus ist. Ohne Schalter ändert sich für Nutzer nichts: Der Golden-Test des ILIAS-Abrufs ist seit der Aufnahme unverändert grün, und die App startet mit leerem Datenordner wie vor dem Loop (R36). Es fehlt die Oberfläche (M5): Heute geht alles über `window.studi.*` (Mac) bzw. die Helfer-Befehle, nicht über Knöpfe.
+
+**Was geht (belegt, im Test-Moodle):**
+- **Anmelden** mit Passwort oder über die Seite der Hochschule (SSO in einem eigenen App-Fenster, R38). Token (und bei Passwort das Passwort für die stille Neuanmeldung) nur im Schlüsselbund „Ordo Moodle“, nie in `config.json`, Logs oder Argumenten. Abgelaufenes Token: bei Passwort still neu, bei SSO „Your Moodle sign-in has expired. Please sign in again in Ordo.“
+- **Kurse wählen** neben den ILIAS-Kursen (laufende Kurse vorgeschlagen; ILIAS-Auswahl bleibt; eigene Ordner, nie in oder über einem ILIAS-Ordner), Kontowechsel räumt Moodle-Kurse, Stand und alten Schlüssel ab.
+- **Dateien** nach `~/Uni/<Kurs>/<Abschnitt>/…` im selben Lauf wie ILIAS: neu und geändert (alte Fassung gesichert, „New“ wie bei ILIAS), zwei Downloads parallel, Fortschritt und Restzeit, Stop sofort, auch bei einem Server, der nicht antwortet (R37), Warten aufs Netz beim Aufwachen (R35), Pfade gegen Ausbruch gesichert.
+- **Fristen** aus Aufgaben, Tests und Terminen in der Woche (abgegeben = erledigt; Blatt-Fristen aus der Datei einer Aufgabe fallen weg, die Moodle-Frist zeigt aufs Blatt), Morgen-Mitteilung bei geschlossener App, Erinnerungen, Mitteilungen nennen die Quelle; Uni-Köln-Termine nur mit ILIAS-Konto.
+- **Auswertungen** (Stundenplan aus Orga-Folien, Blatt-Fristen, Seitenformat, Volltext/Graph) auch für Moodle-Kurse.
+- **Belege:** 501 Tests (28 live gegen das Test-Moodle, keine übersprungen), Golden-Test ILIAS unverändert, Parität Mac ↔ iPad-Python „305/305“ und „257/257“, Regel-Prüfstand „146/146“ und „42/42“, gebauter Helfer beantwortet alle Moodle-Befehle, Ende-zu-Ende in der App (Abruf = Manifest, Passwort und SSO; R30, R33, R36, R39), Prüfrunden alle drei Runden mit Skeptiker und Test der Tests (Lücken jeweils als `tests/test_gaps_r*.py` übernommen).
+
+**Nur im Test-Moodle geprüft:** alles oben: Moodle 4.5.17 im Docker auf `http://localhost:8360`, ausgedachte Testkurse, Moodles eigenes Anmeldeformular als „Hochschul-Seite“. Nicht geprüft: echte Uni-Seiten (SAML/Shibboleth, Zwei-Faktor, https mit `privatetoken`), andere Moodle-Versionen und Kursformate jenseits der Testdaten, das iPad auf iOS. An echten Moodle-Seiten gab es nur öffentliche Abfragen (README „Quellen“).
+
+**Was nicht geht oder offen ist:**
+- M5 Oberfläche: Login-Maske für Moodle (Adresse → Passwortfeld oder „Sign in with <Uni>“), Einrichtung, Texte ohne „ILIAS“ wo Moodle gemeint ist, gleichnamige Module.
+- M7 iPad: Der Python-Weg fürs iPad läuft (auf dem Mac im selben Prozess getestet, Parität), aber nicht auf iOS geprüft; SSO auf dem iPad (`ASWebAuthenticationSession`), Erinnerungen und Hintergrund-Abruf ohne ILIAS-Konto fehlen.
+- M6 Extras (Liste der Hochschul-Moodles) nicht gebaut; M4-Zusatz „echter SAML-Anmeldedienst im Test-Moodle“ nicht gebaut.
+- Grenzen: Moodle-Seiten mit Google-OAuth gehen im eingebetteten Fenster nicht (Entscheidung R38); SOCKS-Proxys gehen nicht; einzelne Hänger (keine Antwort auf SYN, TLS-Handshake) enden erst am Zeitlimit (README).
+
+**Schalter einschalten:** In `config.json` des Datenordners `"moodle": {"enabled": true}` setzen, oder `ORDO_MOODLE=1` beim Start (wirkt nur im Vordergrund, der launchd-Abruf bekommt die Variable nicht). Ohne echte Daten ausprobieren: README „Test-Moodle“ (`bash services/ilias-sync/dev/moodle/moodle.sh setup`, dann `… testdata`) und „Abruf über die Helfer-Befehle“ (leerer `STUDI_DATA_DIR`, Schlüsselbund als Datei).
+
+**Fragen an Rayyan** (Abschnitt unten, je mit Vorschlag): SSO einmal an einer echten Moodle-Uni testen; ILIAS-Kursliste stürzt bei ungültigem Datum ab (betrifft ILIAS heute). Vor einer Freigabe für alle außerdem die Erlaubnis der Unis (App-Schnittstelle, Schema `moodlemobile://`, README „SSO“).
+
+**Vorschlag für danach:** M5 (Login und Einrichtung in der Oberfläche) → ein Test an einer echten Moodle-Uni → M7 (iPad).
 
 ## Aktuelle Runde
 
-- Letzte Runde: 2026-12-06 16:55 (Runde 39 fertig; Zeit per `date`)
-- Runde: 39 → als Nächstes Runde 40 (die letzte laut LOOP.md)
-- Nächster Schritt (Runde 40, **Übergabe**, M8): README auf Vollständigkeit prüfen (Aufbau, Test-Moodle, Schalter, was geprüft ist und was nicht), „Ergebnis“ oben in STATUS für Rayyan und Mika (was geht belegt, was nicht, was nur im Test-Moodle, Schalter einschalten, Fragen an Rayyan), NOTIZEN.md (Eintrag „In Arbeit“ entfernen, eine Zeile unter „Entscheidungen“, Nachricht an Mika zu seinen Dateien), Vault (Tagesnotiz + `03 Projekte/Ordo.md`), caffeinate beenden, Sperre löschen, commit/push, Wecker stoppen. **Manifest gilt bis 10.12. 18:00**.
+- Letzte Runde: 2026-12-06 17:00 (Runde 40 fertig; Zeit per `date`). **Loop beendet** (LOOP.md „Schluss“, Fall 3: Runde 40 erreicht). Ergebnis oben.
+- Wer weitermacht: neuer Loop oder Sitzung mit `docs/moodle/LOOP.md` und diesem Stand; als Nächstes M5 (Oberfläche), dann ein Test an einer echten Moodle-Uni, dann M7. **Manifest des Test-Moodles gilt bis 10.12. 18:00** (danach `moodle.sh testdata`).
 - Zeiten im Protokoll nur aus `date` oder Commit-Zeiten.
 
 ## Ausgangslage (Runde 0)
@@ -120,7 +143,7 @@ Hinweise: Laufzeit-Warnungen „über 0,5 s“ in `eval/run.py` (orga 0,52 s, sh
 
 ### M8 Übergabe
 
-- [ ] README vollständig (Aufbau, Test-Moodle, Schalter, was geprüft ist und was nicht), Ergebnis oben, Fragen an Rayyan, NOTIZEN.md, Vault.
+- [x] README vollständig (Aufbau, Test-Moodle, Schalter, was geprüft ist und was nicht), Ergebnis oben, Fragen an Rayyan, NOTIZEN.md, Vault. (Beleg: Runde 40; README-Kopf „Stand (Übergabe …)“, Abschnitte Architektur, Test-Moodle, Schalter und Quellen, Helfer-Befehle, Tests, Quellen; „Ergebnis“ oben; „Fragen an Rayyan“; NOTIZEN.md „In Arbeit“ entfernt, Zeile unter „Entscheidungen“, Nachricht an Mika; Tagesnotiz und `03 Projekte/Ordo.md` im Vault)
 
 ## Rundenprotokoll
 
@@ -450,6 +473,14 @@ Neueste unten. Je Runde ein Eintrag: Datum · Aufgabe · Beleg (Befehl → Ergeb
   - **Test der Tests** (Agent, Kopie von `fa5523e`, ganze Suite für Überlebende): 70 eingebaute Fehler, 17 bemerkt, 6 gleichwertig, 47 Lücken → `tests/test_gaps_r39.py` (43 Tests, jeder auf dem unveränderten Code grün und mit seinem Fehler rot; mit der Datei 500 Tests grün). Kein echter Fehler im Code gefunden. Wichtigste Lücken: Reihenfolge in `_Sockets` gegen Wettläufe, TLS-Zustand beim Abbruch, SOCKS-Ausnahme, Haken-Fehler in `abort_moodle`, SIGTERM-Reihenfolge, `run_once` ohne Abbruch, Stop mitten im Download; `token=` groß, strenges base64, Token-Länge, privates Token, `root_ok`-Schema, `launchurl` mit gleichem Anfang auf anderem Host, `siteRoot` im Helfer (der Live-Test merkt das nicht, weil beim Test-Moodle beide gleich sind); Fenster: fremdes Schema groß, `https://token=`, neue Fenster nur http(s) und nicht nach dem Ende, Zeitlimit-Standard, Partition je Anmeldung; IPC: Sperre nach Ausnahme frei, Fehler von `moodle-sso-start`, Fenster ohne Adresse.
   - Kreativ und Frische Augen entfallen (Backlog ≥ 5, keine neuen Extras ab R30; Frische Augen alle 6 Runden, zuletzt R36).
   - Belege nach allen Änderungen: volle Regression `regress-r39b` (Kopfzeile „@ fa5523e+Änderungen“) → „7 grün, 0 rot“ („Ran 501 tests … OK“, ohne skipped, „146/146“, „42/42“, „305/305“, „257/257“, „53/53“, lint, build); launchd-Prüfsumme gleich, kein Eintrag „Ordo Moodle“. `main.js` nicht geändert.
+
+- **Runde 40 (Übergabe)** · 2026-12-06 16:58–17:00 · M8.
+  - Orientierung: Sperre eigene (erneuert), `git status` leer, launchd-Prüfsumme gleich, keine fremden Commits.
+  - „Ergebnis“ oben geschrieben (was geht mit Belegen, nur im Test-Moodle geprüft, was offen ist, Schalter einschalten, Fragen an Rayyan, Vorschlag danach); README-Kopf auf den Übergabe-Stand gebracht; M8 abgehakt.
+  - NOTIZEN.md: Eintrag „Loop Moodle“ unter „In Arbeit“ entfernt, Zeile unter „Entscheidungen“ (06.12.), Nachricht an Mika (seine Oberfläche nicht angefasst, in `desktop.ts`/`ios-backend.ts` nur Optionales, M5 offen).
+  - Vault: Tagesnotiz `01 Daily/2026-12-06.md` (neu aus der Vorlage) und `03 Projekte/Ordo.md` (Log, „Aktueller Stand“, „Nächste Schritte“ je eine Zeile).
+  - Kein Code geändert, daher keine Regression; letzter Stand mit Belegen ist `regress-r39b` („7 grün, 0 rot“, 501 Tests) bzw. `regress-r39` mit Helfer-Build („13 grün, 0 rot“).
+  - Schluss: caffeinate (eigene PID) beendet, Sperre `~/ordo-moodle-dev/loop.lock` gelöscht, Wecker gestoppt. Test-Moodle läuft weiter (Docker-Projekt `ordo-moodle`, Normalzustand: `typeoflogin 1`, keine Markierung); Schlüsselbund ohne Eintrag „Ordo Moodle“.
 
 ## Entscheidungen
 
