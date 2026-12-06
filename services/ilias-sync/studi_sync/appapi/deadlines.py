@@ -12,13 +12,16 @@ die Oberfläche die Fristen nach dem Aufruf selbst neu (oder die native Schicht 
 
 from __future__ import annotations
 
+import hashlib
 import math
+import os
+import stat
 import unicodedata
 from datetime import datetime, timezone
 from typing import Any
 
 from ..common import AppError, log_detail
-from .files import current_modules, module_of_fn, schedule_for
+from .files import _pjoin, current_modules, module_of_fn, schedule_for
 from .jscompat import (
     UNDEF,
     collation_key,
@@ -376,6 +379,137 @@ def _usable(lst: Any) -> list[dict[str, Any]]:
     return [d for d in lst if isinstance(d, dict) and isinstance(d.get("date"), str) and isinstance(d.get("title"), str)]
 
 
+_ASSIGN_URL = jsre(r"/mod/assign/view\.php\?id=(\d{1,18})(?:$|[&#])")
+_MDL_ID = jsre(r"^mdl-\d{1,18}$")
+_DAY = jsre(r"^(\d{4})-(\d{2})-(\d{2})$")
+_DIGESTS: dict[tuple[str, int, float], str] = {}  # (Pfad, Größe, Zeit) → sha256
+
+
+def assignment_ref(d: dict[str, Any]) -> str | None:
+    """assignmentRef() in backend.js: „mdl-<n>#<cmid>“ der Moodle-Aufgabe einer Frist, sonst None."""
+    url, cid = d.get("url"), d.get("courseId")
+    m = _ASSIGN_URL.search(url) if isinstance(url, str) else None
+    if not m or not isinstance(cid, str) or not _MDL_ID.search(cid):
+        return None
+    return f"{cid}#{int(m.group(1))}"
+
+
+def _state_rel_ok(p: Any) -> bool:
+    """stateRelOk() in backend.js."""
+    return isinstance(p, str) and p != "" and not p.startswith("/") and all(x not in ("", ".", "..") for x in p.split("/"))
+
+
+def day_number(s: Any) -> int | None:
+    """dayNumber() in backend.js (days_from_civil)."""
+    m = _DAY.search(s) if isinstance(s, str) else None
+    if not m:
+        return None
+    y, mo, day = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if mo <= 2:
+        y -= 1
+    era = y // 400
+    yoe = y - era * 400
+    doy = (153 * (mo + (-3 if mo > 2 else 9)) + 2) // 5 + day - 1
+    return era * 146097 + yoe * 365 + yoe // 4 - yoe // 100 + doy - 719468
+
+
+def _stat(p: str) -> os.stat_result | None:
+    try:
+        st = os.stat(p)
+    except (OSError, ValueError):
+        return None
+    return st if stat.S_ISREG(st.st_mode) else None
+
+
+def _digest(p: str, st: os.stat_result) -> str | None:
+    key = (p, st.st_size, st.st_mtime)
+    if key not in _DIGESTS:
+        try:
+            with open(p, "rb") as fh:
+                _DIGESTS[key] = hashlib.sha256(fh.read()).hexdigest()
+        except (OSError, ValueError):
+            return None
+    return _DIGESTS[key]
+
+
+def moodle_assignment_sheets(cfg: dict[str, Any], moodle_deadlines: list[dict[str, Any]],
+                             sheets: list[dict[str, Any]]) -> tuple[set[int], dict[str, str]]:
+    """moodleAssignmentSheets() in backend.js: je Moodle-Aufgabe mit Frist fällt die eine Blatt-Abgabe aus ihren
+    Dateien weg (gleicher Pfad oder gleicher Inhalt), die der Moodle-Frist am nächsten liegt. Rückgabe: id() der
+    unterdrückten Einträge aus `sheets` und je Aufgabe die Datei für „Open the sheet“."""
+    due_by_key: dict[str, Any] = {}
+    for d in moodle_deadlines:
+        key = assignment_ref(d)
+        if key and key not in due_by_key:
+            due_by_key[key] = d.get("date")
+    suppressed: set[int] = set()
+    file_by_key: dict[str, str] = {}
+    target = cfg.get("targetDir")
+    if not due_by_key or not isinstance(target, str):
+        return suppressed, file_by_key
+    by_course: dict[str, dict[str, Any]] = {}
+    for key in due_by_key:
+        cid, cmid = key.split("#")
+        by_course.setdefault(cid, {"cmids": set(), "files": None})["cmids"].add(int(cmid))
+
+    def files_of(cid: str) -> list[dict[str, Any]]:
+        entry = by_course[cid]
+        if entry["files"] is not None:
+            return entry["files"]
+        entry["files"] = []
+        course = next((c for c in cfg["courses"] if isinstance(c, dict) and c.get("id") == cid), None)
+        folder = ""
+        if course is not None:
+            if isinstance(course.get("folder"), str) and course["folder"]:
+                folder = course["folder"]
+            elif isinstance(course.get("title"), str):
+                folder = course["title"]
+        if not folder:
+            return entry["files"]
+        state = read_json(DATA_DIR / "moodle-state" / f"{cid}.json", None)
+        lst = state.get("files") if isinstance(state, dict) and isinstance(state.get("files"), list) else []
+        for f in lst:
+            cmid = f.get("cmid") if isinstance(f, dict) else None
+            if (not isinstance(cmid, (int, float)) or isinstance(cmid, bool) or cmid not in entry["cmids"]
+                    or not _state_rel_ok(f.get("path"))):
+                continue
+            abs_path = _pjoin(target, folder, f["path"])
+            entry["files"].append({"key": f"{cid}#{js_str(cmid)}", "abs": abs_path,
+                                   "nfc": unicodedata.normalize("NFC", abs_path)})
+        return entry["files"]
+
+    candidates: dict[str, list[dict[str, Any]]] = {}
+    for d in sheets:
+        if d.get("kind") != "abgabe" or not isinstance(d.get("file"), str) or d.get("courseId") not in by_course:
+            continue
+        files = files_of(d["courseId"])
+        nfc = unicodedata.normalize("NFC", d["file"])
+        hit = next((f for f in files if f["nfc"] == nfc), None)
+        if hit is None:
+            st = _stat(d["file"])
+            same = [f for f in files if (fs := _stat(f["abs"])) is not None and st is not None and fs.st_size == st.st_size]
+            digest = _digest(d["file"], st) if same and st is not None else None
+            if digest:
+                hit = next((f for f in same if (fs := _stat(f["abs"])) is not None and _digest(f["abs"], fs) == digest), None)
+        if hit is not None:
+            candidates.setdefault(hit["key"], []).append(d)
+    for key, lst in candidates.items():
+        due = day_number(due_by_key.get(key))
+
+        def dist(d: dict[str, Any]) -> float:
+            n = day_number(d.get("date"))
+            return math.inf if due is None or n is None else abs(n - due)
+
+        best: dict[str, Any] | None = None
+        for d in lst:
+            if best is None or dist(d) < dist(best) or (dist(d) == dist(best) and d["date"] < best["date"]):
+                best = d
+        assert best is not None
+        suppressed.add(id(best))
+        file_by_key[key] = best["file"]
+    return suppressed, file_by_key
+
+
 def get_deadlines() -> dict[str, Any]:
     """Fristen/Termine aus allen Quellen, je mit Modul (moduleId) und abgehakt ja/nein:
       1. ILIAS-Kalender   2. Übungsblätter/Folien per Regeln   3. weitere Kalender (KLIPS …)   4. KI (gespeichert)
@@ -416,10 +550,13 @@ def get_deadlines() -> dict[str, Any]:
     terms_by_day: dict[str, list[dict[str, Any]]] = {}  # Modul|Tag → Termine (für den Abgleich mit dem Stundenplan)
     moodle = read_json(MOODLE_DEADLINES, {"updatedAt": None, "deadlines": []})
     moodle_ok = isinstance(moodle, dict)
+    moodle_list = _usable(moodle["deadlines"] if moodle_ok and "deadlines" in moodle else None)
+    sheet_list = _usable(js_get(read_json(SHEET_DEADLINES, {"deadlines": []}), "deadlines"))
+    suppressed, file_by_key = moodle_assignment_sheets(cfg, moodle_list, sheet_list)
     sources = [
         _usable(js_get(data, "deadlines")),
-        _usable(moodle["deadlines"] if moodle_ok and "deadlines" in moodle else None),  # vor den Übungsblättern
-        _usable(js_get(read_json(SHEET_DEADLINES, {"deadlines": []}), "deadlines")),
+        moodle_list,  # vor den Übungsblättern
+        [d for d in sheet_list if id(d) not in suppressed],
         _usable(from_calendars),
         _usable(ai_deadlines()),
         _usable(uni_dates()),
@@ -451,6 +588,11 @@ def get_deadlines() -> dict[str, Any]:
             all_.append(d)
             if kind != "abgabe":
                 terms_by_day.setdefault(f"{scope}|{d['date']}", []).append(d)
+    # Die Moodle-Frist zeigt auf das Blatt ihrer Aufgabe, auch wenn die alte Doppel-Regel schon eine andere Datei setzte
+    for key, file in file_by_key.items():
+        kept = next((d for d in all_ if assignment_ref(d) == key), None)
+        if kept is not None:
+            kept["file"] = file
     # Stundenplan zuletzt: ILIAS-Sitzungen und Kalender-Abos kennen Raum und Ausnahmen besser
     scheduled = schedule_for(cfg, modules, module_of_course)["events"]
     for ev in scheduled:

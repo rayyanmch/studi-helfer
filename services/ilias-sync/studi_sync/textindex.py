@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 import re
 import time
 from collections import Counter, defaultdict
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from .common import DATA_DIR, load_config, read_json, write_json
+from .sources import active_courses
 from .textfix import repair
 
 INDEX = DATA_DIR / "text-index.json"
@@ -127,9 +129,7 @@ def course_roots(cfg: dict[str, Any]) -> list[tuple[str, str, Path]]:
     """(Kurs-Id, Titel, Kursordner) der ausgewählten Kurse – wie pdfshape.course_pdfs."""
     target = Path(cfg.get("targetDir") or "")
     out = []
-    for c in cfg.get("courses", []):
-        if not c.get("selected"):
-            continue
+    for c in active_courses(cfg, os.environ):  # ILIAS wie bisher, Moodle nur mit Schalter (sources.py)
         root = target / (c.get("folder") or c["title"])
         if root.is_dir():
             out.append((str(c.get("id") or c["title"]), str(c.get("title") or ""), root))

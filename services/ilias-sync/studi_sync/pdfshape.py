@@ -7,10 +7,12 @@ Ergebnis in <App-Daten>/pdf-shapes.json, je Pfad mit Größe und Änderungszeit,
 geänderte Dateien gelesen werden.
 """
 
+import os
 from pathlib import Path
 from typing import Any
 
 from .common import DATA_DIR, load_config, read_json, write_json
+from .sources import active_courses
 
 SHAPES = DATA_DIR / "pdf-shapes.json"
 VERSION = 2  # 2: mit Seitenzahl
@@ -42,9 +44,7 @@ def shape_of(path: Path) -> tuple[str | None, int | None]:
 def course_pdfs(cfg: dict[str, Any]) -> list[Path]:
     target = Path(cfg.get("targetDir") or "")
     out: list[Path] = []
-    for c in cfg.get("courses", []):
-        if not c.get("selected"):
-            continue
+    for c in active_courses(cfg, os.environ):  # ILIAS wie bisher, Moodle nur mit Schalter (sources.py)
         root = target / (c.get("folder") or c["title"])
         if not root.is_dir():
             continue

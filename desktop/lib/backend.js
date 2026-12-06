@@ -752,6 +752,130 @@ const normTitle = (t) =>
  *   5. Stundenplan aus Orga-Folien (nur, wenn zur selben Zeit nicht schon ein Termin aus 1.–4. da ist)
  * Doppelte fallen weg: gleiche Id; dieselbe Abgabe/Klausur im selben Modul am selben Tag; gleicher Titel am selben Tag.
  */
+/** Moodle-Aufgabe einer Frist: Kurs „mdl-<n>“ und Aktivitäts-Id aus …/mod/assign/view.php?id=<cmid>, sonst null. */
+function assignmentRef(d) {
+  const m = /\/mod\/assign\/view\.php\?id=(\d{1,18})(?:$|[&#])/.exec(typeof d.url === "string" ? d.url : "");
+  if (!m || typeof d.courseId !== "string" || !/^mdl-\d{1,18}$/.test(d.courseId)) return null;
+  return `${d.courseId}#${Number(m[1])}`;
+}
+
+/** Gemerkter Pfad aus moodle-state: relativ, ohne leere Teile, „.“ oder „..“ (wie rel_ok in moodle/files.py). */
+function stateRelOk(p) {
+  return typeof p === "string" && p !== "" && !p.startsWith("/") && p.split("/").every((x) => x !== "" && x !== "." && x !== "..");
+}
+
+/** Tageszahl eines Datums „JJJJ-MM-TT“ (Rechnung wie days_from_civil, gleich in Python), sonst null. */
+function dayNumber(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof s === "string" ? s : "");
+  if (!m) return null;
+  let y = Number(m[1]);
+  const mo = Number(m[2]);
+  const day = Number(m[3]);
+  if (mo <= 2) y -= 1;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5) + day - 1;
+  return era * 146097 + yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy - 719468;
+}
+
+const digestCache = new Map(); // Pfad|Größe|Zeit → sha256
+
+function fileStat(p) {
+  try {
+    const st = fs.statSync(p);
+    return st.isFile() ? st : null;
+  } catch {
+    return null;
+  }
+}
+
+function fileDigest(p, st) {
+  const key = `${p}\u0000${st.size}\u0000${st.mtimeMs}`;
+  if (!digestCache.has(key)) {
+    try {
+      digestCache.set(key, require("node:crypto").createHash("sha256").update(fs.readFileSync(p)).digest("hex"));
+    } catch {
+      return null;
+    }
+  }
+  return digestCache.get(key);
+}
+
+/**
+ * Blatt-Fristen aus Dateien einer Moodle-Aufgabe (docs/moodle/README.md „Fristen“): Gehört die Datei einer Blatt-Frist
+ * laut moodle-state zu einer Aufgabe mit Moodle-Frist (gleicher Pfad oder gleicher Inhalt, z. B. dieselbe PDF als
+ * Datei-Aktivität und als Anhang der Aufgabe), fällt je Aufgabe die eine Blatt-Abgabe weg, die der Moodle-Frist am
+ * nächsten liegt (auch mit anderem Datum: Verlängerung). Andere Fristen aus derselben Datei (Testat, Zwischenabgabe)
+ * bleiben. Rückgabe: unterdrückte Blatt-Fristen (Objekte aus sheets) und je Aufgabe die Datei für „Open the sheet“.
+ */
+function moodleAssignmentSheets(cfg, moodleDeadlines, sheets) {
+  const dueByKey = new Map();
+  for (const d of moodleDeadlines) {
+    const key = assignmentRef(d);
+    if (key && !dueByKey.has(key)) dueByKey.set(key, d.date);
+  }
+  const suppressed = new Set();
+  const fileByKey = new Map();
+  if (!dueByKey.size || typeof cfg.targetDir !== "string") return { suppressed, fileByKey };
+  // Dateien der Aufgaben je Kurs: Pfad (NFC) → Aufgabe, dazu Größe/Inhalt für Kopien an anderer Stelle
+  const byCourse = new Map();
+  for (const key of dueByKey.keys()) {
+    const [courseId, cmid] = key.split("#");
+    if (byCourse.has(courseId)) {
+      byCourse.get(courseId).cmids.add(Number(cmid));
+      continue;
+    }
+    byCourse.set(courseId, { cmids: new Set([Number(cmid)]), files: null });
+  }
+  const filesOf = (courseId) => {
+    const entry = byCourse.get(courseId);
+    if (!entry) return null;
+    if (entry.files) return entry.files;
+    entry.files = [];
+    const course = cfg.courses.find((c) => c && c.id === courseId);
+    const folder = course && typeof course.folder === "string" && course.folder ? course.folder : course && typeof course.title === "string" ? course.title : "";
+    if (!folder) return entry.files;
+    const state = readJson(path.join(DATA_DIR, "moodle-state", `${courseId}.json`), null);
+    const list = state && typeof state === "object" && Array.isArray(state.files) ? state.files : [];
+    for (const f of list) {
+      if (!f || typeof f !== "object" || typeof f.cmid !== "number" || !entry.cmids.has(f.cmid) || !stateRelOk(f.path)) continue;
+      const abs = path.join(cfg.targetDir, folder, f.path);
+      entry.files.push({ key: `${courseId}#${f.cmid}`, abs, nfc: abs.normalize("NFC") });
+    }
+    return entry.files;
+  };
+  const candidates = new Map(); // Aufgabe → Blatt-Fristen aus ihren Dateien
+  for (const d of sheets) {
+    if (d.kind !== "abgabe" || typeof d.file !== "string" || !byCourse.has(d.courseId)) continue;
+    const files = filesOf(d.courseId);
+    const nfc = d.file.normalize("NFC");
+    let hit = files.find((f) => f.nfc === nfc);
+    if (!hit) {
+      const st = fileStat(d.file);
+      const same = st ? files.filter((f) => fileStat(f.abs)?.size === st.size) : [];
+      const digest = same.length ? fileDigest(d.file, st) : null;
+      hit = digest ? same.find((f) => fileDigest(f.abs, fileStat(f.abs)) === digest) : undefined;
+    }
+    if (!hit) continue;
+    if (!candidates.has(hit.key)) candidates.set(hit.key, []);
+    candidates.get(hit.key).push(d);
+  }
+  for (const [key, list] of candidates) {
+    const due = dayNumber(dueByKey.get(key));
+    const dist = (d) => {
+      const n = dayNumber(d.date);
+      return due === null || n === null ? Infinity : Math.abs(n - due);
+    };
+    let best = null;
+    for (const d of list) {
+      if (!best || dist(d) < dist(best) || (dist(d) === dist(best) && d.date < best.date)) best = d;
+    }
+    suppressed.add(best);
+    fileByKey.set(key, best.file);
+  }
+  return { suppressed, fileByKey };
+}
+
 function getDeadlines() {
   const cfg = loadConfig();
   const data = readJson(DEADLINES, { updatedAt: null, deadlines: [] });
@@ -789,11 +913,13 @@ function getDeadlines() {
   // Kaputte oder halb geschriebene Dateien dürfen die Übersicht nicht leer lassen: nur brauchbare Einträge nehmen.
   const usable = (list) =>
     Array.isArray(list) ? list.filter((d) => d && typeof d === "object" && typeof d.date === "string" && typeof d.title === "string") : [];
+  const sheetList = usable(readJson(SHEET_DEADLINES, { deadlines: [] }).deadlines);
+  const fromAssignments = moodleAssignmentSheets(cfg, usable(moodleOk ? moodle.deadlines : null), sheetList);
   const sources = [
     usable(data.deadlines),
     // Moodle vor den Übungsblättern: die Moodle-Frist gewinnt gegen die Kopie aus dem Blatt (Doppel-Regel unten)
     usable(moodleOk ? moodle.deadlines : null),
-    usable(readJson(SHEET_DEADLINES, { deadlines: [] }).deadlines),
+    sheetList.filter((d) => !fromAssignments.suppressed.has(d)),
     usable(fromCalendars),
     usable(aiDeadlines.list()),
     usable(uniDates()),
@@ -826,6 +952,11 @@ function getDeadlines() {
         termsByDay.set(k, [...(termsByDay.get(k) || []), d]);
       }
     }
+  }
+  // Die Moodle-Frist zeigt auf das Blatt ihrer Aufgabe, auch wenn die alte Doppel-Regel schon eine andere Datei setzte
+  for (const [key, file] of fromAssignments.fileByKey) {
+    const kept = all.find((d) => assignmentRef(d) === key);
+    if (kept) kept.file = file;
   }
   // Stundenplan zuletzt: ILIAS-Sitzungen und Kalender-Abos kennen Raum und Ausnahmen besser
   const scheduled = scheduleFor(cfg, modules, moduleOfCourse).events;

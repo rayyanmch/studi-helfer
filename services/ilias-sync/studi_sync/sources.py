@@ -139,6 +139,19 @@ def claims_moodle(course: Any) -> bool:
         (isinstance(course.get("id"), str) and course["id"].startswith("mdl-")) or course.get("source") == MOODLE)
 
 
+def active_courses(cfg: Any, env: Mapping[str, str]) -> list[Any]:
+    """Kurse für die Auswertungen nach dem Abruf (`sheets.py`, `orga.py`, `pdfshape.py`, `textindex.py`), in der
+    Reihenfolge der Konfiguration: ILIAS wie bisher (`selected` wahr, keine Id-Prüfung, wie `ilias_pferd_courses`),
+    Moodle nur gültig, mit `selected` true und mit Schalter an (`courses_of`). Ohne Moodle-Einträge: genau die heutige
+    Auswahl. Vorher lasen die Auswertungen auch einen von Hand eingetragenen Moodle-Ordner bei Schalter aus (R31)."""
+    courses = cfg.get("courses") if isinstance(cfg, Mapping) else None
+    if not isinstance(courses, list):
+        return []
+    moodle_on = moodle_switch(cfg, env)
+    return [c for c in courses if isinstance(c, Mapping) and c.get("selected") and (
+        not claims_moodle(c) or (moodle_on and course_source(c) == MOODLE and c.get("selected") is True))]
+
+
 def ilias_pferd_courses(cfg: Any) -> list[Any]:
     """Kurse für den ILIAS-Abruf in sync.py (PFERD): gewählt wie heute (`selected` wahr) und nie ein Moodle-Eintrag.
     Bewusst nicht `courses_of`: Der ILIAS-Weg nimmt weiter jeden Eintrag, den er heute nimmt (keine stillen Ausfälle

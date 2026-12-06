@@ -17,6 +17,7 @@ Feiertage, eigene Gruppe bzw. gewählte Wahltermine, Doppelte mit ILIAS und Kale
 """
 
 import hashlib
+import os
 import re
 import time
 from datetime import date, datetime
@@ -26,6 +27,7 @@ from typing import Any, Optional
 from .common import DATA_DIR, load_config, read_json, write_json
 from .deadlines import PARENTS
 from .sheets import _MONTH_RE, DEADLINE_WORDS, EVENT_WORDS, SOLUTION, _find_dates
+from .sources import active_courses
 from .textfix import WEEKDAY_RE, fix_year, normalize, weekday_before, weekday_of
 
 RULES_VERSION = 16  # 2: Überschrift „ROOM“ ist kein Raum, „start in lecture week 3“ gilt für die genannte Art; 3: Leistungspunkte (credits); 4: beides zusammen; 5: Beginn (Gruppen = Übung, Anmeldung zählt nicht, späte Planpunkte zählen nicht); 6: bis Seite 200; 7: Aufzählung von Wochentagen („Di/Do 14-16“); 8: erste Vorlesung ohne Orga-Namen (nur Termine mit Art oder Raum); 9: Tabellenzellen Tag + Uhrzeit, Sprechstunde als Überschrift; 10: Zusatz-/Nachholtermine, Datum mit Monatsnamen = Einzeltermin; 11: Gruppe ohne Art-Wort = Übung; 12: Gruppennummer aus Listenzeile davor; 13: beschriftete Ort-Zeile gilt für alle Termine der Seite; 14: „Room 101“ ist kein Seminarraum; 15: englische Raum-Wörter (Lecture Theatre, Auditorium, Audimax, Seminar Room); 16: Beginn-Zeile mit Datum nicht mit der nächsten Zeile verbinden
@@ -55,9 +57,7 @@ FIRST_UNIT = re.compile(
 def candidates(cfg: dict[str, Any]) -> list[tuple[dict[str, Any], Path]]:
     target = Path(cfg.get("targetDir") or "")
     out = []
-    for c in cfg.get("courses", []):
-        if not c.get("selected"):
-            continue
+    for c in active_courses(cfg, os.environ):  # ILIAS wie bisher, Moodle nur mit Schalter (sources.py)
         root = target / (c.get("folder") or c["title"])
         if not root.is_dir():
             continue

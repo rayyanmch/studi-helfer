@@ -7,6 +7,7 @@ ist das Erscheinungsdatum. Ergebnis pro Datei-Inhalt gecacht; Ausgabe nach sheet
 """
 
 import hashlib
+import os
 import re
 import time
 from datetime import date, datetime, timedelta
@@ -15,6 +16,7 @@ from typing import Any, Iterator, Optional
 
 from .common import DATA_DIR, load_config, read_json, write_json
 from .deadlines import deadline_id
+from .sources import active_courses
 from .textfix import fix_year, normalize, weekday_before
 
 RULES_VERSION = 12  # erhöhen, wenn sich die Regeln ändern → alles wird neu ausgewertet; 7: Orga-Dateien bis Seite 200; 8: Prüfungstermin/Modulprüfung/examination, Anmeldeschluss ist keine Klausur; 9: Bonus-/Kurztests und Quiz als Termin, Zeitraum „12-12:30 Uhr“ beginnt um 12:00; 10: Bearbeitung bis, fällig am, upload … by; 11: Datum aus wiederholter Fußzeile gehört nicht zur Überschrift darüber; 12: Titel vom Treffer in der Datumszeile (keine Überschrift im Titel)
@@ -309,9 +311,7 @@ def _title(file_name: str, kind: str, label: Optional[str] = None) -> str:
 def candidates(cfg: dict[str, Any]) -> list[tuple[dict[str, Any], Path]]:
     target = Path(cfg.get("targetDir") or "")
     out = []
-    for c in cfg.get("courses", []):
-        if not c.get("selected"):
-            continue
+    for c in active_courses(cfg, os.environ):  # ILIAS wie bisher, Moodle nur mit Schalter (sources.py)
         root = target / (c.get("folder") or c["title"])
         if not root.is_dir():
             continue
