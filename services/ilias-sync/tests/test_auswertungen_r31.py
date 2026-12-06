@@ -277,6 +277,18 @@ class FristenFaelleTest(FristenTest):
                                                    ("Submit Endfassung", "2027-01-15"),
                                                    ("Submit Zwischenbericht", "2026-12-01")])
 
+    def test_gleich_weit_die_fruehere(self) -> None:
+        """Skeptiker R33: Zwei Abgaben aus der Aufgaben-Datei gleich weit von der Moodle-Frist (23.12.): die frühere
+        (21.12.) fällt weg, die spätere (25.12.) bleibt – in beiden Reihenfolgen der Blatt-Liste."""
+        self.prepare()
+        blatt = str(self.target / "AlgoDat" / "16. November - 22. November/Blatt05.pdf")
+        for order in ((("Submit Erst", "2026-12-21"), ("Submit Spaet", "2026-12-25")),
+                      (("Submit Spaet", "2026-12-25"), ("Submit Erst", "2026-12-21"))):
+            with self.subTest(order=order):
+                self.write("sheet-deadlines.json", {"updatedAt": 1, "deadlines": [
+                    sheet_deadline(blatt, title, date) for title, date in order]})
+                self.assertEqual(self.sheets_of(self.both_sides()), [("Submit Spaet", "2026-12-25")])
+
     def test_eigenes_blatt_gewinnt_gegen_alte_regel(self) -> None:
         """Gleichtägige Blatt-Frist mit derselben Nummer aus einer anderen PDF setzte über die alte Regel zuerst ihre
         Datei; „Open the sheet“ öffnet jetzt das Blatt der Aufgabe."""
@@ -429,7 +441,8 @@ class DigestMoodleTest(FristenTest):
     def test_kaputte_moodle_datei(self) -> None:
         """Prüfer R32: Eine kaputte moodle-deadlines.json lässt die Mitteilung nicht ausfallen (ILIAS bleibt)."""
         self.prepare()
-        for broken in ("[]", "null", '{"deadlines": 5}', '{"deadlines": [5, null]}'):
+        for broken in ("[]", "null", '{"deadlines": 5}', '{"deadlines": [5, null]}',
+                       '{"deadlines": [{"kind": "abgabe", "date": ["2026-12-21"], "id": "mdl-98|x|y"}]}'):
             with self.subTest(broken=broken):
                 (self.data / "moodle-deadlines.json").write_text(broken)
                 self.assertEqual(self.digest(20), "2 deadlines tomorrow: Submit Blatt05, Submit Blatt05")

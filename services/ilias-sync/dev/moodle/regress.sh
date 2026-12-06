@@ -18,7 +18,9 @@ DATA="$DEV/data-snapshot"
 mkdir -p "$OUT"
 : > "$OUT/summary.txt"
 cd "$REPO"
-echo "Repo: $REPO @ $(git rev-parse --short HEAD), uni=$UNI, data=$DATA" | tee -a "$OUT/summary.txt"
+# Kopfzeile: Commit, dazu „+Änderungen“, wenn der Arbeitsstand davon abweicht (Skeptiker R33: sonst führt sie in die Irre)
+DIRTY="$(git status --porcelain --untracked-files=normal | grep -q . && echo '+Änderungen' || true)"
+echo "Repo: $REPO @ $(git rev-parse --short HEAD)$DIRTY, uni=$UNI, data=$DATA" | tee -a "$OUT/summary.txt"
 
 step() {
   local name=$1; shift

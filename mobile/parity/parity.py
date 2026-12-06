@@ -529,6 +529,7 @@ def scenarios(cfg: dict[str, Any], files_payload: list[dict[str, Any]]) -> dict[
         # erledigt = abgehakt oder abgegeben, Doppel per Id und Modul|Tag|Art, kaputte Einträge, jüngerer Stand
         "moodle-fristen": {
             "prep": {
+                "config+": MOODLE_ON,  # seit R32 liest getDeadlines moodle-deadlines.json nur mit Schalter an
                 "moodle-deadlines.json": {"updatedAt": T0 / 1000 + 5, "deadlines": [
                     moodle_entry(today, 3, "Blatt 1", "abgabe", "exercise", "by 10:00", submitted=True),
                     moodle_entry(today, 5, "Klausur ADS", "klausur", "session", "10:00–12:00", location="Hörsaal A1"),
@@ -553,7 +554,7 @@ def scenarios(cfg: dict[str, Any], files_payload: list[dict[str, Any]]) -> dict[
         # zwei Moodle-Kurse ohne Modul: gleiche Titel am selben Tag, Klausuren, Abgabe am Tag des Semesterbeitrags
         # (Uni-Termin) dürfen sich nicht verdrängen; sehr große Zahl als Stand (Prüfer R19)
         "moodle-zwei-kurse": {
-            "prep": {"moodle-deadlines.json": {"updatedAt": 9007199254740993, "deadlines": [
+            "prep": {"config+": MOODLE_ON, "moodle-deadlines.json": {"updatedAt": 9007199254740993, "deadlines": [
                 moodle_entry(today, 4, "Übungsblatt 5", "abgabe", "exercise", "by 10:00"),
                 {**moodle_entry(today, 4, "Übungsblatt 5", "abgabe", "exercise", "by 10:00"),
                  "id": f"mdl-90|übungsblatt 5|{(today + timedelta(days=4)).isoformat()}", "courseId": "mdl-90"},
@@ -566,11 +567,17 @@ def scenarios(cfg: dict[str, Any], files_payload: list[dict[str, Any]]) -> dict[
             "steps": [["getDeadlines", []]],
         },
         "moodle-kaputt": {
-            "prep": {"moodle-deadlines.json": [{"date": "2026-12-01", "title": "in einer Liste"}]},
+            "prep": {"config+": MOODLE_ON, "moodle-deadlines.json": [{"date": "2026-12-01", "title": "in einer Liste"}]},
             "steps": [["getDeadlines", []]],
         },
         "moodle-kaputt-2": {
-            "prep": {"moodle-deadlines.json": {"updatedAt": "gestern", "deadlines": "keine Liste"}},
+            "prep": {"config+": MOODLE_ON, "moodle-deadlines.json": {"updatedAt": "gestern", "deadlines": "keine Liste"}},
+            "steps": [["getDeadlines", []]],
+        },
+        "moodle-schalter-aus": {
+            # R32: ohne Schalter liest getDeadlines moodle-deadlines.json nicht
+            "prep": {"moodle-deadlines.json": {"updatedAt": T0 / 1000 + 5, "deadlines": [
+                moodle_entry(today, 3, "Blatt 1", "abgabe", "exercise", "by 10:00")]}},
             "steps": [["getDeadlines", []]],
         },
         "wahltermine": {
@@ -655,6 +662,7 @@ def scenarios(cfg: dict[str, Any], files_payload: list[dict[str, Any]]) -> dict[
 
 
 MOODLE_ACCOUNT = {"enabled": True, "url": "https://moodle.example.org", "username": "student1", "login": "password"}
+MOODLE_ON = {"moodle": {"enabled": True}}  # Schalter an (config.json), für die Fälle „moodle-…“
 MOODLE_SAVED = [
     {"id": "mdl-86", "source": "moodle", "kind": "crs", "refId": "86", "title": "Analysis", "folder": "Analysis",
      "semester": "current", "parent": None, "selected": True},

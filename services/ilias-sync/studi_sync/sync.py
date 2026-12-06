@@ -290,8 +290,9 @@ def deadline_digest(now: Optional[datetime] = None) -> Optional[str]:
         skip = _moodle_sheet_copies(lists["moodle-deadlines.json"], lists["sheet-deadlines.json"])
     for name in order:
         for d in lists[name] if isinstance(lists[name], list) else []:
-            if not isinstance(d, dict) or d.get("kind") != "abgabe" or d.get("date") not in days or id(d) in skip:
-                continue
+            if (not isinstance(d, dict) or d.get("kind") != "abgabe" or not isinstance(d.get("date"), str)
+                    or d["date"] not in days or id(d) in skip):
+                continue  # Datum nur als Text (ein Eintrag mit Liste o. ä. ließ sonst die ganze Mitteilung ausfallen)
             if not moodle_on and str(d.get("courseId", "")).startswith("mdl-"):
                 continue  # Schalter aus: auch ältere Blatt-Fristen an Moodle-Kursen nicht (wie getDeadlines)
             did = str(d.get("id", ""))

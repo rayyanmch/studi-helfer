@@ -481,8 +481,9 @@ def moodle_assignment_sheets(cfg: dict[str, Any], moodle_deadlines: list[dict[st
 
     candidates: dict[str, list[dict[str, Any]]] = {}
     for d in sheets:
-        if d.get("kind") != "abgabe" or not isinstance(d.get("file"), str) or d.get("courseId") not in by_course:
-            continue
+        cid = d.get("courseId")
+        if d.get("kind") != "abgabe" or not isinstance(d.get("file"), str) or not isinstance(cid, str) or cid not in by_course:
+            continue  # Kurs-Id nur als Text (eine Liste ließ sonst die iPad-Übersicht leer; Node rechnet mit Map.has weiter)
         files = files_of(d["courseId"])
         nfc = unicodedata.normalize("NFC", d["file"])
         hit = next((f for f in files if f["nfc"] == nfc), None)
