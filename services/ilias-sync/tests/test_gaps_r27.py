@@ -437,7 +437,9 @@ class HelferBefehleTest(unittest.TestCase):
         self.assertIsNone(error)
         self.assertEqual(out[0]["providers"], [f"Anbieter {i}" for i in range(10)])
         self.assertEqual(out[0]["siteName"], "UniKöln")
-        self.assertEqual(cli._moodle_text("A­B⁦C⁩"), "ABC")  # weiches Trennzeichen, Isolat-Zeichen
+        from studi_sync.moodle import account  # seit R29 dort (gemeinsam für Helfer und iPad)
+
+        self.assertEqual(account.site_text("A­B⁦C⁩"), "ABC")  # weiches Trennzeichen, Isolat-Zeichen
 
     def test_abmelden_mit_ungueltiger_adresse_ueber_stdin(self) -> None:
         """Fehler „moodle-logout fängt AppError nicht ab“ (nur ValueError): Eine ungültige Adresse über stdin (mit

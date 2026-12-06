@@ -458,6 +458,18 @@ function createIosBackend(): IosDesktop {
     },
     listCourses: () => call<Ok<{ courses: IliasCourse[]; modules: SetupModule[] }>>("listCourses") as Promise<Ok<{ courses: IliasCourse[]; modules: SetupModule[] }> | Fail>,
     saveSetup: (setup) => call<Ok>("saveSetup", setup) as Promise<Ok | Fail>,
+    // Moodle hinter dem Schalter (appapi/session.py, appapi/files.py; mit Schalter aus antworten sie „invalid“)
+    moodleCheck: (url) =>
+      call<Ok<{ url: string; login: "password" | "sso"; siteName: string; providers: string[] }>>("moodleCheck", url) as Promise<
+        Ok<{ url: string; login: "password" | "sso"; siteName: string; providers: string[] }> | Fail
+      >,
+    moodleLogin: (url, username, password) =>
+      call<Ok<{ url: string; username: string; cleared: boolean }>>("moodleLogin", url, username, password) as Promise<
+        Ok<{ url: string; username: string; cleared: boolean }> | Fail
+      >,
+    moodleCourses: () =>
+      call<Ok<{ courses: IliasCourse[]; modules: SetupModule[] }>>("moodleCourses") as Promise<Ok<{ courses: IliasCourse[]; modules: SetupModule[] }> | Fail>,
+    moodleLogout: () => call<Ok>("moodleLogout") as Promise<Ok | Fail>,
     chooseFolder: async () => null, // Zielordner ist fest (Documents/Uni der App)
     startSync: async () => {
       fastUntil = Date.now() + 15_000;

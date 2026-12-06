@@ -13,6 +13,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const backend = require("./lib/backend");
 const setupLib = require("./lib/setup");
+const { createMoodleIpc } = require("./lib/moodle-ipc");
 const sources = require("./lib/sources");
 const { startBundledUi } = require("./lib/ui-server");
 const updater = require("./lib/updater");
@@ -183,17 +184,20 @@ async function getStatus() {
   const cfg = backend.loadConfig();
   const runs = backend.readRuns(1);
   const last = runs[runs.length - 1];
+  const moodle = setupLib.moodleStatus(cfg);
   return {
     loggedIn: Boolean(cfg.username),
     username: cfg.username,
     targetDir: cfg.targetDir,
     defaultTargetDir: backend.DEFAULT_TARGET,
-    configured: Boolean(cfg.targetDir && cfg.courses.some((c) => c.selected)),
+    configured: setupLib.isConfigured(cfg),
     schedule: { ...cfg.schedule, every: backend.scheduleEvery(cfg.schedule?.every), active: await backend.scheduleLoaded() },
     lastSync: last ? { at: last.end * 1000, status: last.status, added: last.added.length, iliasDown: Boolean(last.iliasDown) } : null,
     sync: backend.readState(),
     notifications: cfg.notifications !== false,
     launchAtLogin: app.getLoginItemSettings().openAtLogin,
+    // Moodle-Konto nur mit Schalter an (sonst fehlt das Feld, getStatus bleibt wie bisher)
+    ...(moodle ? { moodle } : {}),
   };
 }
 
@@ -245,6 +249,13 @@ async function saveSetup(setup) {
   if (res.firstSchedule) await backend.applySchedule(packaged(), res.schedule);
   return { ok: true };
 }
+
+// Moodle hinter dem Schalter (desktop/lib/moodle-ipc.js, docs/moodle/README.md „In der App“)
+const moodleIpc = createMoodleIpc({
+  runHelper: backend.runHelper,
+  isPackaged: packaged,
+  isRunning: () => Boolean(backend.readState().running),
+});
 
 async function chooseFolder() {
   const cfg = backend.loadConfig();
@@ -299,6 +310,10 @@ handle("studi:login", login);
 handle("studi:logout", logout);
 handle("studi:listCourses", listCourses);
 handle("studi:saveSetup", saveSetup);
+handle("studi:moodleCheck", moodleIpc.check);
+handle("studi:moodleLogin", moodleIpc.login);
+handle("studi:moodleCourses", moodleIpc.courses);
+handle("studi:moodleLogout", moodleIpc.logout);
 handle("studi:chooseFolder", chooseFolder);
 handle("studi:startSync", () => {
   if (process.env.STUDI_DEBUG) console.log("[sync] Start angefordert (Oberfläche)", new Date().toISOString());
@@ -657,8 +672,7 @@ app.whenReady().then(async () => {
   // Beim App-Start synchronisieren, wenn der letzte Lauf länger als 6 Stunden her ist.
   const cfg = backend.loadConfig();
   const last = backend.readRuns(1).pop();
-  const configured = cfg.username && cfg.targetDir && cfg.courses.some((c) => c.selected);
-  if (configured && (!last || Date.now() - last.end * 1000 > 6 * 3600_000)) {
+  if (setupLib.canAutoSync(cfg) && (!last || Date.now() - last.end * 1000 > 6 * 3600_000)) {
     if (process.env.STUDI_DEBUG) console.log("[sync] Start beim App-Start");
     backend.startSync(packaged());
   }

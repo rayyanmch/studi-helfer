@@ -31,7 +31,8 @@ from typing import Any, Optional
 
 from .. import common
 from ..common import KEYCHAIN_SERVICE, LOGS, AppError, is_ios, log_detail
-from ..sources import ILIAS, kept_on_save
+from ..sources import ILIAS, kept_on_save, moodle_account, moodle_switch
+from .files import apply_moodle_login, apply_moodle_logout, is_configured, moodle_status
 from .store import DEFAULT_TARGET, RUNS, STATE, load_config, read_json, save_config
 
 MSG_BUSY = "Already getting new files. Please wait a moment."
@@ -302,7 +303,7 @@ def get_status() -> dict[str, Any]:
     runs = get_runs(1)
     last = runs[-1] if runs else None
     sched = _schedule_of(cfg)
-    courses = cfg.get("courses") if isinstance(cfg.get("courses"), list) else []
+    moodle = moodle_status(cfg)
     last_sync = None
     if last:
         end = last.get("end")
@@ -317,13 +318,15 @@ def get_status() -> dict[str, Any]:
         "username": cfg.get("username"),
         "targetDir": cfg.get("targetDir"),
         "defaultTargetDir": str(DEFAULT_TARGET),
-        "configured": _truthy(cfg.get("targetDir")) and any(_truthy(c.get("selected")) for c in courses if isinstance(c, dict)),
+        "configured": is_configured(cfg),
         # Kein launchd: „aktiv“ heißt hier, dass die App Hintergrund-Abrufe planen soll (macht die native Schicht).
         "schedule": {**sched, "every": schedule_every(sched.get("every")), "active": _truthy(sched.get("enabled"))},
         "lastSync": last_sync,
         "sync": get_sync_state(),
         "notifications": cfg.get("notifications") is not False,
         "launchAtLogin": False,
+        # Moodle-Konto nur mit Schalter an (sonst fehlt das Feld, wie main.js)
+        **({"moodle": moodle} if moodle else {}),
     }
 
 
@@ -411,6 +414,82 @@ def logout() -> dict[str, Any]:
     cfg["schedule"] = {**_schedule_of(cfg), "enabled": False}
     save_config(cfg)
     return {"ok": True}
+
+
+# ------------------------------------------------------------------ Moodle (hinter dem Schalter, docs/moodle/)
+
+_MOODLE_OFF = {"ok": False, "code": "invalid", "message": "Moodle is turned off."}
+_SYNC_BUSY = {"ok": False, "code": "busy", "message": "Wait until Ordo has finished checking for new files."}
+
+
+def _moodle_call(name: str, fn: Any) -> dict[str, Any]:
+    """Moodle-Funktion aufrufen wie der Helfer: AppError → Fail, sonst verständlicher Satz, Technik ins Log."""
+    try:
+        return fn()
+    except AppError as e:
+        return _fail(e.code, e.message)
+    except Exception as e:  # noqa: BLE001
+        log_detail(name, e)
+        return _fail("internal", MSG_INTERNAL)
+
+
+def moodle_check(url: Any = None) -> dict[str, Any]:
+    """moodleCheck() in desktop/lib/moodle-ipc.js (Prüfung der Eingabe in account.check, wie der Helfer)."""
+    if not moodle_switch(load_config(), os.environ):
+        return dict(_MOODLE_OFF)
+    if not isinstance(url, str):
+        return _fail("invalid", "Enter your university's Moodle address.")
+    from ..moodle import account
+
+    return _moodle_call("moodle-check", lambda: {"ok": True, **account.check(url)})
+
+
+def moodle_login(url: Any = None, username: Any = None, password: Any = None) -> dict[str, Any]:
+    """moodleLogin() in desktop/lib/moodle-ipc.js. Netz ohne Schreibsperre (die Anmeldung kann dauern), danach unter
+    der Sperre: anderes Konto → alter Schlüssel weg, Kurse und Stand weg; hat inzwischen ein Abruf begonnen, wird ein
+    neues Konto nicht übernommen und sein gerade gespeicherter Schlüssel wieder entfernt."""
+    if not moodle_switch(load_config(), os.environ):
+        return dict(_MOODLE_OFF)
+    if not isinstance(url, str) or not isinstance(username, str) or not isinstance(password, str):
+        return _fail("wrong_password", "Enter your Moodle username and password.")
+    if _active_job() is not None:
+        return dict(_SYNC_BUSY)
+    from ..moodle import account
+
+    res = _moodle_call("moodle-login", lambda: {"ok": True, **account.login(url, username, password, _device())})
+    if not res.get("ok"):
+        return res
+    from . import _WRITE_LOCK
+
+    with _WRITE_LOCK:
+        cfg = load_config()
+        prev = cfg.get("moodle") if isinstance(cfg.get("moodle"), dict) else {}
+        same = prev.get("url") == res["url"] and prev.get("username") == res["username"]
+        if not same and _active_job() is not None:
+            account.logout([(res["url"], res["username"])])
+            return dict(_SYNC_BUSY)
+        if not same and isinstance(prev.get("url"), str) and isinstance(prev.get("username"), str):
+            account.logout([(prev["url"], prev["username"])])
+        return apply_moodle_login({"url": res["url"], "username": res["username"], "login": res["login"]})
+
+
+def moodle_logout() -> dict[str, Any]:
+    """moodleLogout() in desktop/lib/moodle-ipc.js: Schlüssel weg, Konto gilt als abgemeldet; ILIAS bleibt. Geht auch
+    mit Schalter aus, aber nicht während eines Abrufs (dessen stille Neuanmeldung legte den Schlüssel wieder an)."""
+    if _active_job() is not None:
+        return dict(_SYNC_BUSY)
+    from ..moodle import account
+
+    cfg = load_config()
+    block = cfg.get("moodle") if isinstance(cfg.get("moodle"), dict) else {}
+    candidates = [(block.get("url"), block.get("username"))]
+    found = moodle_account(cfg)
+    if found is not None:
+        candidates.append((found["url"], found["username"]))
+    res = _moodle_call("moodle-logout", lambda: (account.logout(candidates), {"ok": True})[1])
+    if not res.get("ok"):
+        return res
+    return apply_moodle_logout()
 
 
 # ------------------------------------------------------------------ Fristen, Einstellungen

@@ -36,6 +36,15 @@ if (fn === "save") {
   out = setup.coursesPayload(JSON.parse(arg));
 } else if (fn === "layout") {
   out = backend.applyLayout();
+} else if (fn === "payload_moodle") {
+  out = setup.coursesPayload(JSON.parse(arg), "moodle");
+} else if (fn === "login_apply") {
+  out = setup.applyMoodleLogin(JSON.parse(arg));
+} else if (fn === "logout_apply") {
+  out = setup.applyMoodleLogout();
+} else if (fn === "status") {
+  const cfg = backend.loadConfig();
+  out = { configured: setup.isConfigured(cfg), moodle: setup.moodleStatus(cfg) ?? null };
 } else if (fn === "modules") {
   const { modules, moduleOfCourse } = backend.currentModules();
   out = { modules: modules.map((m) => ({ id: m.id, name: m.name, parts: m.parts.map((p) => p.courseId) })),
@@ -43,6 +52,11 @@ if (fn === "save") {
 }
 process.stdout.write(JSON.stringify(out));
 """
+
+
+def status_py(_: Any = None) -> dict[str, Any]:
+    cfg = files.load_config()
+    return {"configured": files.is_configured(cfg), "moodle": files.moodle_status(cfg)}
 
 
 def modules_py(_: Any = None) -> dict[str, Any]:
@@ -65,10 +79,14 @@ class SetupQuellenTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
     def both(self, cfg: dict[str, Any], fn: str, arg: Any = None, uni: dict[str, str] | None = None,
-             env: dict[str, str] | None = None) -> tuple[Any, dict[str, Any], list[str]]:
-        """Fall in Python und Node; gibt (Rückgabe, config.json danach, Ordnerbaum) zurück und verlangt Gleichheit."""
+             env: dict[str, str] | None = None, data: dict[str, str] | None = None) -> tuple[Any, dict[str, Any], list[str]]:
+        """Fall in Python und Node; gibt (Rückgabe, config.json danach, Ordnerbaum) zurück und verlangt Gleichheit.
+        `data`: Dateien im Datenordner vorher; welche danach noch da sind, steht im Baum als „data:<Pfad>“."""
         results = []
         for side in ("py", "node"):
+            for rel, text in (data or {}).items():
+                (CONFIG.parent / rel).parent.mkdir(parents=True, exist_ok=True)
+                (CONFIG.parent / rel).write_text(text)
             target = self.tmp / side / "Uni"
             if target.parent.exists():
                 shutil.rmtree(target.parent)
@@ -82,7 +100,10 @@ class SetupQuellenTest(unittest.TestCase):
             try:
                 if side == "py":
                     out = {"save": files.save_setup, "payload": files.courses_payload,
-                           "layout": lambda _=None: files.apply_layout(), "modules": modules_py}[fn](arg)
+                           "layout": lambda _=None: files.apply_layout(), "modules": modules_py,
+                           "payload_moodle": lambda a: files.courses_payload(a, "moodle"),
+                           "login_apply": files.apply_moodle_login, "logout_apply": lambda _=None: files.apply_moodle_logout(),
+                           "status": status_py}[fn](arg)
                 else:
                     r = subprocess.run(["node", "-e", NODE, str(REPO / "desktop/lib/setup.js"),
                                         str(REPO / "desktop/lib/backend.js"), fn, json.dumps(arg)],
@@ -97,7 +118,13 @@ class SetupQuellenTest(unittest.TestCase):
                         os.environ[k] = v
             after = json.loads(CONFIG.read_text())
             after["targetDir"] = "<UNI>"
-            results.append((json.loads(json.dumps(out)), after, tree(target)))
+            left = [f"data:{rel}" for rel in (data or {}) if (CONFIG.parent / rel).exists()]
+            for rel in data or {}:  # aufräumen, auch den Ordner (moodle-state/)
+                target_file = CONFIG.parent / rel
+                target_file.unlink(missing_ok=True)
+                if target_file.parent != CONFIG.parent and target_file.parent.exists():
+                    shutil.rmtree(target_file.parent)
+            results.append((json.loads(json.dumps(out)), after, tree(target) + left))
         self.assertEqual(results[0], results[1], "Python und Node rechnen verschieden")
         return results[0]
 
@@ -264,6 +291,98 @@ class SetupQuellenTest(unittest.TestCase):
             out, _, _ = self.both({"courses": courses}, "payload", raw)
             self.assertEqual([c["selected"] for c in out["courses"]], [False, False])  # wie vorher: nicht erstmals
 
+    # ------------------------------------------------------------------ Moodle-Konto (R29)
+
+    def test_moodle_anmelden_gleiches_konto(self) -> None:
+        moodle = {"id": "mdl-86", "source": "moodle", "kind": "crs", "refId": "86", "title": "A", "folder": "A",
+                  "selected": True}
+        prev = {"enabled": False, "url": "http://localhost:8360", "username": "student1", "token": "geheim", "x": 1}
+        state = {"moodle-state/mdl-86.json": "{}", "moodle-deadlines.json": "{}"}
+        out, cfg, left = self.both({"courses": [moodle], "moodle": prev}, "login_apply",
+                                   {"url": "http://localhost:8360", "username": "student1", "login": "password"}, data=state)
+        self.assertEqual(out, {"ok": True, "url": "http://localhost:8360", "username": "student1", "cleared": False})
+        self.assertEqual(cfg["courses"], [moodle])
+        # Schalter wie vorher, nichts Unbekanntes und nie ein Geheimnis im Block
+        self.assertEqual(cfg["moodle"], {"enabled": False, "url": "http://localhost:8360", "username": "student1",
+                                         "login": "password"})
+        self.assertEqual(sorted(x for x in left if x.startswith("data:")), ["data:moodle-deadlines.json",
+                                                                             "data:moodle-state/mdl-86.json"])
+
+    def test_moodle_anmelden_anderes_konto(self) -> None:
+        """Andere Seite, anderes Konto oder kein bekanntes: Moodle-Kurse und Stand weg, ILIAS (auch locker) bleibt."""
+        ilias = {"id": "crs-1", "kind": "crs", "refId": "1", "title": "K", "folder": "K", "selected": True}
+        lenient = {"id": "crs-007", "refId": "007", "folder": "Alt", "selected": True}
+        moodle = {"id": "mdl-86", "source": "moodle", "kind": "crs", "refId": "86", "title": "A", "folder": "A",
+                  "selected": True}
+        account = {"url": "http://localhost:8360", "username": "student2", "login": "password"}
+        state = {"moodle-state/mdl-86.json": "{}", "moodle-deadlines.json": "{}"}
+        for prev in ({"enabled": True, "url": "http://localhost:8360", "username": "student1", "login": "password"},
+                     {"enabled": True, "url": "http://127.0.0.1:8360", "username": "student2"}, {"enabled": True},
+                     None, "kaputt"):
+            with self.subTest(prev=prev):
+                out, cfg, left = self.both({"courses": [ilias, moodle, lenient], "moodle": prev}, "login_apply", account,
+                                           data=state)
+                self.assertEqual(out["cleared"], True)
+                self.assertEqual(cfg["courses"], [ilias, lenient])
+                self.assertEqual([x for x in left if x.startswith("data:")], [])
+                expected = {"enabled": True} if isinstance(prev, dict) else {}
+                self.assertEqual(cfg["moodle"], {**expected, **account})
+
+    def test_moodle_abmelden(self) -> None:
+        moodle = {"id": "mdl-86", "source": "moodle", "kind": "crs", "refId": "86", "title": "A", "folder": "A",
+                  "selected": True}
+        block = {"enabled": True, "url": "http://localhost:8360", "username": "student1", "login": "password", "x": 1}
+        out, cfg, left = self.both({"courses": [moodle], "moodle": block}, "logout_apply",
+                                   data={"moodle-state/mdl-86.json": "{}"})
+        self.assertEqual(out, {"ok": True})
+        self.assertEqual(cfg["moodle"], {"enabled": True, "url": "http://localhost:8360", "username": "student1"})
+        self.assertEqual(cfg["courses"], [moodle])  # Kurse und Stand bleiben wie bei ILIAS
+        self.assertIn("data:moodle-state/mdl-86.json", left)
+        for odd in (None, "x", [1]):
+            with self.subTest(block=odd):
+                out, cfg, _ = self.both({"courses": [], "moodle": odd}, "logout_apply")
+                self.assertEqual((out, cfg["moodle"]), ({"ok": True}, odd))
+
+    def test_status_und_configured(self) -> None:
+        ilias = {"id": "crs-1", "kind": "crs", "refId": "1", "title": "K", "folder": "K", "selected": True}
+        moodle = {"id": "mdl-86", "source": "moodle", "kind": "crs", "refId": "86", "title": "A", "folder": "A",
+                  "selected": True}
+        signed_in = {"enabled": True, "url": "http://localhost:8360", "username": "student1", "login": "password"}
+        signed_out = {"enabled": True, "url": "http://localhost:8360", "username": "student1"}
+        for cfg, env, configured, moodle_out in (
+            ({"courses": [ilias]}, {}, True, None),  # ohne Moodle wie vorher
+            ({"courses": [{**ilias, "selected": False}]}, {}, False, None),
+            ({"courses": [moodle]}, {}, False, None),  # Schalter aus: Moodle zählt nicht, kein Feld
+            ({"courses": [moodle], "moodle": signed_in}, {}, True,
+             {"signedIn": True, "url": "http://localhost:8360", "username": "student1", "login": "password"}),
+            ({"courses": [moodle], "moodle": signed_out}, {}, True,
+             {"signedIn": False, "url": "http://localhost:8360", "username": "student1", "login": None}),
+            ({"courses": [moodle], "moodle": signed_in}, {"ORDO_MOODLE": "0"}, False, None),
+            ({"courses": [], "moodle": {"enabled": False}}, {"ORDO_MOODLE": "1"}, False,
+             {"signedIn": False, "url": None, "username": None, "login": None}),
+            ({"courses": [None, "x", {"id": "kaputt", "selected": True}]}, {}, True, None),
+        ):
+            with self.subTest(cfg=cfg, env=env):
+                out, _, _ = self.both(cfg, "status", env=env)
+                self.assertEqual(out, {"configured": configured, "moodle": moodle_out})
+        out, _, _ = self.both({"courses": [ilias], "targetDir": ""}, "status")
+        self.assertIs(out["configured"], True)  # targetDir setzt both selbst; ohne Ordner prüft der Python-Test unten
+        self.assertFalse(files.is_configured({"targetDir": "", "courses": [ilias]}))
+
+    def test_moodle_kursliste_erste_einrichtung(self) -> None:
+        raw = [{"id": "mdl-86", "kind": "crs", "refId": "86", "title": "Analysis", "semester": "current",
+                "parent": None, "suggested": True, "source": "moodle"},
+               {"id": "mdl-90", "kind": "crs", "refId": "90", "title": "Alt", "semester": "past",
+                "parent": None, "suggested": False, "source": "moodle"}]
+        ilias = {"id": "crs-1", "kind": "crs", "refId": "1", "title": "K", "folder": "K", "selected": True}
+        out, _, _ = self.both({"courses": [ilias]}, "payload_moodle", raw)
+        self.assertEqual([c["selected"] for c in out["courses"]], [True, False])  # ILIAS zählt nicht
+        saved = {"id": "mdl-90", "source": "moodle", "kind": "crs", "refId": "90", "title": "Alt", "folder": "Alt",
+                 "selected": True}
+        out, _, _ = self.both({"courses": [ilias, saved]}, "payload_moodle", raw)
+        self.assertEqual([c["selected"] for c in out["courses"]], [False, True])  # gespeicherte Auswahl gilt
+        self.assertEqual([m["parts"][0]["courseId"] for m in out["modules"]], ["mdl-86", "mdl-90"])
+
     # ------------------------------------------------------------------ Ordner
 
     def test_layout_verschmilzt_nicht_mit_moodle(self) -> None:
@@ -358,6 +477,239 @@ class LoginQuellenTest(unittest.TestCase):
                     self.assertEqual(session.login(new_user, "pw"), {"ok": True, "username": new_user})
                 after = json.loads(CONFIG.read_text())
                 self.assertEqual((after["username"], after["courses"]), (new_user, expected))
+
+
+
+IPC_NODE = """
+const [ipcPath, scenarioJson] = process.argv.slice(1);
+const { createMoodleIpc } = require(ipcPath);
+const sc = JSON.parse(scenarioJson);
+const calls = [];
+let asked = 0;
+const ipc = createMoodleIpc({
+  runHelper: async (packaged, args, opts) => {
+    calls.push({ args, stdin: opts.stdin === undefined ? null : JSON.parse(opts.stdin) });
+    return sc.helper[args[0]] ?? { type: "error", code: "x", message: "kein Ergebnis" };
+  },
+  isPackaged: () => false,
+  isRunning: () => sc.running[Math.min(asked++, sc.running.length - 1)],
+  env: sc.env,
+});
+ipc[sc.fn](...sc.args).then((out) => process.stdout.write(JSON.stringify({ out, calls })));
+"""
+
+ACCOUNT_A = {"url": "http://localhost:8360", "username": "student1", "login": "password"}
+
+
+class MoodleIpcTest(unittest.TestCase):
+    """Die Hüllen hinter window.studi.moodle* auf beiden Seiten (Prüfer R29): Mac desktop/lib/moodle-ipc.js mit
+    nachgebautem Helfer, iPad appapi/session.py mit nachgebautem account-Modul. Gleiche Rückgabe, gleiche config.json,
+    gleicher Schlüsselbund-Effekt; die Mac-Seite zeigt zusätzlich, was über stdin an den Helfer geht."""
+
+    def setUp(self) -> None:
+        saved = CONFIG.read_bytes()
+        self.addCleanup(CONFIG.write_bytes, saved)
+        self.base = json.loads(saved)
+        self.addCleanup(lambda: [tests.KEYRING.items.pop(k) for k in list(tests.KEYRING.items) if k[0] == "Ordo Moodle"])
+
+    def node(self, cfg: dict[str, Any], fn: str, args: list[Any], helper: dict[str, Any], running: list[bool],
+             env: dict[str, str] | None = None) -> tuple[Any, list[Any], dict[str, Any]]:
+        CONFIG.write_text(json.dumps({**self.base, **cfg}))
+        sc = {"fn": fn, "args": args, "helper": helper, "running": running, "env": env or {}}
+        r = subprocess.run(["node", "-e", IPC_NODE, str(REPO / "desktop/lib/moodle-ipc.js"), json.dumps(sc)],
+                           capture_output=True, text=True, timeout=60, env=os.environ.copy())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        res = json.loads(r.stdout)
+        return res["out"], res["calls"], json.loads(CONFIG.read_text())
+
+    def ipad(self, cfg: dict[str, Any], fn: str, args: list[Any], login_result: Any, running: list[bool],
+             env: dict[str, str] | None = None) -> tuple[Any, list[Any], dict[str, Any]]:
+        """iPad-Gegenstück; account.login liefert login_result (oder wirft ihn als AppError), account.logout zeichnet auf."""
+        from unittest import mock
+
+        from studi_sync import appapi
+        from studi_sync.common import AppError
+        from studi_sync.moodle import account
+
+        CONFIG.write_text(json.dumps({**self.base, **cfg}))
+        logouts: list[Any] = []
+        asked = {"n": 0}
+
+        def active_job() -> Any:
+            value = running[min(asked["n"], len(running) - 1)]
+            asked["n"] += 1
+            return object() if value else None
+
+        def fake_login(*a: Any) -> Any:
+            if isinstance(login_result, AppError):
+                raise login_result
+            return login_result
+
+        with mock.patch.object(account, "login", side_effect=fake_login), \
+                mock.patch.object(account, "logout", side_effect=lambda c: logouts.append([list(x) for x in c])), \
+                mock.patch("studi_sync.appapi.session._active_job", side_effect=active_job), \
+                mock.patch.dict(os.environ, env or {}):
+            out = json.loads(appapi.call(fn, json.dumps(args)))
+        return out, logouts, json.loads(CONFIG.read_text())
+
+    def test_anmelden_faelle(self) -> None:
+        from studi_sync.common import AppError
+
+        on = {"enabled": True}
+        moodle_course = {"id": "mdl-86", "source": "moodle", "kind": "crs", "refId": "86", "title": "A", "folder": "A",
+                         "selected": True}
+        old = {"enabled": True, "url": "http://localhost:8360", "username": "alt", "login": "password"}
+        login_ok = {"type": "result", "ok": True, **ACCOUNT_A}
+        logout_ok = {"type": "result", "ok": True}
+        busy = {"ok": False, "code": "busy", "message": "Wait until Ordo has finished checking for new files."}
+        cases = [
+            # (Name, cfg, running, Helfer-Antwort, erwartete Rückgabe, erwartete Abmeldungen (Mac stdin), Moodle-Block danach)
+            ("gleiches Konto", {"moodle": {**ACCOUNT_A, "enabled": True}, "courses": [moodle_course]}, [False],
+             login_ok, {"ok": True, **{k: ACCOUNT_A[k] for k in ("url", "username")}, "cleared": False}, [],
+             {"enabled": True, **ACCOUNT_A}),
+            ("anderes Konto", {"moodle": old, "courses": [moodle_course]}, [False], login_ok,
+             {"ok": True, "url": ACCOUNT_A["url"], "username": "student1", "cleared": True},
+             [{"url": old["url"], "username": "alt", "only": True}], {"enabled": True, **ACCOUNT_A}),
+            ("erstes Konto", {"moodle": on, "courses": []}, [False], login_ok,
+             {"ok": True, "url": ACCOUNT_A["url"], "username": "student1", "cleared": True}, [],
+             {"enabled": True, **ACCOUNT_A}),
+            ("Abruf läuft schon", {"moodle": old, "courses": [moodle_course]}, [True], login_ok, busy, None, old),
+            ("Abruf beginnt während der Anmeldung", {"moodle": old, "courses": [moodle_course]}, [False, True],
+             login_ok, busy, [{"url": ACCOUNT_A["url"], "username": "student1", "only": True}], old),
+            ("Abruf beginnt, gleiches Konto", {"moodle": {**ACCOUNT_A, "enabled": True}, "courses": [moodle_course]},
+             [False, True], login_ok, {"ok": True, "url": ACCOUNT_A["url"], "username": "student1", "cleared": False},
+             [], {"enabled": True, **ACCOUNT_A}),
+            ("falsches Passwort", {"moodle": old, "courses": [moodle_course]}, [False],
+             {"type": "error", "code": "wrong_password", "message": "Wrong username or password."},
+             {"ok": False, "code": "wrong_password", "message": "Wrong username or password."}, [], old),
+        ]
+        for name, cfg, running, helper_res, expected, logouts, block in cases:
+            with self.subTest(name):
+                out, calls, after = self.node(cfg, "login", [ACCOUNT_A["url"], "student1", "geheimes-pw"],
+                                              {"moodle-login": helper_res, "moodle-logout": logout_ok}, running)
+                self.assertEqual(out, expected)
+                self.assertEqual(after.get("moodle"), block)
+                if logouts is None:
+                    self.assertEqual(calls, [])  # nicht einmal angemeldet
+                else:
+                    self.assertEqual(calls[0], {"args": ["moodle-login"], "stdin": {
+                        "url": ACCOUNT_A["url"], "username": "student1", "password": "geheimes-pw"}})
+                    self.assertEqual([c["stdin"] for c in calls[1:]], logouts)
+                    self.assertTrue(all("geheimes-pw" not in json.dumps(c["args"]) for c in calls))  # nie als Argument
+                ipad_res = (AppError(helper_res["code"], helper_res["message"]) if helper_res["type"] == "error"
+                            else {k: helper_res[k] for k in ("url", "username", "login")})
+                out2, logouts2, after2 = self.ipad(cfg, "moodleLogin", [ACCOUNT_A["url"], "student1", "geheimes-pw"],
+                                                   ipad_res, running)
+                self.assertEqual(out2, expected)
+                self.assertEqual(after2, after)  # gleiche config.json auf Mac und iPad
+                self.assertEqual(logouts2, [[[x["url"], x["username"]]] for x in (logouts or [])])
+
+    def test_schalter_aus_und_abmelden(self) -> None:
+        off = {"moodle": {**ACCOUNT_A, "enabled": False}, "courses": []}
+        turned_off = {"ok": False, "code": "invalid", "message": "Moodle is turned off."}
+        for fn, ipad_fn, args in (("check", "moodleCheck", ["http://localhost:8360"]),
+                                  ("login", "moodleLogin", [ACCOUNT_A["url"], "student1", "pw"]),
+                                  ("courses", "moodleCourses", [])):
+            with self.subTest(fn):
+                out, calls, _ = self.node(off, fn, args, {}, [False])
+                self.assertEqual((out, calls), (turned_off, []))
+                out2, logouts2, _ = self.ipad(off, ipad_fn, args, {}, [False])
+                self.assertEqual((out2, logouts2), (turned_off, []))
+        # Abmelden geht auch mit Schalter aus (Mac: beide Konten über den Helfer, iPad: dieselben Kandidaten)
+        out, calls, after = self.node(off, "logout", [], {"moodle-logout": {"type": "result", "ok": True}}, [False])
+        self.assertEqual(out, {"ok": True})
+        self.assertEqual(calls, [{"args": ["moodle-logout"], "stdin": {"url": ACCOUNT_A["url"], "username": "student1"}}])
+        self.assertEqual(after["moodle"], {"enabled": False, "url": ACCOUNT_A["url"], "username": "student1"})
+        out2, logouts2, after2 = self.ipad(off, "moodleLogout", [], {}, [False])
+        self.assertEqual((out2, after2), (out, after))
+        self.assertEqual(logouts2, [[[ACCOUNT_A["url"], "student1"], [ACCOUNT_A["url"], "student1"]]])
+        # nicht während eines Abrufs (dessen stille Neuanmeldung legte den Schlüssel wieder an)
+        busy = {"ok": False, "code": "busy", "message": "Wait until Ordo has finished checking for new files."}
+        out, calls, after = self.node(off, "logout", [], {}, [True])
+        self.assertEqual((out, calls, after["moodle"]), (busy, [], off["moodle"]))
+        out2, logouts2, after2 = self.ipad(off, "moodleLogout", [], {}, [True])
+        self.assertEqual((out2, logouts2, after2["moodle"]), (busy, [], off["moodle"]))
+
+    def test_kein_text_als_adresse(self) -> None:
+        on = {"moodle": {"enabled": True}, "courses": []}
+        out, calls, _ = self.node(on, "check", [5], {}, [False])
+        self.assertEqual((out["code"], calls), ("invalid", []))
+        out, calls, _ = self.node(on, "check", ["\ufeff"], {"moodle-check": {"type": "error", "code": "invalid",
+                                                                              "message": "x"}}, [False])
+        self.assertEqual(calls, [{"args": ["moodle-check"], "stdin": {"url": "\ufeff"}}])  # Prüfung im Helfer
+        from studi_sync.common import AppError
+        from studi_sync.moodle import account
+
+        # Mac und iPad prüfen die Eingabe beide in account.check (Python), also gleich (Prüfer R29: vorher JS-trim/-length)
+        for bad in ("   ", "\t\n", "https://" + "a" * 2000, 5, None):
+            with self.subTest(url=bad), self.assertRaises(AppError) as cm:
+                account.check(bad)
+            self.assertEqual(cm.exception.code, "invalid")
+
+    def test_nur_genanntes_konto_abmelden(self) -> None:
+        """Helfer moodle-logout mit „only“: löscht nur das genannte Konto, nicht das aus config.json."""
+        from tests.test_moodle_commands import Helper
+
+        h = Helper("only-r29", moodle={**ACCOUNT_A, "enabled": True})
+        h.keyring_file.write_text(json.dumps({"student1@localhost:8360": "{}", "alt@localhost:8360": "{}"}))
+        rc, out, _ = h.run("moodle-logout", {"url": ACCOUNT_A["url"], "username": "alt", "only": True})
+        self.assertEqual((rc, out, sorted(h.keyring())), (0, {"type": "result", "ok": True}, ["student1@localhost:8360"]))
+        rc, out, _ = h.run("moodle-logout", {"url": ACCOUNT_A["url"], "username": "alt", "only": "ja"})  # nur true
+        self.assertEqual((rc, sorted(h.keyring())), (0, []))
+
+
+class IpadMoodleLiveTest(unittest.TestCase):
+    """iPad-Schnittstelle (appapi.call, wie die native Schicht) gegen das Test-Moodle: prüfen, anmelden, Kursliste,
+    Moodle-Auswahl speichern, Status, abmelden, wieder anmelden. Schlüsselbund im Speicher (Testgerüst)."""
+
+    PASSWORD = "ordo-test-PW-1"  # Dummy-Passwort des Test-Moodles (README „Test-Moodle“), nie ein echtes Konto
+
+    def call(self, method: str, *args: Any) -> Any:
+        from studi_sync import appapi
+
+        return json.loads(appapi.call(method, json.dumps(list(args))))
+
+    def test_ablauf(self) -> None:
+        url = tests.moodle_url(self)
+        saved = CONFIG.read_bytes()
+        self.addCleanup(CONFIG.write_bytes, saved)
+        self.addCleanup(lambda: [tests.KEYRING.items.pop(k) for k in list(tests.KEYRING.items) if k[0] == "Ordo Moodle"])
+        ilias = {"id": "crs-1", "kind": "crs", "refId": "1", "title": "K", "folder": "K", "selected": True}
+        base = {**json.loads(saved), "targetDir": str(tests.TARGET_DIR), "courses": [ilias]}
+        CONFIG.write_text(json.dumps(base))
+        self.assertEqual(self.call("moodleCheck", url), {"ok": False, "code": "invalid", "message": "Moodle is turned off."})
+        self.assertEqual(self.call("moodleLogin", url, "student1", self.PASSWORD)["code"], "invalid")
+        CONFIG.write_text(json.dumps({**base, "moodle": {"enabled": True}}))
+        check = self.call("moodleCheck", url)
+        self.assertEqual((check["ok"], check["url"], check["login"]), (True, url, "password"))
+        self.assertEqual(self.call("moodleCourses")["code"], "not_logged_in")
+        wrong = self.call("moodleLogin", url, "student1", "falsch")
+        self.assertEqual((wrong["ok"], wrong["code"]), (False, "wrong_password"))
+        self.assertEqual(self.call("moodleLogin", url, "student1", self.PASSWORD),
+                         {"ok": True, "url": url, "username": "student1", "cleared": True})
+        status = self.call("getStatus")
+        self.assertEqual(status["moodle"], {"signedIn": True, "url": url, "username": "student1", "login": "password"})
+        listed = self.call("moodleCourses")
+        self.assertTrue(listed["ok"], listed)
+        ids = [c["id"] for c in listed["courses"]]
+        self.assertTrue(ids and all(i.startswith("mdl-") for i in ids), ids)
+        self.assertEqual([c["selected"] for c in listed["courses"]], [c["suggested"] for c in listed["courses"]])
+        pick = [{**c, "selected": True} for c in listed["courses"][:2]]
+        self.assertEqual(self.call("saveSetup", {"source": "moodle", "courses": pick}), {"ok": True})
+        cfg = json.loads(CONFIG.read_text())
+        self.assertEqual([c["id"] for c in cfg["courses"]], ["crs-1"] + [c["id"] for c in pick])
+        self.assertNotIn("token", json.dumps(cfg))  # nie ein Geheimnis in config.json
+        self.assertNotIn(self.PASSWORD, CONFIG.read_text())
+        self.assertEqual(self.call("moodleLogout"), {"ok": True})
+        self.assertEqual([k for k in tests.KEYRING.items if k[0] == "Ordo Moodle"], [])
+        status = self.call("getStatus")
+        self.assertEqual(status["moodle"], {"signedIn": False, "url": url, "username": "student1", "login": None})
+        self.assertEqual(self.call("moodleCourses")["code"], "not_logged_in")
+        self.assertEqual(len(json.loads(CONFIG.read_text())["courses"]), 3)  # Kurse bleiben
+        again = self.call("moodleLogin", url, "student1", self.PASSWORD)
+        self.assertEqual((again["ok"], again["cleared"]), (True, False))  # dasselbe Konto: Auswahl bleibt
+        self.assertEqual(len(json.loads(CONFIG.read_text())["courses"]), 3)
+        self.assertEqual(self.call("moodleLogout"), {"ok": True})
 
 
 if __name__ == "__main__":

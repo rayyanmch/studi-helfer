@@ -115,8 +115,8 @@ class CommandRulesTest(unittest.TestCase):
         self.assertEqual(r.stdout.strip(), "[]", r.stderr)
 
     def test_adresse_muss_speicherbar_sein(self) -> None:
-        from studi_sync.__main__ import _moodle_address_ok
         from studi_sync.common import AppError
+        from studi_sync.moodle.account import address_ok as _moodle_address_ok  # seit R29 dort (Helfer und iPad)
 
         _moodle_address_ok("https://moodle.example.org/lms")
         for url in ("https://moodle.example.org/my", "https://[2001:db8::1]", "https://moodle.example.org/index.php"):

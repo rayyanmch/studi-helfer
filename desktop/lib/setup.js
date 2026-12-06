@@ -15,13 +15,19 @@ const sources = require("./sources");
 
 const { ILIAS, MOODLE } = sources;
 
-/** listCourses() nach dem Helfer-Aufruf: Auswahl aus config.json, Module für die Einrichtung. */
-function coursesPayload(resCourses) {
+/**
+ * listCourses() bzw. moodleCourses() nach dem Helfer-Aufruf: Auswahl aus config.json, Module für die Einrichtung.
+ * source: Quelle der Liste ("ilias" oder "moodle").
+ */
+function coursesPayload(resCourses, source = ILIAS) {
   const cfg = backend.loadConfig();
   const saved = new Map(cfg.courses.map((c) => [c.id, c]));
-  // Erste Einrichtung = noch kein ILIAS-Kurs gespeichert (Moodle-Kurse zählen nicht, sonst schlüge die
-  // ILIAS-Einrichtung nach einer Moodle-Einrichtung nichts mehr vor). Ungültige Einträge zählen wie bisher mit.
-  const firstSetup = !cfg.courses.some((c) => sources.courseSource(c) !== MOODLE);
+  // Erste Einrichtung = noch kein Kurs dieser Quelle gespeichert (sonst schlüge die ILIAS-Einrichtung nach einer
+  // Moodle-Einrichtung nichts mehr vor und umgekehrt). Bei ILIAS zählen ungültige Einträge wie bisher mit.
+  const firstSetup =
+    source === ILIAS
+      ? !cfg.courses.some((c) => sources.courseSource(c) !== MOODLE)
+      : !cfg.courses.some((c) => sources.courseSource(c) === MOODLE);
   const courses = resCourses.map((c) => {
     const s = saved.get(c.id);
     return {
@@ -149,4 +155,90 @@ function saveSetup(setup, env = process.env) {
   return { ok: true, firstSchedule, schedule: cfg.schedule };
 }
 
-module.exports = { coursesPayload, saveSetup };
+/** Stand der Moodle-Kurse löschen (Pfad-Gedächtnis je Kurs, Fristen): gehört zu einem Konto, die Ids „mdl-<n>“ enthalten die Seite nicht. */
+function clearMoodleState() {
+  fs.rmSync(path.join(backend.DATA_DIR, "moodle-state"), { recursive: true, force: true });
+  fs.rmSync(path.join(backend.DATA_DIR, "moodle-deadlines.json"), { force: true });
+}
+
+/**
+ * Nach erfolgreichem moodle-login: Konto in config.json (Block moodle, nie Token oder Passwort). Andere Seite oder
+ * anderes Konto als zuletzt (oder kein bekanntes): Moodle-Kurse, moodle-state/ und moodle-deadlines.json fallen weg,
+ * weil die Ids „mdl-<n>“ die Seite nicht enthalten. Der Schalter (enabled) bleibt, wie er war.
+ * @param {{url: string, username: string, login: string}} account
+ */
+function applyMoodleLogin(account) {
+  const cfg = backend.loadConfig();
+  const prev = cfg.moodle !== null && typeof cfg.moodle === "object" && !Array.isArray(cfg.moodle) ? cfg.moodle : {};
+  const same = prev.url === account.url && prev.username === account.username;
+  if (!same) {
+    cfg.courses = sources.keptOnSave(cfg.courses, MOODLE);
+    clearMoodleState();
+  }
+  cfg.moodle = {
+    ...(Object.prototype.hasOwnProperty.call(prev, "enabled") ? { enabled: prev.enabled } : {}),
+    url: account.url,
+    username: account.username,
+    login: account.login,
+  };
+  backend.saveConfig(cfg);
+  return { ok: true, url: account.url, username: account.username, cleared: !same };
+}
+
+/**
+ * Nach moodle-logout: Anmeldeart fällt weg (moodleAccount gilt dann als „nicht angemeldet“), Adresse und Name bleiben,
+ * damit ein späteres Anmelden erkennt, ob es dasselbe Konto ist. Kurse und Stand bleiben wie bei ILIAS.
+ */
+function applyMoodleLogout() {
+  const cfg = backend.loadConfig();
+  const prev = cfg.moodle;
+  if (prev === null || typeof prev !== "object" || Array.isArray(prev)) return { ok: true };
+  const next = {};
+  for (const key of ["enabled", "url", "username"]) {
+    if (Object.prototype.hasOwnProperty.call(prev, key)) next[key] = prev[key];
+  }
+  cfg.moodle = next;
+  backend.saveConfig(cfg);
+  return { ok: true };
+}
+
+/** Moodle-Teil von getStatus (nur mit Schalter an, sonst fehlt das Feld wie bisher). */
+function moodleStatus(cfg, env = process.env) {
+  if (!sources.moodleSwitch(cfg, env)) return undefined;
+  const block = cfg.moodle !== null && typeof cfg.moodle === "object" && !Array.isArray(cfg.moodle) ? cfg.moodle : {};
+  const account = sources.moodleAccount(cfg);
+  return {
+    signedIn: account !== null,
+    url: typeof block.url === "string" ? block.url : null,
+    username: typeof block.username === "string" ? block.username : null,
+    login: account ? account.login : null,
+  };
+}
+
+/** configured in getStatus: Zielordner und ein gewählter Kurs, der auch abgerufen wird (Moodle nur mit Schalter). */
+function isConfigured(cfg, env = process.env) {
+  if (!cfg.targetDir) return false;
+  if (cfg.courses.some((c) => c && c.selected && !sources.claimsMoodle(c))) return true;
+  return sources.coursesOf(cfg, MOODLE, env).length > 0;
+}
+
+/**
+ * Abruf beim App-Start möglich? Wie die Prüfungen in sync.py (sync()): ILIAS-Kurse brauchen die ILIAS-Kennung,
+ * nur Moodle-Kurse (Schalter an) nicht. Ohne Moodle-Einträge wie bisher: Kennung, Zielordner, ein gewählter Kurs.
+ */
+function canAutoSync(cfg, env = process.env) {
+  if (!cfg.targetDir) return false;
+  const ilias = cfg.courses.some((c) => c && c.selected && !sources.claimsMoodle(c));
+  if (ilias) return Boolean(cfg.username);
+  return sources.coursesOf(cfg, MOODLE, env).length > 0;
+}
+
+module.exports = {
+  coursesPayload,
+  saveSetup,
+  applyMoodleLogin,
+  applyMoodleLogout,
+  moodleStatus,
+  isConfigured,
+  canAutoSync,
+};

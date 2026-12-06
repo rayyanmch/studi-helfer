@@ -174,118 +174,37 @@ def cmd_sync(args: argparse.Namespace) -> None:
           "changed": len(record["changed"]), "problems": record["problems"], "courses": record["courses"]})
 
 
-def _moodle_text(value: object, limit: int = 200) -> str:
-    """Name aus der öffentlichen Konfiguration für die Oberfläche: Text, ohne Steuerzeichen, gekürzt."""
-    import html
-    import unicodedata
-
-    text = html.unescape(value) if isinstance(value, str) else ""
-    # Steuerzeichen (Zeilenumbruch, Tab …) trennen Wörter → Leerzeichen; Format-/Bidi-Zeichen fallen weg
-    text = "".join(" " if unicodedata.category(ch) == "Cc" else ch for ch in text
-                   if unicodedata.category(ch) == "Cc" or unicodedata.category(ch)[0] != "C")
-    return " ".join(text.split())[:limit]
-
-
-def _moodle_address_ok(wwwroot: str) -> None:
-    """Nur Adressen, die Ordo in config.json speichern und wiederfinden kann (sources.moodle_url_ok; z. B. keine
-    wwwroot auf „…/my“ oder unter einer IP-v6-Adresse): sonst passte das Schlüsselbund-Konto nicht zur Konfiguration."""
-    from .sources import moodle_url_ok
-
-    if not moodle_url_ok(wwwroot):
-        raise AppError("unsupported_address", "Ordo can't use this Moodle address yet. Please contact Ordo support.")
-
-
 def cmd_moodle_check(args: argparse.Namespace) -> None:
-    from .moodle.client import MoodleSite
+    from .moodle import account
 
-    url = _stdin_json().get("url")
-    if not isinstance(url, str) or not url.strip():
-        raise AppError("invalid", "Enter your university's Moodle address.")
-    site = MoodleSite(url)
-    try:
-        site.check_ready()
-        _moodle_address_ok(site.url)
-        kind = site.login_kind()
-        cfg = site.config or {}
-        raw = cfg.get("identityproviders")
-        providers = [_moodle_text(p.get("name")) for p in (raw if isinstance(raw, list) else [])
-                     if isinstance(p, dict) and _moodle_text(p.get("name"))]
-        emit({"type": "result", "url": site.url, "login": kind, "siteName": _moodle_text(cfg.get("sitename")),
-              "providers": providers[:10]})
-    finally:
-        site.close()
+    emit({"type": "result", **account.check(_stdin_json().get("url"))})
 
 
 def cmd_moodle_login(args: argparse.Namespace) -> None:
-    from .moodle import credentials
-    from .moodle.client import MoodleSite
+    from .moodle import account
 
     data = _stdin_json()
-    url, username, password = data.get("url"), data.get("username"), data.get("password")
-    username = username.strip() if isinstance(username, str) else ""
-    if not isinstance(url, str) or not url.strip():
-        raise AppError("invalid", "Enter your university's Moodle address.")
-    if not username or not isinstance(password, str) or not password or "\n" in password or "\r" in password:
-        raise AppError("wrong_password", "Enter your Moodle username and password.")
-    from .moodle.client import MoodleClient
-    from .sources import _text_ok
-
-    site = MoodleSite(url)
-    try:
-        token = site.login_password(username, password)
-        wwwroot = site.url
-    finally:
-        site.close()
-    _moodle_address_ok(wwwroot)
-    # Moodle bereinigt den Namen beim Anmelden selbst („student 1“ → „student1“, Großbuchstaben) und meldet trotzdem
-    # Erfolg: gespeichert und gemeldet wird der echte Kontoname, sonst passte der Schlüssel nie zur Konfiguration
-    client = MoodleClient(wwwroot, token)
-    try:
-        real = client.site_info().get("username")
-    finally:
-        client.close()
-    if not _text_ok(real):
-        raise AppError("moodle_error", "Moodle reported a problem. Try again later.")
-    username = real
-    try:
-        credentials.save(wwwroot, username, token, password)
-    except keyring.errors.KeyringError as e:
-        log_detail("moodle-keychain", e)
-        raise AppError("keychain", "Could not save your Moodle sign-in on this Mac. Please try again.") from None
-    emit({"type": "result", "ok": True, "url": wwwroot, "username": username, "login": "password"})
+    emit({"type": "result", "ok": True, **account.login(data.get("url"), data.get("username"), data.get("password"))})
 
 
 def cmd_moodle_courses(args: argparse.Namespace) -> None:
-    from .moodle import courses
-    from .moodle.run import open_client
-    from .sources import moodle_account
+    from .moodle import account
 
-    cfg = load_config()
-    if moodle_account(cfg) is None:
-        raise AppError("not_logged_in", "You are not signed in to Moodle.")
-    client = open_client(cfg)
-    try:
-        emit({"type": "result", "courses": courses.list_courses(client)})
-    finally:
-        client.close()
+    emit({"type": "result", "courses": account.courses(load_config())})
 
 
 def cmd_moodle_logout(args: argparse.Namespace) -> None:
-    from .moodle import credentials
+    from .moodle import account
     from .sources import moodle_account
 
     data = _stdin_json()
-    candidates = []
-    if isinstance(data.get("url"), str) and isinstance(data.get("username"), str):
-        candidates.append((data["url"], data["username"]))
-    account = moodle_account(load_config())
-    if account is not None:
-        candidates.append((account["url"], account["username"]))
-    for url, username in candidates:  # beide versuchen: ungültige Angaben über stdin lassen keinen Schlüssel liegen
-        try:
-            credentials.delete(url, username)
-        except (ValueError, AppError):
-            pass  # zu ungültigen Angaben gibt es keinen Eintrag
+    candidates = [(data.get("url"), data.get("username"))]
+    found = moodle_account(load_config())
+    # „only“: nur das genannte Konto (die App räumt so ein gerade gespeichertes oder ein altes Konto ab, ohne das
+    # aus config.json zu treffen); sonst beide: ungültige Angaben über stdin lassen keinen Schlüssel liegen
+    if found is not None and data.get("only") is not True:
+        candidates.append((found["url"], found["username"]))
+    account.logout(candidates)
     emit({"type": "result", "ok": True})
 
 

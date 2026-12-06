@@ -70,6 +70,10 @@ const METHODS = {
   removeCalendar,
   // Hilfe für den Test: Id des ersten Kalenders hängt von Date.now() ab
   removeFirstCalendar: () => removeCalendar((backend.loadConfig().calendars || [])[0]?.id),
+  // Hilfen für den Test: Moodle-Teile aus main.js ohne Helfer-Aufruf (setup.js)
+  moodleLoginApply: (account) => setupLib.applyMoodleLogin(account),
+  moodleLogoutApply: () => setupLib.applyMoodleLogout(),
+  moodleCoursesPayload: (raw) => setupLib.coursesPayload(raw, "moodle"),
 };
 
 async function callSafe(name, args) {

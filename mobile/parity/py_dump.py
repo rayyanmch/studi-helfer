@@ -26,6 +26,12 @@ from studi_sync.appapi.jscompat import collation_key, locale_compare  # noqa: E4
 
 
 def call(name: str, args: list) -> object:
+    if name in ("moodleLoginApply", "moodleLogoutApply", "moodleCoursesPayload"):  # Hilfen wie in node_dump.js
+        if name == "moodleLoginApply":
+            return files.apply_moodle_login(*args)
+        if name == "moodleLogoutApply":
+            return files.apply_moodle_logout()
+        return files.courses_payload(args[0], "moodle")
     if name == "removeFirstCalendar":  # Hilfe für den Test, wie in node_dump.js
         cals = files.load_config().get("calendars") or []
         args = [cals[0].get("id")] if cals else []

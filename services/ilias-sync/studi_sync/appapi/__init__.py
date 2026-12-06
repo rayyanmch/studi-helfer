@@ -45,9 +45,13 @@ _METHODS: dict[str, tuple[str, str]] = {
     "refreshRules": ("session", "refresh_rules"),
     "setNotifications": ("session", "set_notifications"),
     "setSchedule": ("session", "set_schedule"),
+    "moodleCheck": ("session", "moodle_check"),
+    "moodleLogin": ("session", "moodle_login"),
+    "moodleLogout": ("session", "moodle_logout"),
     # files.py
     "listCourses": ("files", "list_courses"),
     "saveSetup": ("files", "save_setup"),
+    "moodleCourses": ("files", "list_moodle_courses"),
     "getFiles": ("files", "get_files"),
     "renameModule": ("files", "rename_module"),
     "setModuleColor": ("files", "set_module_color"),
@@ -141,13 +145,13 @@ def _resolve(method: str) -> Callable[..., Any]:
 # Methoden, die Dateien im Datenordner lesen-ändern-schreiben. Auf dem Mac laufen sie nacheinander (ein
 # Node-Prozess), auf dem iPad parallel (mehrere Threads): ohne Sperre gingen Änderungen verloren.
 _WRITES = {
-    "login", "logout", "saveSetup", "renameModule", "setModuleColor", "markSeen", "setDeadlineDone",
+    "login", "logout", "saveSetup", "moodleLogout", "renameModule", "setModuleColor", "markSeen", "setDeadlineDone",
     "setSlotChoice", "saveCustomEvent", "deleteCustomEvent", "setEventHidden", "addCalendar", "removeCalendar",
     "setNotifications", "setSchedule", "refreshRules", "unimail.connect", "unimail.disconnect",
     # sync.blobUpload/blobDownload nicht: das Netz läuft ohne Sperre, nur das Eintragen in sheets.json sperrt selbst
     "sync.patch", "study.review", "study.suspend", "study.resetCards", "study.deleteSheet", "study.saveGlossary",
 }
-_WRITE_LOCK = threading.RLock()
+_WRITE_LOCK = threading.RLock()  # moodleLogin nimmt sie selbst, erst nach der Anmeldung im Netz (session.py)
 _started = False
 _start_lock = threading.Lock()
 

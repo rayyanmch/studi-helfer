@@ -35,6 +35,24 @@ export type DesktopErrorCode =
   | "unsupported"
   | "not_downloaded" // iPad: Lernzettel-PDF noch nicht vom Konto geladen (sync.fetchSheet)
   | "not_signed_in" // Ordo-Konto: nicht angemeldet
+  // Moodle (Fehlercodes des Moodle-Clients, docs/moodle/README.md): Adresse, Seite, Anmeldung
+  | "wrong_address"
+  | "not_moodle"
+  | "insecure"
+  | "unsupported_address"
+  | "mobile_disabled"
+  | "maintenance"
+  | "moodle_down"
+  | "sso_required"
+  | "token_invalid"
+  | "access_denied"
+  | "password_expired"
+  | "account_unconfirmed"
+  | "password_reset_needed"
+  | "account_suspended"
+  | "policy_not_accepted"
+  | "guest_not_allowed"
+  | "moodle_error"
   | "internal";
 
 export type Fail = { ok: false; code: DesktopErrorCode; message: string };
@@ -104,6 +122,16 @@ export interface DesktopStatus {
   sync: SyncState;
   notifications: boolean;
   launchAtLogin: boolean;
+  /** Nur mit Moodle-Schalter an (docs/moodle/); fehlt sonst, auch in älteren Apps. */
+  moodle?: MoodleStatus;
+}
+
+/** Moodle-Konto (Schalter an): angemeldet = Konto gültig; Adresse und Name bleiben nach dem Abmelden stehen. */
+export interface MoodleStatus {
+  signedIn: boolean;
+  url: string | null;
+  username: string | null;
+  login: "password" | "sso" | null;
 }
 
 /** Datei auf dem Mac: Form wie in mock-data.ts plus Pfad für Öffnen/Im Finder zeigen. */
@@ -198,9 +226,22 @@ export interface StudiDesktop {
   /** Speichert Zielordner und Auswahl. Beim ersten Mal wird der tägliche Sync (07:00) eingeschaltet. */
   saveSetup(setup: {
     targetDir?: string;
+    /** Fehlt = ILIAS (wie bisher); "moodle" nur mit Schalter an und Moodle-Konto. */
+    source?: "ilias" | "moodle";
     courses: (Pick<IliasCourse, "id" | "kind" | "refId" | "title" | "selected" | "videos"> &
       Partial<Pick<IliasCourse, "semester" | "parent">>)[];
   }): Promise<Ok | Fail>;
+  /**
+   * Moodle (nur mit Schalter an, sonst Fail „invalid“; ältere Apps: fehlt). saveSetup mit `source: "moodle"`
+   * speichert die Moodle-Auswahl, die ILIAS-Kurse bleiben dabei stehen (und umgekehrt).
+   */
+  moodleCheck?(url: string): Promise<Ok<{ url: string; login: "password" | "sso"; siteName: string; providers: string[] }> | Fail>;
+  /** Meldet bei Moodle an (Passwort nur im Schlüsselbund). Anderes Konto als zuletzt: Moodle-Kurse fallen weg (cleared). */
+  moodleLogin?(url: string, username: string, password: string): Promise<Ok<{ url: string; username: string; cleared: boolean }> | Fail>;
+  /** Moodle-Kurse für die Einrichtung, Form wie listCourses (Ids „mdl-…“). */
+  moodleCourses?(): Promise<Ok<{ courses: IliasCourse[]; modules: SetupModule[] }> | Fail>;
+  /** Abmelden von Moodle; ILIAS bleibt, Moodle-Kurse und Dateien bleiben. Geht auch mit Schalter aus. */
+  moodleLogout?(): Promise<Ok | Fail>;
   /** Mac-Ordnerdialog. null = abgebrochen. */
   chooseFolder(): Promise<string | null>;
   /** Startet einen Sync im Hintergrund (läuft auch weiter, wenn die App geschlossen wird). */

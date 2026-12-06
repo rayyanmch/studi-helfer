@@ -17,8 +17,8 @@ import shutil
 from typing import Any
 
 from ..common import AppError, log_detail
-from ..sources import (ILIAS, MOODLE, claims_moodle, clean_title, course_source, folder_clash, folder_key,
-                       folders_in_use, kept_on_save, moodle_account, moodle_switch)
+from ..sources import (ILIAS, MOODLE, claims_moodle, clean_title, course_source, courses_of, folder_clash,
+                       folder_key, folders_in_use, kept_on_save, moodle_account, moodle_switch)
 from .jscompat import (
     UNDEF,
     collation_key,
@@ -691,12 +691,16 @@ def fetch_ilias_courses() -> list[dict[str, Any]]:
     return ilias_list_courses(session)
 
 
-def courses_payload(raw: list[dict[str, Any]]) -> dict[str, Any]:
-    """Der Teil von listCourses() in main.js nach dem Helfer-Aufruf: Auswahl aus config.json, Module für die Einrichtung."""
+def courses_payload(raw: list[dict[str, Any]], source: str = ILIAS) -> dict[str, Any]:
+    """coursesPayload() in desktop/lib/setup.js (nach dem Helfer-Aufruf): Auswahl aus config.json, Module für die
+    Einrichtung; `source` = Quelle der Liste."""
     cfg = load_config()
     saved = {c.get("id"): c for c in cfg["courses"]}
-    # Erste Einrichtung = noch kein ILIAS-Kurs gespeichert (Moodle-Kurse zählen nicht, wie desktop/lib/setup.js)
-    first_setup = not any(course_source(c) != MOODLE for c in cfg["courses"])
+    # Erste Einrichtung = noch kein Kurs dieser Quelle gespeichert (bei ILIAS zählen ungültige Einträge wie bisher mit)
+    if source == ILIAS:
+        first_setup = not any(course_source(c) != MOODLE for c in cfg["courses"])
+    else:
+        first_setup = not any(course_source(c) == MOODLE for c in cfg["courses"])
     courses = []
     for c in raw:
         s = saved.get(c.get("id"))
@@ -742,6 +746,81 @@ def list_courses() -> dict[str, Any]:
         log_detail("courses", e)
         return {"ok": False, "code": "internal", "message": MSG_INTERNAL}
     return courses_payload(raw)
+
+
+def list_moodle_courses() -> dict[str, Any]:
+    """moodleCourses() in main.js (Helfer-Befehl moodle-courses), im selben Prozess."""
+    if not moodle_switch(load_config(), os.environ):
+        return {"ok": False, "code": "invalid", "message": "Moodle is turned off."}
+    try:
+        from ..moodle import account
+
+        raw = account.courses(load_config())
+    except AppError as e:
+        return {"ok": False, "code": e.code, "message": e.message}
+    except Exception as e:  # noqa: BLE001 – wie der Helfer: verständlicher Satz, Technik ins Log
+        log_detail("moodle-courses", e)
+        return {"ok": False, "code": "internal", "message": MSG_INTERNAL}
+    return courses_payload(raw, MOODLE)
+
+
+def clear_moodle_state() -> None:
+    """Stand der Moodle-Kurse löschen (Pfad-Gedächtnis je Kurs, Fristen): gehört zu einem Konto."""
+    for path in (DATA_DIR / "moodle-state", DATA_DIR / "moodle-deadlines.json"):  # wie fs.rmSync(recursive, force)
+        if path.is_symlink() or path.is_file():
+            path.unlink(missing_ok=True)
+        elif path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+
+
+def apply_moodle_login(account: dict[str, Any]) -> dict[str, Any]:
+    """applyMoodleLogin() in desktop/lib/setup.js: Konto in config.json; anderes Konto → Moodle-Kurse und Stand weg."""
+    cfg = load_config()
+    prev = cfg.get("moodle") if isinstance(cfg.get("moodle"), dict) else {}
+    same = prev.get("url", UNDEF) == account["url"] and prev.get("username", UNDEF) == account["username"]
+    if not same:
+        cfg["courses"] = kept_on_save(cfg["courses"], MOODLE)
+        clear_moodle_state()
+    block: dict[str, Any] = {"enabled": prev["enabled"]} if "enabled" in prev else {}
+    block.update({"url": account["url"], "username": account["username"], "login": account["login"]})
+    cfg["moodle"] = block
+    _save_config(cfg)
+    return {"ok": True, "url": account["url"], "username": account["username"], "cleared": not same}
+
+
+def apply_moodle_logout() -> dict[str, Any]:
+    """applyMoodleLogout() in desktop/lib/setup.js: Anmeldeart weg, Adresse und Name bleiben, Kurse bleiben."""
+    cfg = load_config()
+    prev = cfg.get("moodle")
+    if not isinstance(prev, dict):
+        return {"ok": True}
+    cfg["moodle"] = {k: prev[k] for k in ("enabled", "url", "username") if k in prev}
+    _save_config(cfg)
+    return {"ok": True}
+
+
+def moodle_status(cfg: dict[str, Any], env: Any = None) -> dict[str, Any] | None:
+    """moodleStatus() in desktop/lib/setup.js: Moodle-Teil von getStatus, nur mit Schalter an."""
+    if not moodle_switch(cfg, os.environ if env is None else env):
+        return None
+    block = cfg.get("moodle") if isinstance(cfg.get("moodle"), dict) else {}
+    found = moodle_account(cfg)
+    return {
+        "signedIn": found is not None,
+        "url": block.get("url") if isinstance(block.get("url"), str) else None,
+        "username": block.get("username") if isinstance(block.get("username"), str) else None,
+        "login": found["login"] if found else None,
+    }
+
+
+def is_configured(cfg: dict[str, Any], env: Any = None) -> bool:
+    """isConfigured() in desktop/lib/setup.js: Zielordner und ein gewählter Kurs, der auch abgerufen wird."""
+    if not js_truthy(cfg.get("targetDir")):
+        return False
+    courses = cfg.get("courses") if isinstance(cfg.get("courses"), list) else []
+    if any(isinstance(c, dict) and js_truthy(c.get("selected")) and not claims_moodle(c) for c in courses):
+        return True
+    return len(courses_of(cfg, MOODLE, os.environ if env is None else env)) > 0
 
 
 _COURSE_ID = jsre(r"^(crs|grp)-\d+$")

@@ -623,6 +623,15 @@ def scenarios(cfg: dict[str, Any], files_payload: list[dict[str, Any]]) -> dict[
                       ["saveSetup", [{"source": "moodle", "courses": moodle_setup(cfg)}]], ["getFiles", []],
                       ["saveSetup", [{"source": "Moodle", "courses": []}]], ["saveSetup", [{"source": "moodle", "courses": "x"}]]],
         },
+        "moodle-konto": {
+            # R29: Konto anmelden (gleich / anders), abmelden, Kursliste für die Einrichtung
+            "prep": {"config+": {"moodle": MOODLE_ACCOUNT, "courses": cfg["courses"] + MOODLE_SAVED}},
+            "steps": [["moodleCoursesPayload", [MOODLE_RAW]],
+                      ["moodleLoginApply", [{"url": MOODLE_ACCOUNT["url"], "username": "student1", "login": "password"}]],
+                      ["moodleLogoutApply", []], ["moodleCoursesPayload", [MOODLE_RAW]],
+                      ["moodleLoginApply", [{"url": MOODLE_ACCOUNT["url"], "username": "student2", "login": "password"}]],
+                      ["moodleCoursesPayload", [MOODLE_RAW]], ["getFiles", []]],
+        },
         "einrichten-moodle-aus": {
             "prep": {"config+": {"courses": cfg["courses"] + MOODLE_SAVED}},
             "steps": [["saveSetup", [{"source": "moodle", "courses": moodle_setup(cfg)}]], ["saveSetup", [{"courses": setup_courses[:4]}]],
@@ -651,6 +660,15 @@ MOODLE_SAVED = [
      "semester": "current", "parent": None, "selected": True},
     {"id": "mdl-90", "source": "moodle", "kind": "crs", "refId": "90", "title": "Statistik", "folder": "Statistik",
      "parent": None, "selected": False},
+]
+
+MOODLE_RAW = [  # Kursliste wie moodle-courses (studi_sync/moodle/courses.py)
+    {"id": "mdl-86", "kind": "crs", "refId": "86", "title": "Analysis", "semester": "current", "parent": None,
+     "suggested": True, "source": "moodle"},
+    {"id": "mdl-90", "kind": "crs", "refId": "90", "title": "Statistik", "semester": "past", "parent": None,
+     "suggested": False, "source": "moodle"},
+    {"id": "mdl-95", "kind": "crs", "refId": "95", "title": "Analysis - Übung", "semester": "current", "parent": None,
+     "suggested": True, "source": "moodle"},
 ]
 
 
