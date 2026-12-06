@@ -30,7 +30,7 @@ from typing import Any, Callable, Iterable, Iterator, Optional
 
 from .common import (
     BASE_URL, CLIENT_ID, DATA_DIR, ILIAS_HOST, KEYCHAIN_SERVICE, LOCK, LOGS, PFERD_CFG, RUNS, STATE,
-    AppError, emit, inprocess, internet_ok, is_ios, load_config, self_command, write_json,
+    AppError, emit, inprocess, internet_ok, is_ios, load_config, log_detail, self_command, write_json,
 )
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
@@ -241,6 +241,27 @@ def _read(path: Path, default: Any) -> Any:
         return default
 
 
+def _moodle_on() -> bool:
+    from .sources import moodle_switch  # nur Standardbibliothek
+
+    return moodle_switch(load_config(), os.environ)
+
+
+def _moodle_sheet_copies(moodle: list[Any], sheets: Any) -> set[int]:
+    """Blatt-Fristen aus Dateien einer Moodle-Aufgabe (dieselbe Regel wie getDeadlines, appapi/deadlines.py); ein
+    Fehler dabei lässt die Morgen-Mitteilung nie ausfallen."""
+    try:
+        from .appapi.deadlines import moodle_assignment_sheets
+
+        usable = [d for d in sheets if isinstance(d, dict) and isinstance(d.get("date"), str) and isinstance(d.get("title"), str)] \
+            if isinstance(sheets, list) else []
+        good = [d for d in moodle if isinstance(d.get("date"), str) and isinstance(d.get("title"), str)]
+        return moodle_assignment_sheets(load_config(), good, usable)[0]
+    except Exception as e:  # noqa: BLE001
+        log_detail("digest-moodle", e)
+        return set()
+
+
 def deadline_digest(now: Optional[datetime] = None) -> Optional[str]:
     """Morgens bei geschlossener App: offene Abgaben von heute und morgen als ein Satz.
     Läuft die App, erinnert sie selbst (desktop/lib/reminders.js). Schon Gemeldetes steht in
@@ -257,10 +278,22 @@ def deadline_digest(now: Optional[datetime] = None) -> Optional[str]:
     sent = sent if isinstance(sent, list) else []
     items: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
-    for name in ("deadlines.json", "sheet-deadlines.json"):  # ILIAS zuerst, Übungsblätter nur ohne ILIAS-Abgabe am selben Tag
-        for d in _read(DATA_DIR / name, {}).get("deadlines") or []:
-            if not isinstance(d, dict) or d.get("kind") != "abgabe" or d.get("date") not in days:
+    lists = {name: _read(DATA_DIR / name, {}).get("deadlines") or [] for name in ("deadlines.json", "sheet-deadlines.json")}
+    order = ["deadlines.json", "sheet-deadlines.json"]  # ILIAS zuerst, Übungsblätter nur ohne Abgabe am selben Tag
+    skip: set[int] = set()
+    moodle_on = _moodle_on()
+    if moodle_on:  # Moodle-Fristen zwischen ILIAS und Blättern (Schalter an); Blatt-Kopien ihrer Aufgaben fallen weg
+        raw = _read(DATA_DIR / "moodle-deadlines.json", {})
+        raw = raw.get("deadlines") if isinstance(raw, dict) else None
+        lists["moodle-deadlines.json"] = [d for d in raw if isinstance(d, dict)] if isinstance(raw, list) else []
+        order.insert(1, "moodle-deadlines.json")
+        skip = _moodle_sheet_copies(lists["moodle-deadlines.json"], lists["sheet-deadlines.json"])
+    for name in order:
+        for d in lists[name] if isinstance(lists[name], list) else []:
+            if not isinstance(d, dict) or d.get("kind") != "abgabe" or d.get("date") not in days or id(d) in skip:
                 continue
+            if not moodle_on and str(d.get("courseId", "")).startswith("mdl-"):
+                continue  # Schalter aus: auch ältere Blatt-Fristen an Moodle-Kursen nicht (wie getDeadlines)
             did = str(d.get("id", ""))
             if not did:
                 continue
@@ -268,8 +301,8 @@ def deadline_digest(now: Optional[datetime] = None) -> Optional[str]:
             if name == "sheet-deadlines.json" and key in seen:
                 continue
             seen.add(key)  # auch erledigte/schon gemeldete, sonst rutscht die Übungsblatt-Kopie nach
-            if did in done or did in hidden or f"{did}|morning|{today}" in sent:
-                continue
+            if did in done or did in hidden or f"{did}|morning|{today}" in sent or d.get("submitted") is True:
+                continue  # „submitted“ nur bei Moodle: in Moodle abgegeben
             items.append(d)
     if not items:
         return None

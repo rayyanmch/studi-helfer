@@ -90,7 +90,7 @@ class AuswertungenTest(unittest.TestCase):
 
 ACCOUNT = {"enabled": True, "url": "http://localhost:8360", "username": "student1", "login": "password"}
 FILES = ("sheet-deadlines.json", "moodle-deadlines.json", "deadlines.json", "deadlines-done.json", "calendar-events.json",
-         "custom-events.json", "ai-deadlines.json")
+         "custom-events.json", "ai-deadlines.json", "reminders-sent.json")
 
 
 def moodle_deadline(cmid: int, title: str, date: str, time: str = "by 12:00", course: str = "mdl-98") -> dict[str, Any]:
@@ -311,6 +311,51 @@ class FristenFaelleTest(FristenTest):
         self.assertIn(("Submit Blatt05", "2026-12-21"), self.sheets_of(entries))  # Moodle-Blatt: Pfad unbekannt
         self.assertTrue(any(d["title"] == "Kaputt" for d in entries))
 
+    def test_schalter_aus(self) -> None:
+        """R32: Mit Schalter aus liest die App moodle-deadlines.json nicht und zeigt keine Einträge an Moodle-Kursen
+        (Mac und iPad gleich)."""
+        self.prepare()
+        cfg = json.loads(CONFIG.read_text())
+        CONFIG.write_text(json.dumps({**cfg, "moodle": {**cfg["moodle"], "enabled": False}}))
+        entries = self.both_sides()
+        self.assertFalse(any(d.get("source") == "Moodle" for d in entries))
+        # auch ältere Blatt-Fristen an Moodle-Kursen (aus einer Auswertung mit Schalter an) zeigt die App dann nicht
+        self.assertEqual(self.sheets_of(entries), [])
+        self.assertIn(("Submit Blatt05", "2026-12-21"), self.sheets_of(entries, "crs-1"))  # ILIAS bleibt
+
+    def test_schalter_aus_stundenplan_und_kalender(self) -> None:
+        """Prüfer R32: Mit Schalter aus fällt der Stundenplan eines Moodle-Kurses (aus Orga-Folien im Moodle-Ordner)
+        weg, ein Kalender-Abo-Termin (KLIPS, Google), der dem Moodle-Modul zugeordnet ist, aber nicht."""
+        self.prepare()
+        (self.data / "orga-events.json").write_text(json.dumps({"courses": {
+            "mdl-98": {"slots": [{"key": "lec-tue", "type": "lecture", "weekday": 1, "start": "10:00", "end": "11:30"}]},
+            "crs-1": {"slots": [{"key": "lec-wed", "type": "lecture", "weekday": 2, "start": "12:00", "end": "13:30"}]}}}))
+        self.addCleanup((self.data / "orga-events.json").unlink, True)
+        (self.data / "calendar-events.json").write_text(json.dumps({"events": [
+            {"uid": "klips-2", "title": "AlgoDat Klausur", "date": "2027-02-10", "time": "09:00", "end": "11:00",
+             "kind": "klausur", "start": "2027-02-10T09:00:00", "location": "Aula"}]}))
+        def picks(entries: list[dict[str, Any]]) -> tuple[list[str], list[tuple[str, Any]]]:
+            schedule = sorted({d["courseId"] for d in entries if d.get("category") == "schedule"})
+            calendar = sorted((d["id"], d.get("courseId")) for d in entries if d.get("category") == "calendar")
+            return schedule, calendar
+        on = picks(self.both_sides())
+        self.assertEqual(on, (["crs-1", "mdl-98"], [("cal|klips-2", "mdl-98")]))
+        cfg = json.loads(CONFIG.read_text())
+        CONFIG.write_text(json.dumps({**cfg, "moodle": {**cfg["moodle"], "enabled": False}}))
+        self.assertEqual(picks(self.both_sides()), (["crs-1"], [("cal|klips-2", "mdl-98")]))
+
+    def test_stempel_kennt_moodle_fristen(self) -> None:
+        """R32: Der Stempel der Fristen-Dateien (iPad, Gegenstück zu watchDeadlineFiles) ändert sich mit
+        moodle-deadlines.json, damit die Oberfläche neue Moodle-Fristen ohne Neustart sieht."""
+        from studi_sync import appapi
+
+        self.prepare()
+        before = appapi.deadline_stamp()["stamp"]
+        target = self.data / "moodle-deadlines.json"
+        os.utime(target, ns=(target.stat().st_atime_ns, target.stat().st_mtime_ns + 5_000_000_000))
+        self.assertNotEqual(appapi.deadline_stamp()["stamp"], before)
+        self.assertIn('"moodle-deadlines.json"', (REPO / "desktop/main.js").read_text())  # Mac beobachtet sie auch
+
     def test_kurs_ohne_folder(self) -> None:
         """Von Hand eingetragener Moodle-Kurs ohne `folder`: Ordner = Titel (wie sheets.py)."""
         self.prepare()
@@ -323,6 +368,77 @@ class FristenFaelleTest(FristenTest):
         self.assertEqual(self.sheets_of(entries), [("Submit Blatt07", "2027-01-11"), ("Submit Projekt", "2027-01-20")])
 
     # FristenTest-Tests nicht noch einmal ausführen
+    test_python = test_node_gleich = test_ohne_moodle_stand_bleibt_alles = test_nfd_pfad = None  # type: ignore[assignment]
+
+
+class DigestMoodleTest(FristenTest):
+    """R32: Morgen-Mitteilung bei geschlossener App (sync.deadline_digest) mit Moodle-Fristen, nur mit Schalter an;
+    abgegebene zählen nicht, die Blatt-Kopie einer verlängerten Aufgabe auch nicht."""
+
+    def digest(self, day: int, hour: int = 8) -> Any:
+        from datetime import datetime
+
+        from studi_sync import sync
+
+        (self.data / "reminders-sent.json").unlink(missing_ok=True)
+        return sync.deadline_digest(datetime(2026, 12, day, hour, 0))
+
+    def test_mit_und_ohne_schalter(self) -> None:
+        self.prepare()
+        # 20.12.: Die Blatt-Kopie der verlängerten Moodle-Aufgabe (21.12.) zählt nicht, die ILIAS-Abgabe gleichen Namens
+        # (crs-1, ebenfalls 21.12.) schon; die Moodle-Frist ist erst am 23.12.
+        self.assertEqual(self.digest(20), "Due tomorrow: Submit Blatt05, by 10:00")
+        # 22.12.: „Übungsblatt 5“ morgen (Moodle)
+        self.assertEqual(self.digest(22), "Due tomorrow: Übungsblatt 5, by 12:00")
+        # Schalter aus: nur ILIAS und Blätter, aber keine Einträge an Moodle-Kursen (wie getDeadlines; Prüfer R32)
+        cfg = json.loads(CONFIG.read_text())
+        CONFIG.write_text(json.dumps({**cfg, "moodle": {**cfg["moodle"], "enabled": False}}))
+        self.assertEqual(self.digest(20), "Due tomorrow: Submit Blatt05, by 10:00")
+        self.assertIsNone(self.digest(6))  # „Submit Blatt03“ an mdl-98: nicht gemeldet
+        self.assertIsNone(self.digest(22))
+        # wieder an, aber in Moodle abgegeben: keine Erinnerung
+        CONFIG.write_text(json.dumps(cfg))
+        moodle = json.loads((self.data / "moodle-deadlines.json").read_text())
+        for d in moodle["deadlines"]:
+            d["submitted"] = True
+        (self.data / "moodle-deadlines.json").write_text(json.dumps(moodle))
+        self.assertIsNone(self.digest(22))
+
+    def test_gleicher_tag_wie_moodle(self) -> None:
+        """Blatt-Frist am selben Tag wie die Moodle-Abgabe desselben Kurses: eine Frist, nicht zwei, und zwar die aus
+        Moodle (Moodle vor den Blättern, wie ILIAS) – auch wenn die Blatt-Frist aus einer anderen PDF kommt."""
+        self.prepare()
+        self.assertEqual(self.digest(6), "Due tomorrow: Übungsblatt 3, by 10:00")
+        sheets_data = json.loads((self.data / "sheet-deadlines.json").read_text())
+        sheets_data["deadlines"].insert(0, sheet_deadline(str(self.target / "AlgoDat/Orga/Orga.pdf"),
+                                                          "Abgabe Übungsblatt 3", "2026-12-07"))
+        (self.data / "sheet-deadlines.json").write_text(json.dumps(sheets_data))
+        self.assertEqual(self.digest(6), "Due tomorrow: Übungsblatt 3, by 10:00")
+
+    def test_abgegebene_aufgabe_ohne_blatt_kopie(self) -> None:
+        """Prüfer R32: In Moodle abgegeben → weder die Aufgabe noch die Blatt-Kopie ihrer Datei meldet sich (vorher fiel
+        die Abgabe vor dem Abgleich weg und die Kopie rutschte nach: „Due tomorrow: Submit Blatt03“)."""
+        self.prepare()
+        moodle = json.loads((self.data / "moodle-deadlines.json").read_text())
+        for d in moodle["deadlines"]:
+            d["submitted"] = True
+        (self.data / "moodle-deadlines.json").write_text(json.dumps(moodle))
+        self.assertIsNone(self.digest(6))
+        self.assertEqual(self.digest(20), "Due tomorrow: Submit Blatt05, by 10:00")  # nur die ILIAS-Abgabe
+
+    def test_kaputte_moodle_datei(self) -> None:
+        """Prüfer R32: Eine kaputte moodle-deadlines.json lässt die Mitteilung nicht ausfallen (ILIAS bleibt)."""
+        self.prepare()
+        for broken in ("[]", "null", '{"deadlines": 5}', '{"deadlines": [5, null]}'):
+            with self.subTest(broken=broken):
+                (self.data / "moodle-deadlines.json").write_text(broken)
+                self.assertEqual(self.digest(20), "2 deadlines tomorrow: Submit Blatt05, Submit Blatt05")
+
+    def test_fehler_laesst_mitteilung_nicht_ausfallen(self) -> None:
+        self.prepare()
+        with mock.patch("studi_sync.appapi.deadlines.moodle_assignment_sheets", side_effect=RuntimeError("kaputt")):
+            self.assertEqual(self.digest(20), "2 deadlines tomorrow: Submit Blatt05, Submit Blatt05")
+
     test_python = test_node_gleich = test_ohne_moodle_stand_bleibt_alles = test_nfd_pfad = None  # type: ignore[assignment]
 
 

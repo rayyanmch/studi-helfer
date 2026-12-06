@@ -434,7 +434,7 @@ let wasRunning = false;
 let deadlineStamp = "";
 /** Fristen-Dateien geändert (z. B. vorab beim ersten Import)? → Oberfläche lädt neu. */
 function watchDeadlineFiles() {
-  const stamp = ["deadlines.json", "sheet-deadlines.json", "calendar-events.json", "orga-events.json"]
+  const stamp = ["deadlines.json", "sheet-deadlines.json", "calendar-events.json", "orga-events.json", "moodle-deadlines.json"]
     .map((f) => {
       try {
         return fs.statSync(path.join(backend.DATA_DIR, f)).mtimeMs;
@@ -498,16 +498,20 @@ async function notifyNewFiles() {
 /** Offene Abgaben und Klausuren für die Erinnerungen (ohne erledigte und ausgeblendete). */
 function reminderItems() {
   const cfg = backend.loadConfig();
-  if (!cfg.username) return [];
+  // ohne ILIAS-Konto nur mit Moodle-Kursen (Schalter an), sonst wie bisher keine Erinnerungen
+  if (!cfg.username && sources.coursesOf(cfg, sources.MOODLE).length === 0) return [];
   const { modules } = backend.currentModules(cfg);
   const name = (id) => modules.find((m) => m.id === id)?.name;
   const custom = backend.getCustomEvents();
   const hidden = new Set(custom.hidden);
   const done = new Set(backend.getDoneDeadlines());
   const wanted = (d) => d.kind === "abgabe" || d.kind === "klausur";
+  // Uni-Termine (uni-dates.js) gelten für die Uni Köln: ohne ILIAS-Konto (nur Moodle, oft eine andere Hochschule) nicht
+  const uniOk = Boolean(cfg.username);
   const list = backend
     .getDeadlines()
     .deadlines.filter((d) => wanted(d) && !d.done && !hidden.has(d.id) && !(d.seriesId && hidden.has(d.seriesId)))
+    .filter((d) => uniOk || d.category !== "uni")
     .map((d) => ({ id: d.id, kind: d.kind, title: d.title, date: d.date, time: d.time, course: name(d.moduleId), early: d.category === "uni" }));
   // Eigene Abgaben/Klausuren ohne Wiederholung (Wiederholungen löst nur die Oberfläche auf)
   for (const ev of custom.events) {

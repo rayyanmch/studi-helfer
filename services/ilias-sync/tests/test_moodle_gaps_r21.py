@@ -41,6 +41,11 @@ class AppMoodleGapTest(unittest.TestCase):
     def setUp(self) -> None:
         clean()
         self.addCleanup(clean)
+        # seit R32 liest die App moodle-deadlines.json nur mit Schalter an
+        config = tests.DATA_DIR / "config.json"
+        saved = config.read_bytes()
+        self.addCleanup(config.write_bytes, saved)
+        config.write_text(json.dumps({**json.loads(saved), "moodle": {"enabled": True}}))
 
     def write(self, name: str, text: str) -> None:
         (tests.DATA_DIR / name).write_text(text)

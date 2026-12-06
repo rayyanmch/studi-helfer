@@ -70,7 +70,7 @@ Gefunden am 05.12. Jede davon bricht Moodle still, bis sie behoben ist:
 - (ergänzt R1) `wait_for_network()` in `sync.py` prüft nur `ILIAS_HOST:443`; ILIAS nicht erreichbar → Lauf `offline`, auch für Moodle.
 - (ergänzt R1) `_after_pferd()` setzt alle noch wartenden Kurse auf `error`, also auch Moodle-Kurse, wenn PFERD zuerst läuft.
 - (ergänzt R1) `on_term` wirft `Cancelled` außerhalb der Abruf-Schleife ungefangen: kein `runs.jsonl`-Eintrag, `state.json` bleibt `running: true`.
-- (ergänzt R1) `deadline_digest()` liest nur `deadlines.json` und `sheet-deadlines.json`.
+- (ergänzt R1) `deadline_digest()` liest nur `deadlines.json` und `sheet-deadlines.json`. (Seit R32 mit Schalter an auch `moodle-deadlines.json`, README „Fristen“.)
 - (ergänzt R1) iPad: `fetch_ilias_courses()` und `iliasUrl` in `appapi/files.py` setzen ILIAS voraus.
 - (ergänzt R1) `buildModules()` trennt gleichnamige Kurse nur nach dem Semester im Titel, nicht nach Moodles laufend/vergangen.
 - (ergänzt R1) `sheets.py`, `orga.py`, `pdfshape.py`, `textindex.py` nehmen ohne `folder` den rohen Titel als Ordner.

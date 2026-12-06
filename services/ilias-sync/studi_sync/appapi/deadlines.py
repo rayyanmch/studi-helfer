@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ..common import AppError, log_detail
+from ..sources import moodle_switch
 from .files import _pjoin, current_modules, module_of_fn, schedule_for
 from .jscompat import (
     UNDEF,
@@ -548,7 +549,10 @@ def get_deadlines() -> dict[str, Any]:
     kept_by_key: dict[str, dict[str, Any]] = {}  # Modul|Tag|Art → behaltene Frist
     all_: list[dict[str, Any]] = []
     terms_by_day: dict[str, list[dict[str, Any]]] = {}  # Modul|Tag → Termine (für den Abgleich mit dem Stundenplan)
-    moodle = read_json(MOODLE_DEADLINES, {"updatedAt": None, "deadlines": []})
+    # Moodle nur mit Schalter an (wie backend.js): sonst weder moodle-deadlines.json noch ältere Einträge an Moodle-Kursen
+    empty: dict[str, Any] = {"updatedAt": None, "deadlines": []}
+    moodle_on = moodle_switch(cfg, os.environ)
+    moodle = read_json(MOODLE_DEADLINES, empty) if moodle_on else empty
     moodle_ok = isinstance(moodle, dict)
     moodle_list = _usable(moodle["deadlines"] if moodle_ok and "deadlines" in moodle else None)
     sheet_list = _usable(js_get(read_json(SHEET_DEADLINES, {"deadlines": []}), "deadlines"))
@@ -563,6 +567,9 @@ def get_deadlines() -> dict[str, Any]:
     ]
     for lst in sources:
         for d0 in lst:
+            # Kalender-Abos kommen nicht aus Moodle: bleiben, auch wenn sie einem Moodle-Modul zugeordnet sind
+            if not moodle_on and js_str(d0.get("courseId", UNDEF)).startswith("mdl-") and d0.get("category") != "calendar":
+                continue
             module_id = d0["moduleId"] if "moduleId" in d0 else nullish(module_of(d0.get("courseId", UNDEF)), None)
             d = {**d0, "moduleId": module_id}
             # wie backend.js: Moodle-Kurse ohne Modul je Kurs getrennt (nicht alle in „none“ mit den Uni-Terminen)
@@ -596,6 +603,8 @@ def get_deadlines() -> dict[str, Any]:
     # Stundenplan zuletzt: ILIAS-Sitzungen und Kalender-Abos kennen Raum und Ausnahmen besser
     scheduled = schedule_for(cfg, modules, module_of_course)["events"]
     for ev in scheduled:
+        if not moodle_on and js_str(ev.get("courseId", UNDEF)).startswith("mdl-"):
+            continue
         if set_key(ev["id"]) in ids or overlaps(terms_by_day.get(f"{js_str(ev['moduleId'])}|{ev['date']}", []), ev):
             continue
         ids.add(set_key(ev["id"]))

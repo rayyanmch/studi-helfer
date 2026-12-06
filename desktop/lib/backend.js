@@ -879,7 +879,10 @@ function moodleAssignmentSheets(cfg, moodleDeadlines, sheets) {
 function getDeadlines() {
   const cfg = loadConfig();
   const data = readJson(DEADLINES, { updatedAt: null, deadlines: [] });
-  const moodle = readJson(MOODLE_DEADLINES, { updatedAt: null, deadlines: [] });
+  // Moodle nur mit Schalter an (docs/moodle/README.md „Noch zu verdrahten“ Punkt 6): sonst weder moodle-deadlines.json
+  // noch ältere Einträge an Moodle-Kursen aus Blättern und Orga-Folien (bis zur nächsten Auswertung stünden sie sonst da)
+  const moodleOn = sourceRules.moodleSwitch(cfg);
+  const moodle = moodleOn ? readJson(MOODLE_DEADLINES, { updatedAt: null, deadlines: [] }) : { updatedAt: null, deadlines: [] };
   const moodleOk = moodle !== null && typeof moodle === "object";
   const done = new Set(getDoneDeadlines());
   const { modules, moduleOfCourse } = currentModules(cfg);
@@ -926,6 +929,8 @@ function getDeadlines() {
   ];
   for (const list of sources) {
     for (const d0 of list) {
+      // Kalender-Abos (KLIPS, Google) kommen nicht aus Moodle: bleiben, auch wenn sie einem Moodle-Modul zugeordnet sind
+      if (!moodleOn && String(d0.courseId).startsWith("mdl-") && d0.category !== "calendar") continue;
       const moduleId = d0.moduleId !== undefined ? d0.moduleId : moduleOf(d0.courseId) ?? null;
       const d = { ...d0, moduleId };
       // Moodle-Kurse ohne Modul (bis sie in der Konfiguration stehen) je Kurs getrennt, nicht alle in „none“ zusammen
@@ -961,6 +966,7 @@ function getDeadlines() {
   // Stundenplan zuletzt: ILIAS-Sitzungen und Kalender-Abos kennen Raum und Ausnahmen besser
   const scheduled = scheduleFor(cfg, modules, moduleOfCourse).events;
   for (const ev of scheduled) {
+    if (!moodleOn && String(ev.courseId).startsWith("mdl-")) continue;
     if (ids.has(ev.id) || overlaps(termsByDay.get(`${ev.moduleId}|${ev.date}`) || [], ev)) continue;
     ids.add(ev.id);
     all.push(ev);

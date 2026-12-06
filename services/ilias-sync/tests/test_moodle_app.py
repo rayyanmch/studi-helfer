@@ -11,6 +11,7 @@ import unittest
 from typing import Any
 
 from studi_sync.appapi import deadlines as app
+from studi_sync.common import CONFIG
 from studi_sync.moodle import deadlines as md
 from tests.test_moodle_deadlines import MANIFEST, RECORDED, FixtureClient
 
@@ -27,6 +28,10 @@ class AppDeadlinesTest(unittest.TestCase):
     def setUp(self) -> None:
         clean()
         self.addCleanup(clean)
+        # seit R32 liest die App moodle-deadlines.json nur mit Schalter an
+        saved = CONFIG.read_bytes()
+        self.addCleanup(CONFIG.write_bytes, saved)
+        CONFIG.write_text(json.dumps({**json.loads(saved), "moodle": {"enabled": True}}))
         self.ids = [c["id"] for c in MANIFEST["courses"]]
         md.refresh(FixtureClient(), self.ids, RECORDED)  # type: ignore[arg-type]
 
@@ -119,6 +124,18 @@ class AppDeadlinesTest(unittest.TestCase):
         self.assertTrue(any(d["id"] == ilias["id"] for d in non_moodle))
         self.assertTrue(non_moodle)
         self.assertFalse(any(d["done"] for d in non_moodle))  # nichts abgehakt, nichts abgegeben → nichts erledigt
+
+    def test_schalter_aus_keine_moodle_fristen(self) -> None:
+        """R32: Mit Schalter aus liest die App moodle-deadlines.json nicht (README „Noch zu verdrahten“ Punkt 6)."""
+        self.assertTrue(self.moodle_entries())
+        cfg = json.loads(CONFIG.read_text())
+        CONFIG.write_text(json.dumps({**cfg, "moodle": {"enabled": False}}))
+        self.assertEqual(self.moodle_entries(), [])
+        import os
+        from unittest import mock
+
+        with mock.patch.dict(os.environ, {"ORDO_MOODLE": "1"}):
+            self.assertTrue(self.moodle_entries())
 
     def test_ohne_moodle_wie_vorher(self) -> None:
         (tests.DATA_DIR / "moodle-deadlines.json").unlink()

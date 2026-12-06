@@ -109,7 +109,8 @@ _METHODS: dict[str, tuple[str, str]] = {
     "deadlineStamp": ("", "deadline_stamp"),
 }
 
-_DEADLINE_FILES = ("deadlines.json", "sheet-deadlines.json", "calendar-events.json", "orga-events.json")
+_DEADLINE_FILES = ("deadlines.json", "sheet-deadlines.json", "calendar-events.json", "orga-events.json",
+                   "moodle-deadlines.json")
 
 
 def deadline_stamp(*args: Any) -> dict[str, Any]:
