@@ -1,0 +1,144 @@
+"""Quellen (ILIAS, Moodle) und der Moodle-Schalter: reine Regeln ohne Nebenwirkungen.
+
+Dieselben Regeln stehen in desktop/lib/sources.js; tests/test_sources.py vergleicht beide Fassungen. Nur
+Standardbibliothek und kein Import aus studi_sync.moodle: Das Modul darf überall geladen werden (fertige App, iPad).
+Beschreibung und Beispiel: docs/moodle/README.md, Abschnitt „Schalter und Quellen“.
+
+- Schalter: Umgebungsvariable ORDO_MOODLE („1“ an, „0“ aus) vor dem Feld `moodle.enabled` in config.json (nur `true`
+  schaltet ein). Ohne beides ist Moodle aus.
+- Quelle eines Kurses aus der Id: `crs-<n>`/`grp-<n>` = ILIAS, `mdl-<n>` = Moodle, `refId` als Text gleich `<n>` (wie
+  saveSetup und moodle/run.py `moodle_id`); ein Feld `source`, das nicht dazu passt, macht den Eintrag ungültig (nie
+  raten). Alte Einträge ohne `source` sind damit ILIAS wie heute.
+- Moodle-Konto im Block `moodle` (`url` in der Form von moodle/client.py `normalize_url`, `username`, `login` =
+  password|sso); das ILIAS-Konto bleibt `username`.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Mapping
+from typing import Any, Optional
+
+ILIAS = "ilias"
+MOODLE = "moodle"
+SOURCES = (ILIAS, MOODLE)  # Reihenfolge in der Kursliste: erst ILIAS, dann Moodle
+SWITCH_ENV = "ORDO_MOODLE"
+LOGINS = ("password", "sso")
+SECRET_KEYS = ("token", "privatetoken", "password", "wstoken")  # gehören in den Schlüsselbund, nie in config.json
+
+_ID = re.compile(r"(crs|grp|mdl)-([1-9][0-9]{0,17})")
+# Adresse genau in der Form, die moodle/client.py normalize_url ausgibt: https mit kleingeschriebenem ASCII-Host
+# (Namensteile 1–63 Zeichen, nicht mit „-“ am Rand) oder IPv6 in Klammern, http nur für den eigenen Rechner; Port nur,
+# wenn nicht Standard; Pfad aus [A-Za-z0-9._~%+-] ohne leere Teile und ohne Schrägstrich am Ende.
+_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+_URL = re.compile(r"(https)://(" + _LABEL + r"(?:\." + _LABEL + r")*|\[[0-9a-f:]+\])(?::([1-9][0-9]{0,4}))?"
+                  r"((?:/[A-Za-z0-9._~%+-]+)*)"
+                  r"|(http)://(localhost|127\.0\.0\.1|\[::1\])(?::([1-9][0-9]{0,4}))?((?:/[A-Za-z0-9._~%+-]+)*)")
+_TAIL_PAGES = ("/login/index.php", "/my/courses.php", "/my/index.php", "/my", "/index.php")  # wie client.py
+
+
+def moodle_switch(cfg: Any, env: Mapping[str, str]) -> bool:
+    """Ist der Moodle-Weg an? ORDO_MOODLE=1/0 gewinnt (zum Entwickeln, nur im Vordergrund: der launchd-Abruf bekommt
+    die Variable nicht), sonst `moodle.enabled is True`."""
+    value = env.get(SWITCH_ENV)
+    if value == "1":
+        return True
+    if value == "0":
+        return False
+    block = cfg.get("moodle") if isinstance(cfg, Mapping) else None
+    return isinstance(block, Mapping) and block.get("enabled") is True
+
+
+def course_source(course: Any) -> Optional[str]:
+    """„ilias“, „moodle“ oder None (ungültiger Eintrag)."""
+    if not isinstance(course, Mapping):
+        return None
+    cid = course.get("id")
+    m = _ID.fullmatch(cid) if isinstance(cid, str) else None
+    if m is None or course.get("refId") != m.group(2):  # refId nur als Text (so schreibt ihn saveSetup)
+        return None
+    source = MOODLE if m.group(1) == "mdl" else ILIAS
+    declared = course.get("source")
+    if declared is not None and declared != source:
+        return None
+    return source
+
+
+def courses_of(cfg: Any, source: str, env: Mapping[str, str], selected_only: bool = True) -> list[Any]:
+    """Kurse einer Quelle in der Reihenfolge der Konfiguration; Moodle-Kurse nur mit Schalter an."""
+    if source not in SOURCES:
+        raise ValueError(f"unbekannte Quelle: {source}")
+    if source == MOODLE and not moodle_switch(cfg, env):
+        return []
+    courses = cfg.get("courses") if isinstance(cfg, Mapping) else None
+    if not isinstance(courses, list):
+        return []
+    return [c for c in courses if course_source(c) == source and (not selected_only or c.get("selected") is True)]
+
+
+def replace_courses(existing: Any, incoming: Any, source: str) -> list[Any]:
+    """Neue Kursliste, wenn die Einrichtung einer Quelle gespeichert wird: Die Kurse der anderen Quelle bleiben, die
+    der gespeicherten Quelle kommen aus `incoming` (der schon fertigen Liste aus saveSetup, mit `folder`); ungültige
+    Einträge fallen weg. Ergebnis erst ILIAS, dann Moodle. Nur ILIAS (heute): Ergebnis = `incoming`, denn saveSetup
+    schreibt nur gültige ILIAS-Einträge. Ordner der anderen Quelle vorher mit `folders_in_use` meiden."""
+    if source not in SOURCES:
+        raise ValueError(f"unbekannte Quelle: {source}")
+    lists: dict[str, list[Any]] = {s: [] for s in SOURCES}
+    for c in existing if isinstance(existing, list) else []:
+        s = course_source(c)
+        if s is not None and s != source:
+            lists[s].append(c)
+    for c in incoming if isinstance(incoming, list) else []:
+        if course_source(c) == source:
+            lists[source].append(c)
+    return [c for s in SOURCES for c in lists[s]]
+
+
+def folder_key(name: str) -> str:
+    """Vergleichsform eines Ordnernamens: APFS unterscheidet weder Groß/klein noch NFC/NFD."""
+    return unicodedata.normalize("NFC", name).lower()
+
+
+def folders_in_use(existing: Any, except_source: str) -> list[str]:
+    """Ordner (Vergleichsform, sortiert) der gültigen Kurse aller anderen Quellen: saveSetup einer Quelle legt sie
+    in seine Menge `used`, damit ILIAS- und Moodle-Kurs nie in denselben Ordner laden."""
+    keys = {folder_key(c["folder"]) for c in existing if course_source(c) not in (None, except_source)
+            and isinstance(c.get("folder"), str) and c["folder"]} if isinstance(existing, list) else set()
+    return sorted(keys)
+
+
+def _text_ok(value: Any) -> bool:
+    """Nicht leer, keine Steuer-, Format-, Trenn- oder Leerzeichen (Unicode-Kategorien C* und Z*)."""
+    return (isinstance(value, str) and value != ""
+            and not any(unicodedata.category(ch)[0] in "CZ" for ch in value))
+
+
+def moodle_url_ok(url: Any) -> bool:
+    """Adresse in der Form von moodle/client.py normalize_url (siehe _URL); Standard-Port und Seiten wie
+    „/login/index.php“ hätte normalize_url entfernt."""
+    m = _URL.fullmatch(url) if isinstance(url, str) else None
+    if m is None:
+        return False
+    scheme, port, path = (m.group(1), m.group(3), m.group(4)) if m.group(1) else (m.group(5), m.group(7), m.group(8))
+    if port is not None and (int(port) > 65535 or int(port) == (443 if scheme == "https" else 80)):
+        return False
+    return not any(path.endswith(tail) for tail in _TAIL_PAGES)
+
+
+def moodle_account(cfg: Any) -> Optional[dict[str, str]]:
+    """Gültiges Moodle-Konto aus dem Block `moodle` oder None, unabhängig vom Schalter. Prüft nur die Form; ein Block
+    mit Token oder Passwort ist ungültig (die gehören in den Schlüsselbund, moodle/credentials.py)."""
+    block = cfg.get("moodle") if isinstance(cfg, Mapping) else None
+    if not isinstance(block, Mapping) or any(k in block for k in SECRET_KEYS):
+        return None
+    url, username, login = block.get("url"), block.get("username"), block.get("login")
+    if not moodle_url_ok(url) or not _text_ok(username) or login not in LOGINS:
+        return None
+    return {"url": url, "username": username, "login": login}
+
+
+def ilias_account(cfg: Any) -> Optional[str]:
+    """ILIAS-Kennung (Feld `username` wie heute) oder None."""
+    value = cfg.get("username") if isinstance(cfg, Mapping) else None
+    return value if _text_ok(value) else None

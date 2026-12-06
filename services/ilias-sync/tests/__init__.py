@@ -60,6 +60,8 @@ for d in (DATA_DIR, TARGET_DIR, HOME_DIR):
 os.environ["STUDI_DATA_DIR"] = str(DATA_DIR)
 os.environ["HOME"] = str(HOME_DIR)
 os.environ["ORDO_DEFAULT_TARGET"] = str(TEST_ROOT / "Uni-default")
+# Moodle-Schalter nie aus der Umgebung des Aufrufers übernehmen (Tests setzen ihn ausdrücklich)
+os.environ.pop("ORDO_MOODLE", None)
 atexit.register(shutil.rmtree, TEST_ROOT, True)
 # Zeitgrenze für den ganzen Lauf: eine Endlosschleife (z. B. in einer Neuanmelde-Logik) endet mit Traceback statt
 # den Lauf ewig hängen zu lassen (der ganze Lauf dauert heute unter einer Minute)
