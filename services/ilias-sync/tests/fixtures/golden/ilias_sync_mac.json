@@ -2,6 +2,14 @@
  "01-erster-import": {
   "calls": {
    "blocked": {},
+   "calendar": [
+    {
+     "session": true
+    },
+    {
+     "session": true
+    }
+   ],
    "http": [],
    "ilias.login": [
     [
@@ -26,6 +34,21 @@
      "golden-test"
     ]
    ],
+   "learnmods": [
+    {
+     "found": 0,
+     "initial": [
+      "crs-101",
+      "grp-202"
+     ],
+     "session": true,
+     "synced": [
+      "crs-101",
+      "grp-202"
+     ],
+     "targetDir": true
+    }
+   ],
    "notify": [],
    "pferdCfg": [
     "# Automatisch erzeugt von Ordo. \u00c4nderungen werden beim n\u00e4chsten Sync \u00fcberschrieben.\n[DEFAULT]\nworking_dir = <root>/Uni\ncheck_for_updates = no\nshow_not_deleted = no\n\n[auth:ilias]\ntype = keyring\nusername = golden-test\nkeyring_name = Studi-Helfer ILIAS\n\n[crawl:crs-101]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = yes\nforums = no\nlinks = ignore\ntarget = 101\noutput_dir = Kurs A\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n\n[crawl:grp-202]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = no\nforums = no\nlinks = ignore\ntarget = https://www.ilias.uni-koeln.de/ilias/goto.php?target=grp_202\noutput_dir = \u00dcbung - Analysis - Lineare Algebra\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n"
@@ -39,7 +62,6 @@
    ".lock",
    "calendar-events.json",
    "config.json",
-   "learnmods.json",
    "logs/",
    "orga-cache.json",
    "orga-events.json",
@@ -56,14 +78,19 @@
   ],
   "log": [
    "=== 2026-12-14 08:00:00 (manuell)",
-   "Fristen vorab nicht m\u00f6glich: AppError: Can't reach ILIAS. Check your internet connection and try again.",
+   "Fristen vorab (erster Import): 2",
    "<PFERD>",
-   "Fristen konnten nicht aktualisiert werden: AppError: Can't reach ILIAS. Check your internet connection and try again.",
+   "Fristen aus dem ILIAS-Kalender: 2",
    "Fristen aus \u00dcbungsbl\u00e4ttern (Regeln): 0",
    "Termine aus weiteren Kalendern: 0",
    "Stundenplan aus Orga-Folien: 0 Wochentermine",
-   "Lernmodule: 0 gefunden, 0 gepr\u00fcft, 0 neu geholt",
-   "Fertig: ok, 6 neu, <t> s"
+   "Lernmodule: 1 gefunden, 1 gepr\u00fcft, 1 neu geholt",
+   "Fertig: ok, 7 neu, <t> s"
+  ],
+  "logFiles": [
+   "2026-12-13.log",
+   "2026-12-14.log",
+   "current.log"
   ],
   "rc": 0,
   "runs": [
@@ -72,6 +99,10 @@
      {
       "course": "crs-101",
       "path": "Organisatorisches/Termine.txt"
+     },
+     {
+      "course": "crs-101",
+      "path": "Selbststudium/Lerneinheit 1.pdf"
      },
      {
       "course": "crs-101",
@@ -98,7 +129,7 @@
     "changed": [],
     "courses": {
      "crs-101": {
-      "added": 5,
+      "added": 6,
       "changed": 0,
       "duration": "<t>",
       "problems": [],
@@ -137,11 +168,11 @@
   },
   "stdout": [
    {
-    "added": 6,
+    "added": 7,
     "changed": 0,
     "courses": {
      "crs-101": {
-      "added": 5,
+      "added": 6,
       "changed": 0,
       "duration": "<t>",
       "problems": [],
@@ -193,6 +224,7 @@
  "02-zweiter-lauf": {
   "calls": {
    "blocked": {},
+   "calendar": [],
    "http": [],
    "ilias.login": [
     [
@@ -208,6 +240,7 @@
      "golden-test"
     ]
    ],
+   "learnmods": [],
    "notify": [],
    "pferdCfg": [
     "# Automatisch erzeugt von Ordo. \u00c4nderungen werden beim n\u00e4chsten Sync \u00fcberschrieben.\n[DEFAULT]\nworking_dir = <root>/Uni\ncheck_for_updates = no\nshow_not_deleted = no\n\n[auth:ilias]\ntype = keyring\nusername = golden-test\nkeyring_name = Studi-Helfer ILIAS\n\n[crawl:crs-101]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = yes\nforums = no\nlinks = ignore\ntarget = 101\noutput_dir = Kurs A\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n\n[crawl:grp-202]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = no\nforums = no\nlinks = ignore\ntarget = https://www.ilias.uni-koeln.de/ilias/goto.php?target=grp_202\noutput_dir = \u00dcbung - Analysis - Lineare Algebra\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n"
@@ -245,6 +278,11 @@
    "Stundenplan aus Orga-Folien: 0 Wochentermine",
    "Lernmodule: 0 gefunden, 0 gepr\u00fcft, 0 neu geholt",
    "Fertig: ok, 0 neu, <t> s"
+  ],
+  "logFiles": [
+   "2026-12-13.log",
+   "2026-12-14.log",
+   "current.log"
   ],
   "rc": 0,
   "runs": [
@@ -346,6 +384,7 @@
  "03-geaendert-und-neu": {
   "calls": {
    "blocked": {},
+   "calendar": [],
    "http": [],
    "ilias.login": [
     [
@@ -361,6 +400,7 @@
      "golden-test"
     ]
    ],
+   "learnmods": [],
    "notify": [],
    "pferdCfg": [
     "# Automatisch erzeugt von Ordo. \u00c4nderungen werden beim n\u00e4chsten Sync \u00fcberschrieben.\n[DEFAULT]\nworking_dir = <root>/Uni\ncheck_for_updates = no\nshow_not_deleted = no\n\n[auth:ilias]\ntype = keyring\nusername = golden-test\nkeyring_name = Studi-Helfer ILIAS\n\n[crawl:crs-101]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = yes\nforums = no\nlinks = ignore\ntarget = 101\noutput_dir = Kurs A\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n\n[crawl:grp-202]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = no\nforums = no\nlinks = ignore\ntarget = https://www.ilias.uni-koeln.de/ilias/goto.php?target=grp_202\noutput_dir = \u00dcbung - Analysis - Lineare Algebra\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n"
@@ -399,6 +439,11 @@
    "Stundenplan aus Orga-Folien: 0 Wochentermine",
    "Lernmodule: 0 gefunden, 0 gepr\u00fcft, 0 neu geholt",
    "Fertig: ok, 1 neu, <t> s"
+  ],
+  "logFiles": [
+   "2026-12-13.log",
+   "2026-12-14.log",
+   "current.log"
   ],
   "rc": 0,
   "runs": [
@@ -517,6 +562,7 @@
  "04-auto-mitteilung-und-erinnerung": {
   "calls": {
    "blocked": {},
+   "calendar": [],
    "http": [],
    "ilias.login": [
     [
@@ -532,6 +578,7 @@
      "golden-test"
     ]
    ],
+   "learnmods": [],
    "notify": [
     "1 new file from ILIAS",
     "2 deadlines today and tomorrow: Blatt 9, Essay"
@@ -577,6 +624,11 @@
    "Stundenplan aus Orga-Folien: 0 Wochentermine",
    "Lernmodule: 0 gefunden, 0 gepr\u00fcft, 0 neu geholt",
    "Fertig: ok, 1 neu, <t> s"
+  ],
+  "logFiles": [
+   "2026-12-13.log",
+   "2026-12-14.log",
+   "current.log"
   ],
   "rc": 0,
   "runs": [
@@ -693,6 +745,7 @@
  "05-auto-fehler-in-einem-kurs": {
   "calls": {
    "blocked": {},
+   "calendar": [],
    "http": [],
    "ilias.login": [
     [
@@ -708,6 +761,7 @@
      "golden-test"
     ]
    ],
+   "learnmods": [],
    "notify": [
     "Couldn't check for new files. Open Ordo for details.",
     "Due today: Blatt 10, by 14:00"
@@ -753,6 +807,11 @@
    "Stundenplan aus Orga-Folien: 0 Wochentermine",
    "Lernmodule: 0 gefunden, 0 gepr\u00fcft, 0 neu geholt",
    "Fertig: error, 0 neu, <t> s"
+  ],
+  "logFiles": [
+   "2026-12-13.log",
+   "2026-12-14.log",
+   "current.log"
   ],
   "rc": 0,
   "runs": [
@@ -888,10 +947,12 @@
  "06-auto-anmeldung-abgelaufen": {
   "calls": {
    "blocked": {},
+   "calendar": [],
    "http": [],
    "ilias.login": [],
    "internet_ok": 0,
    "keyring": [],
+   "learnmods": [],
    "notify": [
     "Your ILIAS sign-in expired. Please sign in again in Ordo."
    ],
@@ -931,6 +992,11 @@
    "=== 2026-12-14 08:00:00 (automatisch)",
    "<PFERD>",
    "Fertig: login, 0 neu, <t> s"
+  ],
+  "logFiles": [
+   "2026-12-13.log",
+   "2026-12-14.log",
+   "current.log"
   ],
   "rc": 0,
   "runs": [
@@ -1090,10 +1156,12 @@
     "www.ilias.uni-koeln.de": 6,
     "www.uni-koeln.de": 1
    },
+   "calendar": [],
    "http": [],
    "ilias.login": [],
    "internet_ok": 0,
    "keyring": [],
+   "learnmods": [],
    "notify": [],
    "pferdCfg": [
     "# Automatisch erzeugt von Ordo. \u00c4nderungen werden beim n\u00e4chsten Sync \u00fcberschrieben.\n[DEFAULT]\nworking_dir = <root>/Uni\ncheck_for_updates = no\nshow_not_deleted = no\n\n[auth:ilias]\ntype = keyring\nusername = golden-test\nkeyring_name = Studi-Helfer ILIAS\n\n[crawl:crs-101]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = yes\nforums = no\nlinks = ignore\ntarget = 101\noutput_dir = Kurs A\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n\n[crawl:grp-202]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = no\nforums = no\nlinks = ignore\ntarget = https://www.ilias.uni-koeln.de/ilias/goto.php?target=grp_202\noutput_dir = \u00dcbung - Analysis - Lineare Algebra\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n"
@@ -1134,6 +1202,11 @@
    "=== 2026-12-14 08:00:00 (manuell)",
    "ILIAS nicht erreichbar, warte bis zu 20 s auf Netzwerk \u2026",
    "Fertig: offline, 0 neu, <t> s"
+  ],
+  "logFiles": [
+   "2026-12-13.log",
+   "2026-12-14.log",
+   "current.log"
   ],
   "rc": 0,
   "runs": [
@@ -1253,10 +1326,12 @@
    "blocked": {
     "www.ilias.uni-koeln.de": 186
    },
+   "calendar": [],
    "http": [],
    "ilias.login": [],
    "internet_ok": 1,
    "keyring": [],
+   "learnmods": [],
    "notify": [],
    "pferdCfg": [
     "# Automatisch erzeugt von Ordo. \u00c4nderungen werden beim n\u00e4chsten Sync \u00fcberschrieben.\n[DEFAULT]\nworking_dir = <root>/Uni\ncheck_for_updates = no\nshow_not_deleted = no\n\n[auth:ilias]\ntype = keyring\nusername = golden-test\nkeyring_name = Studi-Helfer ILIAS\n\n[crawl:crs-101]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = yes\nforums = no\nlinks = ignore\ntarget = 101\noutput_dir = Kurs A\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n\n[crawl:grp-202]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = no\nforums = no\nlinks = ignore\ntarget = https://www.ilias.uni-koeln.de/ilias/goto.php?target=grp_202\noutput_dir = \u00dcbung - Analysis - Lineare Algebra\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n"
@@ -1303,6 +1378,11 @@
    "Verbindungsproblem, neuer Versuch in 10 min (3/3)",
    "ILIAS nicht erreichbar, warte bis zu 300 s auf Netzwerk \u2026",
    "Fertig: offline, 0 neu, <t> s"
+  ],
+  "logFiles": [
+   "2026-12-13.log",
+   "2026-12-14.log",
+   "current.log"
   ],
   "rc": 0,
   "runs": [
@@ -1417,13 +1497,200 @@
    "Kurs A/Woche 1/Blatt 1@<stamp>.txt": "b2744e25b9d7"
   }
  },
- "09-abbruch-in-der-wartezeit": {
+ "09-auto-app-laeuft": {
   "calls": {
    "blocked": {},
+   "calendar": [],
+   "http": [],
+   "ilias.login": [
+    [
+     "golden-test",
+     false
+    ]
+   ],
+   "internet_ok": 0,
+   "keyring": [
+    [
+     "get",
+     "Studi-Helfer ILIAS",
+     "golden-test"
+    ]
+   ],
+   "learnmods": [],
+   "notify": [],
+   "pferdCfg": [
+    "# Automatisch erzeugt von Ordo. \u00c4nderungen werden beim n\u00e4chsten Sync \u00fcberschrieben.\n[DEFAULT]\nworking_dir = <root>/Uni\ncheck_for_updates = no\nshow_not_deleted = no\n\n[auth:ilias]\ntype = keyring\nusername = golden-test\nkeyring_name = Studi-Helfer ILIAS\n\n[crawl:crs-101]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = yes\nforums = no\nlinks = ignore\ntarget = 101\noutput_dir = Kurs A\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n\n[crawl:grp-202]\ntype = ilias-web\nbase_url = https://www.ilias.uni-koeln.de/ilias\nlogin_type = local\nclient_id = uk\nauth = auth:ilias\non_conflict = no-delete\ntasks = 2\ndownloads = 2\nvideos = no\nforums = no\nlinks = ignore\ntarget = https://www.ilias.uni-koeln.de/ilias/goto.php?target=grp_202\noutput_dir = \u00dcbung - Analysis - Lineare Algebra\ntransform =\n  \\..+ -name-re-> !\n  .+\\.html -name-re-> !\n"
+   ],
+   "slept": null,
+   "wait_for_network": [
+    300
+   ]
+  },
+  "dataFiles": [
+   ".lock",
+   "app.pid",
+   "calendar-events.json",
+   "config.json",
+   "custom-events.json",
+   "deadlines-done.json",
+   "deadlines.json",
+   "learnmods.json",
+   "logs/",
+   "orga-cache.json",
+   "orga-events.json",
+   "pferd.cfg",
+   "reminders-sent.json",
+   "runs.jsonl",
+   "schedule-set",
+   "sheet-deadlines-cache.json",
+   "sheet-deadlines.json",
+   "state.json",
+   "versions/"
+  ],
+  "hidden": [
+   "Kurs A/.report",
+   "\u00dcbung - Analysis - Lineare Algebra/.report"
+  ],
+  "log": [
+   "=== 2026-12-14 08:00:00 (automatisch)",
+   "<PFERD>",
+   "Fristen konnten nicht aktualisiert werden: AppError: Can't reach ILIAS. Check your internet connection and try again.",
+   "Fristen aus \u00dcbungsbl\u00e4ttern (Regeln): 0",
+   "Termine aus weiteren Kalendern: 0",
+   "Stundenplan aus Orga-Folien: 0 Wochentermine",
+   "Lernmodule: 0 gefunden, 0 gepr\u00fcft, 0 neu geholt",
+   "Fertig: ok, 1 neu, <t> s"
+  ],
+  "logFiles": [
+   "2026-12-13.log",
+   "2026-12-14.log",
+   "current.log"
+  ],
+  "rc": 0,
+  "runs": [
+   {
+    "added": [
+     {
+      "course": "grp-202",
+      "path": "Blatt 3.txt"
+     }
+    ],
+    "attempts": 1,
+    "changed": [],
+    "courses": {
+     "crs-101": {
+      "added": 0,
+      "changed": 0,
+      "duration": "<t>",
+      "problems": [],
+      "status": "done",
+      "title": "[WS26/27] Kurs A"
+     },
+     "grp-202": {
+      "added": 1,
+      "changed": 0,
+      "duration": "<t>",
+      "problems": [],
+      "status": "done",
+      "title": "[SoSe26] \u00dcbung: Analysis/Lineare Algebra"
+     }
+    },
+    "deleted": [],
+    "duration": "<t>",
+    "end": "<t>",
+    "exit": 0,
+    "id": "<t>",
+    "iliasDown": false,
+    "initialCourses": [],
+    "problems": [],
+    "start": "<t>",
+    "status": "ok",
+    "trigger": "auto"
+   }
+  ],
+  "state": {
+   "lastEnd": "<t>",
+   "lastStatus": "ok",
+   "running": false
+  },
+  "stdout": [
+   {
+    "added": 1,
+    "changed": 0,
+    "courses": {
+     "crs-101": {
+      "added": 0,
+      "changed": 0,
+      "duration": "<t>",
+      "problems": [],
+      "status": "done",
+      "title": "[WS26/27] Kurs A"
+     },
+     "grp-202": {
+      "added": 1,
+      "changed": 0,
+      "duration": "<t>",
+      "problems": [],
+      "status": "done",
+      "title": "[SoSe26] \u00dcbung: Analysis/Lineare Algebra"
+     }
+    },
+    "problems": [],
+    "status": "ok",
+    "type": "result"
+   }
+  ],
+  "tree": {
+   "Kurs A/Organisatorisches/Termine.txt": [
+    19,
+    "c0506380249e"
+   ],
+   "Kurs A/Woche 1/Blatt 1.txt": [
+    1400,
+    "690ef20f94bd"
+   ],
+   "Kurs A/Woche 1/Folien 1.pdf": [
+    346,
+    "0b5ff350c17d"
+   ],
+   "Kurs A/Woche 2/Blatt 2.txt": [
+    900,
+    "9d4b381b5a28"
+   ],
+   "Kurs A/Woche 2/Lo\u0308sung 1.txt": [
+    80,
+    "8440e3a5257c"
+   ],
+   "Kurs A/Woche 3/Blatt 3.txt": [
+    1050,
+    "a7ed7127558b"
+   ],
+   "\u00dcbung - Analysis - Lineare Algebra/Blatt 1.txt": [
+    140,
+    "2c4aba3c0828"
+   ],
+   "\u00dcbung - Analysis - Lineare Algebra/Blatt 2.txt": [
+    180,
+    "85d28a5f8b0c"
+   ],
+   "\u00dcbung - Analysis - Lineare Algebra/Blatt 3.txt": [
+    180,
+    "e55db58a4325"
+   ]
+  },
+  "versions": {
+   "Kurs A/Woche 1/Blatt 1@<stamp>.txt": "b2744e25b9d7"
+  }
+ },
+ "10-abbruch-in-der-wartezeit": {
+  "calls": {
+   "blocked": {},
+   "calendar": [],
    "http": [],
    "ilias.login": [],
    "internet_ok": 0,
    "keyring": [],
+   "learnmods": [],
    "notify": [],
    "pferdCfg": [],
    "slept": null,
@@ -1454,6 +1721,10 @@
    "\u00dcbung - Analysis - Lineare Algebra/.report"
   ],
   "log": [],
+  "logFiles": [
+   "2026-12-13.log",
+   "2026-12-14.log"
+  ],
   "rc": 0,
   "runs": [],
   "state": {
@@ -1480,7 +1751,7 @@
    },
    "currentCourse": null,
    "etaAt": "<t>",
-   "etaSeconds": null,
+   "etaSeconds": "<eta>",
    "initialCourses": [],
    "order": [
     "crs-101",
@@ -1549,19 +1820,25 @@
    "\u00dcbung - Analysis - Lineare Algebra/Blatt 2.txt": [
     180,
     "85d28a5f8b0c"
+   ],
+   "\u00dcbung - Analysis - Lineare Algebra/Blatt 3.txt": [
+    180,
+    "e55db58a4325"
    ]
   },
   "versions": {
    "Kurs A/Woche 1/Blatt 1@<stamp>.txt": "b2744e25b9d7"
   }
  },
- "10-ohne-anmeldung": {
+ "11-ohne-anmeldung": {
   "calls": {
    "blocked": {},
+   "calendar": [],
    "http": [],
    "ilias.login": [],
    "internet_ok": 0,
    "keyring": [],
+   "learnmods": [],
    "notify": [],
    "pferdCfg": [],
    "slept": null,
@@ -1592,6 +1869,10 @@
    "\u00dcbung - Analysis - Lineare Algebra/.report"
   ],
   "log": [],
+  "logFiles": [
+   "2026-12-13.log",
+   "2026-12-14.log"
+  ],
   "rc": 1,
   "runs": [],
   "state": {
@@ -1638,6 +1919,10 @@
    "\u00dcbung - Analysis - Lineare Algebra/Blatt 2.txt": [
     180,
     "85d28a5f8b0c"
+   ],
+   "\u00dcbung - Analysis - Lineare Algebra/Blatt 3.txt": [
+    180,
+    "e55db58a4325"
    ]
   },
   "versions": {

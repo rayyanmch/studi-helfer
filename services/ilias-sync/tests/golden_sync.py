@@ -7,6 +7,8 @@ per SIGTERM), ersetzt aber vorher alles, was ILIAS, das Netz oder den echten Sch
   jeden Abschnitt `[crawl:…]` auf den PFERD-Crawler `local` um (Quelle `GOLDEN_SRC/<refId>`; `output_dir`,
   `on_conflict` und `transform` bleiben aus der echten Datei; `tasks`/`downloads` = 1). `ilias-web` läuft nie;
 - `studi_sync.ilias.login`: wirft `unreachable`, schreibt Kennung und „Passwort leer?“ mit (nie das Passwort);
+  GOLDEN_ILIAS_OK=1: Anmeldung gelingt (Platzhalter-Sitzung), `deadlines.refresh` (ILIAS-Kalender) liefert zwei Fristen
+  und `learnmods.refresh` eine neue Selbstlerneinheit; beide schreiben mit, was sync.py ihnen übergibt;
 - Schlüsselbund: aufzeichnend und leer (Dienst, Kennung); der PFERD-Unterprozess bekommt den leeren von keyring;
 - `sync.wait_for_network`: meldet „erreichbar“ und schreibt die Wartezeit mit; GOLDEN_OFFLINE=1 lässt die echte
   Funktion gegen die Netzsperre laufen;
@@ -14,7 +16,8 @@ per SIGTERM), ersetzt aber vorher alles, was ILIAS, das Netz oder den echten Sch
 - GOLDEN_INTERNET=1: `sync.internet_ok` meldet „Internet geht“ (ILIAS down); sonst läuft die echte gegen die Sperre;
 - GOLDEN_NOW=<ISO-Zeit>: feste Uhrzeit für `sync.datetime.now()` (Fristen-Erinnerung, Log-Kopf);
 - `sync.notify`: schreibt nur mit (kein osascript); GOLDEN_NOTIFY=1 schaltet Mitteilungen nur im Speicher an
-  (config.json auf der Platte bleibt `notifications: false`);
+  (config.json auf der Platte bleibt `notifications: false`), GOLDEN_NOTIFY=default nimmt das Feld im Speicher weg
+  (Standardwert von sync.py);
 - GOLDEN_DELAY=<s>: feste statt zufällige Wartezeit beim automatischen Lauf;
 - `sync.run_pferd`: schreibt Marken vor und nach PFERDs Ausgabe ins Log (der Test vergleicht alle anderen Zeilen);
 - Netzsperre: Namensauflösung, Verbindungen und Senden außer localhost (und nie zum toten Proxy 127.0.0.1:9) werfen
@@ -51,7 +54,7 @@ for name in ("ORDO_INPROCESS", "ORDO_PLATFORM", "ORDO_LEARNMODS"):
     os.environ.pop(name, None)  # Mac-Weg: eigener Prozess, PFERD als Unterprozess
 
 CALLS: dict[str, Any] = {"ilias.login": [], "keyring": [], "wait_for_network": [], "internet_ok": 0, "notify": [],
-                         "blocked": [], "http": [], "pferdCfg": [], "slept": None}
+                         "blocked": [], "http": [], "pferdCfg": [], "slept": None, "calendar": [], "learnmods": []}
 
 # ------------------------------------------------------------------ Netzsperre (OSError, damit echte Prüfungen
 # wie internet_ok() oder wait_for_network() „kein Netz“ sehen statt abzustürzen)
@@ -202,9 +205,29 @@ def wait_for_network(timeout_s: int, log: Any, sleep: Any = None) -> bool:
     return True
 
 
+SESSION = object()  # Platzhalter für die ILIAS-Sitzung (GOLDEN_ILIAS_OK)
+
+
 def no_ilias(username: Any = None, password: Any = None, *_args: Any, **_kwargs: Any) -> Any:
     CALLS["ilias.login"].append([username, bool(password)])
+    if os.environ.get("GOLDEN_ILIAS_OK") == "1":
+        return SESSION
     raise AppError("unreachable", "Can't reach ILIAS. Check your internet connection and try again.")
+
+
+def calendar_refresh(session: Any) -> dict[str, Any]:
+    CALLS["calendar"].append({"session": session is SESSION})
+    return {"updatedAt": 1, "deadlines": [{"id": "golden|1"}, {"id": "golden|2"}]}
+
+
+def learnmods_refresh(get_session: Any, found: Any, cfg: Any, synced: Any, initial: Any = (), log: Any = print,
+                      progress: Any = None) -> dict[str, Any]:
+    CALLS["learnmods"].append({"session": get_session() is SESSION, "found": len(found), "synced": sorted(synced),
+                               "initial": sorted(initial), "targetDir": cfg.get("targetDir") is not None})
+    if progress is not None:
+        progress(12.0)
+    return {"added": [{"course": "crs-101", "path": "Selbststudium/Lerneinheit 1.pdf"}], "changed": [],
+            "count": 1, "checked": 1, "fetched": 1}
 
 
 def notify(text: str) -> None:
@@ -268,9 +291,17 @@ if os.environ.get("GOLDEN_FAST_CLOCK") == "1":
     sync.time = FastClock()  # type: ignore[assignment]
 if os.environ.get("GOLDEN_INTERNET") == "1":
     sync.internet_ok = internet_ok
+if os.environ.get("GOLDEN_ILIAS_OK") == "1":
+    from studi_sync import deadlines as _deadlines, learnmods as _learnmods
+
+    _deadlines.refresh = calendar_refresh
+    _learnmods.refresh = learnmods_refresh
 if os.environ.get("GOLDEN_NOTIFY") == "1":
     _load = sync.load_config
     sync.load_config = lambda: {**_load(), "notifications": True}
+elif os.environ.get("GOLDEN_NOTIFY") == "default":
+    _load2 = sync.load_config
+    sync.load_config = lambda: {k: v for k, v in _load2().items() if k != "notifications"}
 if os.environ.get("GOLDEN_DELAY"):
     import random
 

@@ -106,8 +106,12 @@ class Workspace:
     def env(self, **extra: str) -> dict[str, str]:
         env = {k: v for k, v in os.environ.items()
                if not k.startswith("GOLDEN_") and k not in ("ORDO_INPROCESS", "ORDO_PLATFORM", "ORDO_LEARNMODS")}
+        # GOLDEN_DOWNLOAD_DELAY 0.2: jede geladene Datei braucht 0,1–0,2 s, damit Kurse mit Downloads eine Dauer > 0
+        # haben (course_history verwirft 0) und die Restzeit aus der Geschichte in der Aufnahme sichtbar wird
         env.update(STUDI_DATA_DIR=str(self.data), HOME=str(self.home), GOLDEN_SRC=str(self.src),
-                   GOLDEN_CALLS=str(self.calls), GOLDEN_NOW=NOW, PYTHONDONTWRITEBYTECODE="1", **extra)
+                   GOLDEN_CALLS=str(self.calls), GOLDEN_NOW=NOW, GOLDEN_DOWNLOAD_DELAY="0.2",
+                   PYTHONDONTWRITEBYTECODE="1")
+        env.update(extra)
         return env
 
     def runs(self) -> list[str]:
@@ -155,6 +159,8 @@ class Workspace:
         versions = {str(p.relative_to(versions_dir)): sha(p)
                     for p in sorted(versions_dir.rglob("*")) if p.is_file()} if versions_dir.is_dir() else {}
         data_files = sorted(p.name + ("/" if p.is_dir() else "") for p in self.data.iterdir())
+        logs_dir = self.data / "logs"
+        log_files = sorted(p.name for p in logs_dir.iterdir()) if logs_dir.is_dir() else []
         try:
             raw_log = (self.data / "logs" / "current.log").read_text(encoding="utf-8").splitlines()
         except FileNotFoundError:
@@ -176,7 +182,7 @@ class Workspace:
             calls["blocked"] = counts
         snap = {
             "rc": rc, "stdout": stdout, "runs": new_runs, "state": self.state(), "tree": tree, "hidden": hidden,
-            "versions": versions, "dataFiles": data_files, "calls": calls, "log": log,
+            "versions": versions, "dataFiles": data_files, "logFiles": log_files, "calls": calls, "log": log,
         }
         if rc not in (0, 1) or "Traceback" in err:
             snap["stderr"] = err.strip().splitlines()[-5:]
@@ -193,6 +199,8 @@ def normalize(obj: Any, root: Path, key: str = "") -> Any:
         return "<t>"
     if key == "pid" and isinstance(obj, int):
         return "<pid>"
+    if key == "etaSeconds" and isinstance(obj, (int, float)) and not isinstance(obj, bool):
+        return "<eta>"  # Wert hängt an gemessenen Dauern; ob es eine Schätzung gibt, nicht
     if isinstance(obj, str):
         for form in sorted({str(root.resolve()), str(root)}, key=len, reverse=True):  # längere zuerst (/private/var)
             obj = obj.replace(form, "<root>")
@@ -248,13 +256,20 @@ class GoldenIliasTest(unittest.TestCase):
             locked.unlink()
 
     def test_ablauf_wie_aufgenommen(self) -> None:
-        """Zehn Läufe nacheinander in einem Datenordner (Geschichte zählt mit), je Lauf Vergleich mit der Aufnahme."""
+        """Elf Läufe nacheinander in einem Datenordner (Geschichte zählt mit), je Lauf Vergleich mit der Aufnahme."""
         ws = Workspace("ablauf")
         fill_course_a(ws)
         ws.put("202/Blatt 1.txt", "Gruppe\n" * 20, mtime=1_790_001_000)
+        # Logs: eines älter als 30 Tage (räumt sync.py weg), eines von gestern (bleibt)
+        (ws.data / "logs").mkdir()
+        for name, age_days in (("2026-10-01.log", 40), ("2026-12-13.log", 1)):
+            old = ws.data / "logs" / name
+            old.write_text("alt\n")
+            os.utime(old, (time.time() - age_days * 86400,) * 2)
         got: dict[str, Any] = {}
 
-        got["01-erster-import"] = ws.run()
+        # Erster Import mit gelingender ILIAS-Anmeldung: Fristen vorab, Kalender und Selbstlerneinheiten laufen durch
+        got["01-erster-import"] = ws.run(GOLDEN_ILIAS_OK="1")
         got["02-zweiter-lauf"] = ws.run()
 
         ws.put("101/Woche 1/Blatt 1.txt", "Übungsblatt 1 (korrigiert)\n" * 50, mtime=1_790_100_100)
@@ -282,14 +297,23 @@ class GoldenIliasTest(unittest.TestCase):
         (ws.data / "deadlines.json").write_text(json.dumps(data))
         got["05-auto-fehler-in-einem-kurs"] = self.locked_run(ws, "101/Woche 4/Gesperrt.txt", "--auto", GOLDEN_NOTIFY="1")
         # Anmeldefehler: die Fehlerzeile enthält „Login failed“ (aus dem Dateinamen) → AUTH_ERRORS → Status login
+        # (Mitteilungen hier über den Standardwert von sync.py: Feld „notifications“ fehlt in der Konfiguration)
         got["06-auto-anmeldung-abgelaufen"] = self.locked_run(ws, "101/Woche 5/Login failed.txt", "--auto",
-                                                              GOLDEN_NOTIFY="1")
+                                                              GOLDEN_NOTIFY="default")
 
         # Offline: echtes wait_for_network gegen die Netzsperre (Uhr stellt nur vor); manuell = 1 Versuch, 20 s
         got["07-offline-manuell"] = ws.run(GOLDEN_OFFLINE="1", GOLDEN_FAST_CLOCK="1")
         # Automatisch: 3 Versuche je 300 s mit 10 min Pause; Internet geht, nur ILIAS nicht → iliasDown, keine Mitteilung
         got["08-auto-offline-ilias-down"] = ws.run("--auto", GOLDEN_OFFLINE="1", GOLDEN_FAST_CLOCK="1",
                                                     GOLDEN_INTERNET="1", GOLDEN_NOTIFY="1")
+
+        # Läuft die App (app.pid eines lebenden Prozesses), schickt sync.py keine Mitteilung und keine Erinnerung
+        ws.put("202/Blatt 3.txt", "Gruppe 3\n" * 20, mtime=1_790_103_000)
+        (ws.data / "app.pid").write_text(str(os.getpid()))
+        try:
+            got["09-auto-app-laeuft"] = ws.run("--auto", GOLDEN_NOTIFY="1")
+        finally:
+            (ws.data / "app.pid").unlink()
 
         ws.config["randomDelayMin"] = 1
         ws.save_config()
@@ -303,13 +327,13 @@ class GoldenIliasTest(unittest.TestCase):
             out, err = proc.communicate(timeout=30)
         finally:
             kill_group(proc)
-        got["09-abbruch-in-der-wartezeit"] = {**ws.snapshot(proc.returncode, out, err),
+        got["10-abbruch-in-der-wartezeit"] = {**ws.snapshot(proc.returncode, out, err),
                                               "stateWaiting": normalize(waiting, ws.root)}
         ws.config["randomDelayMin"] = 0
 
         del ws.config["username"]
         ws.save_config()
-        got["10-ohne-anmeldung"] = ws.run()
+        got["11-ohne-anmeldung"] = ws.run()
 
         if os.environ.get("GOLDEN_UPDATE") == "1":
             GOLDEN.parent.mkdir(parents=True, exist_ok=True)
@@ -319,6 +343,38 @@ class GoldenIliasTest(unittest.TestCase):
         for name in sorted(want):
             with self.subTest(lauf=name):
                 self.assertEqual(json.loads(json.dumps(got[name])), want[name])
+
+    def test_restzeit_aus_der_geschichte(self) -> None:
+        """course_history() und Run.eta() direkt (im Golden-Lauf hängen die Dauern an der Messung): Median der letzten
+        drei normalen Läufe je Kurs, erste Importe, Fehler und Dauer 0 zählen nicht; ohne Grundlage keine Schätzung."""
+        from studi_sync import sync
+        from studi_sync.common import RUNS
+
+        def entry(courses: dict[str, Any], initial: tuple[str, ...] = ()) -> str:
+            return json.dumps({"courses": courses, "initialCourses": list(initial)})
+
+        done = lambda d: {"status": "done", "duration": d}  # noqa: E731
+        lines = [entry({"crs-1": done(99)}, initial=("crs-1",)), entry({"crs-1": done(10), "crs-2": done(5)}),
+                 "{kaputt", entry({"crs-1": done(30), "crs-2": {"status": "error", "duration": 50}}),
+                 entry({"crs-1": done(20), "crs-2": done(0.0)}), entry({"crs-1": done(40)})]
+        backup = RUNS.read_bytes() if RUNS.exists() else None
+        try:
+            RUNS.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            self.assertEqual(sync.course_history(), {"crs-1": 30.0, "crs-2": 5.0})  # crs-1: Median aus 30, 20, 40
+            courses = [{"id": "crs-1", "title": "A"}, {"id": "crs-2", "title": "B"}]
+            self.assertEqual(sync.Run("manual", courses).eta(), 35)
+            run = sync.Run("manual", courses)
+            run.start_course("crs-1")  # läuft gerade, kaum Zeit vergangen: volle 30 s + 5 s für den wartenden Kurs
+            self.assertEqual(run.eta(), 35)
+            self.assertIsNone(sync.Run("manual", [*courses, {"id": "crs-3", "title": "C"}]).eta())  # crs-3 ohne Grundlage
+            first = sync.Run("manual", courses)
+            first.initial.add("crs-1")  # erster Import zählt die Geschichte nicht
+            self.assertIsNone(first.eta())
+        finally:
+            if backup is None:
+                RUNS.unlink(missing_ok=True)
+            else:
+                RUNS.write_bytes(backup)
 
     def test_abbruch_waehrend_des_abrufs(self) -> None:
         """SIGTERM an die pid aus state.json mitten im Laden (wie „Stop“ in der App): PFERD wird beendet, der Lauf endet
