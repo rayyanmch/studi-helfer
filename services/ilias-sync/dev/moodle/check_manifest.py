@@ -158,7 +158,35 @@ def post(url: str, data: dict[str, Any]) -> Any:
         return json.loads(r.read().decode())
 
 
+def _moodlelock():  # type: ignore[no-untyped-def]
+    """dev/moodle/moodlelock.py (Sperre und Markierung des Test-Moodles); Skripte laufen mit -I, daher per Pfad."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("moodlelock", Path(__file__).resolve().parent / "moodlelock.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def main() -> int:
+    ml = _moodlelock()
+    try:
+        lock = ml.Lock(exclusive=False, wait=120).acquire()  # geteilt: wartet, solange ein Test das Moodle verändert
+    except TimeoutError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    try:
+        if ml.read_marker() is not None:
+            print(f"Test-Moodle ist nach einem abgebrochenen Test noch verändert ({ml.marker_path()}): einen Live-Test "
+                  "laufen lassen (heilt von selbst) oder replace_file.php ORDO_ACTION=restore_all", file=sys.stderr)
+            return 1
+        return _check()
+    finally:
+        lock.release()
+
+
+def _check() -> int:
     mpath = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("ORDO_MOODLE_MANIFEST")
                  or os.path.expanduser("~/ordo-moodle-dev/testdata/manifest.json"))
     manifest = json.loads(mpath.read_text())

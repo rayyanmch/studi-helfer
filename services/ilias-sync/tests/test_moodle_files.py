@@ -1135,5 +1135,130 @@ class LiveTest(unittest.TestCase):
                 self.assertNotIn(token.token.encode(), p.read_bytes(), p)
 
 
+
+class LiveChangeTest(unittest.TestCase):
+    """Die Lehrkraft lädt eine neue Fassung hoch: Der PHP-Helfer `dev/moodle/php/replace_file.php` ersetzt im
+    Test-Moodle eine Datei und stellt sie danach zurück. Schutz gegen Zwischenstände (R16, nach Prüfung): Sperre des
+    Test-Moodles allein; SIGTERM/SIGHUP werden zu einer normalen Ausnahme (das `finally` stellt zurück); vor dem
+    Ersetzen eine Markierung, nach dem Zurückstellen gelöscht – bricht der Test hart ab (SIGKILL, Zeitlimit), heilt
+    der nächste Live-Test (`tests.lock_test_moodle`) und `check_manifest.py` meldet es."""
+
+    REL = "12. Oktober - 18. Oktober/Übungsblatt_2.pdf"
+    NEW = b"%PDF-1.4 neue Fassung von Blatt 2 (Ordo-Test)"
+
+    def setUp(self) -> None:
+        import signal
+
+        self.url = tests.moodle_url(self, exclusive=True)
+        self.ml = tests.moodlelock()
+        manifest = json.loads((tests.DEV_DIR / "testdata" / "manifest.json").read_text())
+        self.course = next(c for c in manifest["courses"] if c["key"] == "ads")
+        self.file = next(f for f in self.course["files"] if f["path"] == self.REL)
+
+        def interrupt(*_: Any) -> None:
+            raise KeyboardInterrupt()
+
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            self.addCleanup(signal.signal, sig, signal.signal(sig, interrupt))
+        self.php("restore")  # zur Sicherheit (Sicherung ohne Markierung)
+
+    def php(self, action: str, content: Optional[bytes] = None) -> dict[str, Any]:
+        import base64
+
+        b64 = base64.b64encode(content).decode() if content is not None else None
+        return self.ml.replace_file(action, self.file["cmid"], self.file["filepath"], self.file["filename"], b64,
+                                    env=tests.docker_env())
+
+    def test_geaenderte_datei_live(self) -> None:
+        before = self.php("status")
+        self.assertEqual((before["size"], before["replaced"]), (self.file["size"], False))
+        site = MoodleSite(self.url)
+        client = MoodleClient(site.url, site.login_password("student1", "ordo-test-PW-1"))
+        root = tmpdir(self)
+        cdir = root / "Uni" / "ads"
+        kw = {"state_dir": root / "state", "versions": root / "versions"}
+        err = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(err):
+                r1 = files.sync_course(client, self.course["id"], cdir, **kw)
+                self.assertIn(self.REL, r1["added"])
+                original = (cdir / self.REL).read_bytes()
+                self.assertEqual(len(original), self.file["size"])
+                self.assertEqual(int((cdir / self.REL).stat().st_mtime), before["timemodified"])
+                self.ml.write_marker({"cmid": self.file["cmid"], "filepath": self.file["filepath"],
+                                      "filename": self.file["filename"]})
+                try:
+                    info = self.php("replace", self.NEW)
+                    self.assertEqual((info["size"], info["replaced"]), (len(self.NEW), True))
+                    self.assertGreater(info["timemodified"], before["timemodified"])
+                    r2 = files.sync_course(client, self.course["id"], cdir, **kw)
+                    mtime2 = int((cdir / self.REL).stat().st_mtime)
+                finally:
+                    back = self.php("restore")  # immer zurückstellen: Manifest und andere Tests erwarten das Original
+                    if not back["replaced"]:
+                        self.ml.clear_marker()
+                # das Original ist in Moodle wieder genau da: Größe, Zeiten (nicht aus dem eigenen Stand gelesen)
+                self.assertEqual({k: back[k] for k in ("size", "timecreated", "timemodified", "replaced")},
+                                 {k: before[k] for k in ("size", "timecreated", "timemodified", "replaced")})
+                self.assertIsNone(self.ml.read_marker())
+                r3 = files.sync_course(client, self.course["id"], cdir, **kw)
+        finally:
+            client.close()
+            site.close()
+        # zweiter Lauf: genau diese Datei geändert, alte Fassung gesichert, neue mit dem Datum aus Moodle
+        self.assertEqual((r2["added"], r2["downloads"], r2["problems"]), ([], 1, []))
+        self.assertEqual([c["path"] for c in r2["changed"]], [self.REL])
+        self.assertEqual(Path(r2["changed"][0]["previous"]).read_bytes(), original)
+        self.assertTrue(Path(r2["changed"][0]["previous"]).is_relative_to(root / "versions" / "ads"))
+        self.assertEqual(mtime2, info["timemodified"])
+        # dritter Lauf (nach dem Zurückstellen): wieder geändert, die Datei ist wieder das Original mit altem Datum
+        self.assertEqual((r3["added"], r3["downloads"], r3["problems"]), ([], 1, []))
+        self.assertEqual([c["path"] for c in r3["changed"]], [self.REL])
+        self.assertEqual(Path(r3["changed"][0]["previous"]).read_bytes(), self.NEW)
+        self.assertEqual((cdir / self.REL).read_bytes(), original)
+        self.assertEqual(int((cdir / self.REL).stat().st_mtime), before["timemodified"])
+        self.assertEqual(list(cdir.rglob(".*")), [])
+        self.assertNotIn(client.token.token, err.getvalue())
+
+
+class LiveHealTest(unittest.TestCase):
+    """Ein früherer Lauf brach nach dem Ersetzen hart ab (nachgestellt: ersetzen und Markierung stehen lassen). Der
+    nächste lesende Live-Test heilt beim Holen der Sperre; danach ist alles wie im Manifest. Die Sperren laufen hier
+    über eigene Hilfs-Testfälle, damit dieser Test sie zwischendurch freigeben kann (flock gilt je geöffneter Datei,
+    auch im selben Prozess)."""
+
+    def test_heilung_nach_hartem_abbruch(self) -> None:
+        manifest = json.loads((tests.DEV_DIR / "testdata" / "manifest.json").read_text())
+        f = next(f for c in manifest["courses"] if c["key"] == "ads" for f in c["files"]
+                 if f["path"] == LiveChangeTest.REL)
+        ml = tests.moodlelock()
+
+        def php(action: str, content: Optional[bytes] = None) -> dict[str, Any]:
+            import base64
+            b64 = base64.b64encode(content).decode() if content is not None else None
+            return ml.replace_file(action, f["cmid"], f["filepath"], f["filename"], b64, env=tests.docker_env())
+
+        writer = unittest.TestCase()
+        tests.moodle_url(writer, exclusive=True)  # Abbruch des „früheren Laufs“ nachstellen
+        try:
+            ml.write_marker({"cmid": f["cmid"], "filepath": f["filepath"], "filename": f["filename"]})
+            php("replace", b"Rest eines abgebrochenen Laufs")
+        finally:
+            writer.doCleanups()  # Sperre frei, Markierung und Ersetzung bleiben (wie nach SIGKILL)
+        try:
+            reader = unittest.TestCase()
+            tests.lock_test_moodle(reader)  # wie jeder lesende Live-Test: kurz allein → geheilt
+            try:
+                self.assertIsNone(ml.read_marker())
+                status = php("status")
+                self.assertEqual((status["size"], status["replaced"]), (f["size"], False))
+            finally:
+                reader.doCleanups()
+        finally:  # falls die Heilung scheitert, Test-Moodle trotzdem zurückstellen
+            if ml.read_marker() is not None:
+                with ml.Lock(exclusive=True):
+                    ml.heal(env=tests.docker_env())
+
+
 if __name__ == "__main__":
     unittest.main()

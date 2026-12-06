@@ -38,7 +38,7 @@ from typing import Any, Optional
 
 REAL_HOME = Path.home()
 REAL_DATA = REAL_HOME / "Library" / "Application Support" / "Studi-Helfer"
-DEV_DIR = REAL_HOME / "ordo-moodle-dev"  # Test-Moodle-Klon und Manifest (außerhalb des Repos)
+DEV_DIR = Path(os.environ.get("ORDO_MOODLE_DEV") or REAL_HOME / "ordo-moodle-dev")  # Test-Moodle, Manifest (außerhalb des Repos)
 ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 if any(m == "studi_sync" or m.startswith("studi_sync.") for m in sys.modules):
@@ -217,8 +217,52 @@ if not str(common.DATA_DIR.resolve()).startswith(str(TEST_ROOT.resolve())) or co
 
 # ------------------------------------------------------------------ Test-Moodle
 
-def moodle_url(testcase: Any) -> str:
-    """Adresse des Test-Moodles für einen Test. Nicht gesetzt → übersprungen; gesetzt, aber nicht erreichbar → Fehler."""
+MOODLE_LOCK_WAIT = 60  # kürzer als das Zeitlimit des ganzen Laufs (300 s), auch bei mehreren Live-Tests
+_ML: Any = None
+
+
+def moodlelock() -> Any:
+    """dev/moodle/moodlelock.py: Sperre und Markierung des Test-Moodles (gemeinsam mit den Dev-Skripten)."""
+    global _ML
+    if _ML is None:
+        import importlib.util
+
+        path = Path(__file__).resolve().parents[1] / "dev" / "moodle" / "moodlelock.py"
+        spec = importlib.util.spec_from_file_location("moodlelock", path)
+        assert spec and spec.loader
+        _ML = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_ML)
+    return _ML
+
+
+def docker_env() -> dict[str, str]:
+    """Umgebung für moodle.sh aus Tests: Schutz des Gerüsts, aber die Docker-Konfiguration aus dem echten Zuhause."""
+    return subprocess_env() | {"DOCKER_CONFIG": str(REAL_HOME / ".docker")}
+
+
+def lock_test_moodle(testcase: Any, exclusive: bool = False) -> None:
+    """Sperre über Prozesse (moodlelock.Lock): Tests, die das Test-Moodle lesen, teilen sie; Tests, die es kurz
+    verändern, halten sie allein. Liegt danach eine Markierung (ein Schreiber ist hart abgebrochen), wird zuerst
+    geheilt (Sperre kurz allein, `restore_all`). Freigabe nach dem Test (addCleanup)."""
+    ml = moodlelock()
+    lock = ml.Lock(exclusive=exclusive, wait=MOODLE_LOCK_WAIT)
+    try:
+        lock.acquire()
+    except TimeoutError as e:
+        testcase.fail(str(e))
+    testcase.addCleanup(lock.release)
+    if ml.read_marker() is not None:
+        try:
+            lock.set_mode(True)
+            ml.heal(env=docker_env())
+            lock.set_mode(exclusive)
+        except (TimeoutError, RuntimeError) as e:
+            testcase.fail(f"Test-Moodle nach abgebrochenem Lauf nicht geheilt: {e}")
+
+
+def moodle_url(testcase: Any, exclusive: bool = False) -> str:
+    """Adresse des Test-Moodles für einen Test. Nicht gesetzt → übersprungen; gesetzt, aber nicht erreichbar → Fehler.
+    Nimmt die Sperre `lock_test_moodle` (geteilt; `exclusive=True` für Tests, die das Test-Moodle verändern)."""
     url = os.environ.get("MOODLE_TEST_URL", "").rstrip("/")
     if not url:
         testcase.skipTest("MOODLE_TEST_URL nicht gesetzt")
@@ -230,6 +274,7 @@ def moodle_url(testcase: Any) -> str:
         socket.create_connection((parsed.hostname, port), timeout=3).close()
     except OSError as e:
         testcase.fail(f"Test-Moodle {url} nicht erreichbar ({e}); bash services/ilias-sync/dev/moodle/moodle.sh up")
+    lock_test_moodle(testcase, exclusive)
     return url
 
 

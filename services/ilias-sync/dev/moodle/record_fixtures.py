@@ -99,7 +99,35 @@ def setting(name: str, value: str) -> None:
     moodle_sh("php", str(HERE / "php" / "setting.php"), f"ORDO_SETTING={name}", f"ORDO_VALUE={value}")
 
 
+def _moodlelock():  # type: ignore[no-untyped-def]
+    """dev/moodle/moodlelock.py (Sperre und Markierung des Test-Moodles); Skripte laufen mit -I, daher per Pfad."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("moodlelock", Path(__file__).resolve().parent / "moodlelock.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def record(manifest_path: Path, out: Path, scenarios: bool = True) -> list[str]:
+    """Nimmt unter der Sperre des Test-Moodles auf (geteilt; für die Fehlerfälle allein, ergänzt R16)."""
+    ml = _moodlelock()
+    lock = ml.Lock(exclusive=False, wait=120)
+    try:
+        lock.acquire()
+    except TimeoutError as e:
+        raise SystemExit(str(e)) from None
+    try:
+        if ml.read_marker() is not None:
+            raise SystemExit(f"Test-Moodle ist nach einem abgebrochenen Test noch verändert ({ml.marker_path()}), "
+                             "nichts aufgenommen (Live-Test laufen lassen oder replace_file.php ORDO_ACTION=restore_all)")
+        return _record(manifest_path, out, scenarios, lock)
+    finally:
+        lock.release()
+
+
+def _record(manifest_path: Path, out: Path, scenarios: bool, lock: Any) -> list[str]:
     manifest = json.loads(manifest_path.read_text())
     base = manifest["wwwroot"].rstrip("/")
     if urllib.parse.urlparse(base).hostname not in ("localhost", "127.0.0.1"):
@@ -222,6 +250,14 @@ def record(manifest_path: Path, out: Path, scenarios: bool = True) -> list[str]:
             off()
 
     if scenarios:
+        # Die Fehlerfälle verändern das Test-Moodle: Sperre allein halten wie Tests mit moodle_url(exclusive=True),
+        # damit parallel laufende Testläufe keinen umgeschalteten Zwischenstand sehen (ergänzt R16). Nie als Kind
+        # eines Tests mit geteilter Sperre aufrufen (würde 120 s warten und abbrechen).
+        try:
+            lock.set_mode(True)
+        except TimeoutError as e:
+            raise SystemExit(f"{e}; Fehlerfälle nicht aufgenommen") from None
+
         # SIGTERM (z. B. Zeitlimit eines Tests) wie Strg-C behandeln, damit die finally-Blöcke zurückstellen
         def on_term(*_: Any) -> None:
             raise KeyboardInterrupt()
