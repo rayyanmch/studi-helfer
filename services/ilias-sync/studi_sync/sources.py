@@ -78,22 +78,20 @@ def courses_of(cfg: Any, source: str, env: Mapping[str, str], selected_only: boo
     return [c for c in courses if course_source(c) == source and (not selected_only or c.get("selected") is True)]
 
 
-def replace_courses(existing: Any, incoming: Any, source: str) -> list[Any]:
-    """Neue Kursliste, wenn die Einrichtung einer Quelle gespeichert wird: Die Kurse der anderen Quelle bleiben, die
-    der gespeicherten Quelle kommen aus `incoming` (der schon fertigen Liste aus saveSetup, mit `folder`); ungültige
-    Einträge fallen weg. Ergebnis erst ILIAS, dann Moodle. Nur ILIAS (heute): Ergebnis = `incoming`, denn saveSetup
-    schreibt nur gültige ILIAS-Einträge. Ordner der anderen Quelle vorher mit `folders_in_use` meiden."""
+def kept_on_save(existing: Any, source: str) -> list[Any]:
+    """Einträge, die stehen bleiben, wenn die Einrichtung von `source` gespeichert wird (saveSetup) oder deren Konto
+    wechselt (login): beim Speichern von ILIAS die gültigen Moodle-Kurse, beim Speichern von Moodle jeder Eintrag, der
+    sich nicht als Moodle-Kurs ausgibt (`claims_moodle`). ILIAS bleibt dabei so locker wie in `ilias_pferd_courses`:
+    Kein ILIAS-Kurs fällt durch die strengere Id-Regel von `course_source` still weg. Die neuen Kurse der Quelle stellt
+    saveSetup davor (ILIAS) bzw. dahinter (Moodle), ILIAS steht also immer vorn. Nur ILIAS (heute): leer, saveSetup
+    schreibt also genau seine Liste. Ordner der anderen Quelle vorher mit `folders_in_use` meiden."""
     if source not in SOURCES:
         raise ValueError(f"unbekannte Quelle: {source}")
-    lists: dict[str, list[Any]] = {s: [] for s in SOURCES}
-    for c in existing if isinstance(existing, list) else []:
-        s = course_source(c)
-        if s is not None and s != source:
-            lists[s].append(c)
-    for c in incoming if isinstance(incoming, list) else []:
-        if course_source(c) == source:
-            lists[source].append(c)
-    return [c for s in SOURCES for c in lists[s]]
+    if not isinstance(existing, list):
+        return []
+    if source == ILIAS:
+        return [c for c in existing if course_source(c) == MOODLE]
+    return [c for c in existing if isinstance(c, Mapping) and not claims_moodle(c)]
 
 
 def folder_key(name: str) -> str:
@@ -104,11 +102,35 @@ def folder_key(name: str) -> str:
 
 
 def folders_in_use(existing: Any, except_source: str) -> list[str]:
-    """Ordner (Vergleichsform, sortiert) der gültigen Kurse aller anderen Quellen: saveSetup einer Quelle legt sie
-    in seine Menge `used`, damit ILIAS- und Moodle-Kurs nie in denselben Ordner laden."""
-    keys = {folder_key(c["folder"]) for c in existing if course_source(c) not in (None, except_source)
-            and isinstance(c.get("folder"), str) and c["folder"]} if isinstance(existing, list) else set()
+    """Ordner (Vergleichsform, sortiert) der Einträge, die beim Speichern von `except_source` stehen bleiben
+    (`kept_on_save`): beim Speichern von ILIAS die der gültigen Moodle-Kurse, beim Speichern von Moodle die aller
+    übrigen Einträge, auch lockerer ILIAS-Einträge, die der Abruf weiter holt (Prüfer R28). saveSetup legt keinen
+    Ordner auf, in oder über einen davon (`folder_clash`)."""
+    keys = {folder_key(c["folder"]) for c in kept_on_save(existing, except_source)
+            if isinstance(c.get("folder"), str) and c["folder"]}
     return sorted(keys)
+
+
+def clean_title(value: str) -> str:
+    """Kurstitel vom Server für Ordner und Anzeige: Steuerzeichen (Cc) werden Leerzeichen, Formatzeichen (Cf, z. B.
+    Richtungswechsel U+202E) fallen weg, mehrere Leerzeichen werden eins, Rand ohne Leerzeichen. Ein Null-Byte im
+    Ordnernamen ließe sonst jeden Abruf des Kurses scheitern (Prüfer R28)."""
+    out = []
+    for ch in value:
+        cat = unicodedata.category(ch)
+        if cat == "Cc":
+            out.append(" ")
+        elif cat != "Cf":
+            out.append(ch)
+    return re.sub(" {2,}", " ", "".join(out)).strip(" ")
+
+
+def folder_clash(name: str, keys: Any) -> bool:
+    """Liegt der Ordner `name` (relativ zum Uni-Ordner, Teile mit „/“) auf, in oder über einem der Ordner `keys`
+    (Vergleichsform aus `folders_in_use`)? Dann lüden zwei Kurse in denselben Baum, und die Dateiliste des äußeren
+    Kurses enthielte die Dateien des inneren."""
+    key = folder_key(name)
+    return any(key == k or key.startswith(k + "/") or k.startswith(key + "/") for k in keys)
 
 
 def claims_moodle(course: Any) -> bool:

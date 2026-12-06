@@ -12,7 +12,8 @@ const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeImage, sh
 const fs = require("node:fs");
 const path = require("node:path");
 const backend = require("./lib/backend");
-const { buildModules } = require("./lib/modules");
+const setupLib = require("./lib/setup");
+const sources = require("./lib/sources");
 const { startBundledUi } = require("./lib/ui-server");
 const updater = require("./lib/updater");
 const google = require("./lib/google");
@@ -210,8 +211,8 @@ async function login(username, password) {
   if (res.type !== "result") return { ok: false, code: res.code, message: res.message };
   const cfg = backend.loadConfig();
   if (cfg.username && cfg.username !== res.username) {
-    // Anderes Konto: alte Kursauswahl passt nicht mehr.
-    cfg.courses = [];
+    // Anderes Konto: alte ILIAS-Kursauswahl passt nicht mehr (Moodle-Kurse bleiben, siehe sources.keptOnSave).
+    cfg.courses = sources.keptOnSave(cfg.courses, sources.ILIAS);
   }
   cfg.username = res.username;
   backend.saveConfig(cfg);
@@ -231,88 +232,17 @@ async function logout() {
 async function listCourses() {
   const res = await backend.runHelper(packaged(), ["courses"], { timeoutMs: 90_000 });
   if (res.type !== "result") return { ok: false, code: res.code, message: res.message };
-  const cfg = backend.loadConfig();
-  const saved = new Map(cfg.courses.map((c) => [c.id, c]));
-  const firstSetup = cfg.courses.length === 0;
-  const courses = res.courses.map((c) => {
-    const s = saved.get(c.id);
-    return {
-      id: c.id,
-      kind: c.kind,
-      refId: c.refId,
-      title: c.title,
-      semester: c.semester,
-      parent: c.parent ?? null,
-      suggested: c.suggested,
-      selected: s ? Boolean(s.selected) : firstSetup && c.suggested,
-      videos: s ? Boolean(s.videos) : false,
-    };
-  });
-  // Module für die Einrichtung: Kurs + Übung + Übungsgruppe als eine Kachel.
-  const { modules } = buildModules(courses, cfg.modules || {});
-  const byId = new Map(courses.map((c) => [c.id, c]));
-  const out = modules.map((m) => {
-    const parts = m.parts.map((p) => byId.get(p.courseId));
-    const groupsOnly = parts.every((p) => p.kind === "grp");
-    return {
-      id: m.id,
-      name: m.name,
-      fullName: m.fullName,
-      semester: m.semester,
-      parts: m.parts.map((p) => ({ courseId: p.courseId, label: p.label })),
-      // Vorschlag: aktuelles Semester und mindestens ein richtiger Kurs (Gruppen wie „Altklausuren“ nur auf Wunsch)
-      suggested: m.semester === "current" && !groupsOnly && parts.some((p) => p.suggested || p.kind === "crs"),
-      selected: parts.some((p) => p.selected),
-      videos: parts.some((p) => p.videos),
-    };
-  });
-  return { ok: true, courses, modules: out };
+  return setupLib.coursesPayload(res.courses);
 }
 
 /**
- * Speichert Zielordner und Kursauswahl. Ordnernamen werden einmal vergeben und bleiben dann stabil.
- * @param {{targetDir?: string, courses: {id: string, kind: string, refId: string, title: string, selected: boolean, videos?: boolean}[]}} setup
+ * Speichert Zielordner und Kursauswahl (desktop/lib/setup.js). Ordnernamen werden einmal vergeben und bleiben dann stabil.
+ * @param {{targetDir?: string, source?: string, courses: {id: string, kind: string, refId: string, title: string, selected: boolean, videos?: boolean}[]}} setup
  */
 async function saveSetup(setup) {
-  const cfg = backend.loadConfig();
-  if (!setup || !Array.isArray(setup.courses)) {
-    return { ok: false, code: "invalid", message: "Invalid setup." };
-  }
-  const targetDir = setup.targetDir || cfg.targetDir || backend.DEFAULT_TARGET;
-  if (!path.isAbsolute(targetDir)) {
-    return { ok: false, code: "invalid", message: "The destination folder must be an absolute path." };
-  }
-  const saved = new Map(cfg.courses.map((c) => [c.id, c]));
-  const used = new Set();
-  const courses = [];
-  for (const c of setup.courses) {
-    if (!/^(crs|grp)-\d+$/.test(c.id) || String(c.refId) !== c.id.split("-")[1]) continue;
-    let folder = saved.get(c.id)?.folder || backend.folderName(String(c.title));
-    if (used.has(folder.toLowerCase())) folder = `${folder} (${c.refId})`;
-    used.add(folder.toLowerCase());
-    courses.push({
-      id: c.id,
-      kind: c.kind === "grp" ? "grp" : "crs",
-      refId: String(c.refId),
-      title: String(c.title),
-      folder,
-      semester: ["current", "past", "unknown"].includes(c.semester) ? c.semester : undefined,
-      parent: typeof c.parent === "string" && /^crs-\d+$/.test(c.parent) ? c.parent : null,
-      selected: Boolean(c.selected),
-      videos: Boolean(c.videos),
-    });
-  }
-  cfg.targetDir = targetDir;
-  cfg.courses = courses;
-  const firstSchedule = !fs.existsSync(path.join(backend.DATA_DIR, "schedule-set"));
-  if (firstSchedule) {
-    cfg.schedule = { enabled: true, time: "07:00" };
-    fs.writeFileSync(path.join(backend.DATA_DIR, "schedule-set"), "");
-  }
-  backend.saveConfig(cfg);
-  // Ordner an die Module anpassen („~/Uni/Mathe I/Exercises“), bestehende werden verschoben.
-  backend.applyLayout();
-  if (firstSchedule) await backend.applySchedule(packaged(), cfg.schedule);
+  const res = setupLib.saveSetup(setup);
+  if (!res.ok) return res;
+  if (res.firstSchedule) await backend.applySchedule(packaged(), res.schedule);
   return { ok: true };
 }
 

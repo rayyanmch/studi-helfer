@@ -616,6 +616,22 @@ def scenarios(cfg: dict[str, Any], files_payload: list[dict[str, Any]]) -> dict[
             "steps": [["saveSetup", [{"courses": setup_courses}]], ["getFiles", []], ["getDeadlines", []],
                       ["saveSetup", [None]], ["saveSetup", [{"courses": "x"}]], ["saveSetup", [{"targetDir": "relativ/Uni", "courses": []}]]],
         },
+        "einrichten-moodle": {
+            # Weiche Teil 2c (R28): ILIAS speichern lässt Moodle stehen, Moodle speichern lässt ILIAS stehen
+            "prep": {"config+": {"moodle": MOODLE_ACCOUNT, "courses": cfg["courses"] + MOODLE_SAVED}},
+            "steps": [["saveSetup", [{"courses": setup_courses}]], ["getFiles", []],
+                      ["saveSetup", [{"source": "moodle", "courses": moodle_setup(cfg)}]], ["getFiles", []],
+                      ["saveSetup", [{"source": "Moodle", "courses": []}]], ["saveSetup", [{"source": "moodle", "courses": "x"}]]],
+        },
+        "einrichten-moodle-aus": {
+            "prep": {"config+": {"courses": cfg["courses"] + MOODLE_SAVED}},
+            "steps": [["saveSetup", [{"source": "moodle", "courses": moodle_setup(cfg)}]], ["saveSetup", [{"courses": setup_courses[:4]}]],
+                      ["getFiles", []]],
+        },
+        "einrichten-moodle-ohne-konto": {
+            "prep": {"config+": {"moodle": {"enabled": True}}},
+            "steps": [["saveSetup", [{"source": "moodle", "courses": moodle_setup(cfg)}]]],
+        },
         "einrichten-erstmals": {
             "prep": {"-schedule-set": True},
             "steps": [["saveSetup", [{"targetDir": "<ROOT>/Uni2", "courses": setup_courses[:6]}]], ["getFiles", []]],
@@ -627,6 +643,28 @@ def scenarios(cfg: dict[str, Any], files_payload: list[dict[str, Any]]) -> dict[
                       ["getCalendars", []], ["getDeadlines", []], ["removeFirstCalendar", []], ["getCalendars", []], ["removeCalendar", ["gibt-es-nicht"]]],
         },
     }
+
+
+MOODLE_ACCOUNT = {"enabled": True, "url": "https://moodle.example.org", "username": "student1", "login": "password"}
+MOODLE_SAVED = [
+    {"id": "mdl-86", "source": "moodle", "kind": "crs", "refId": "86", "title": "Analysis", "folder": "Analysis",
+     "semester": "current", "parent": None, "selected": True},
+    {"id": "mdl-90", "source": "moodle", "kind": "crs", "refId": "90", "title": "Statistik", "folder": "Statistik",
+     "parent": None, "selected": False},
+]
+
+
+def moodle_setup(cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    """Moodle-Kursliste für saveSetup: gleichnamig zu ILIAS-Ordnern (Zusatz), gültig, ungültig, fremde Quelle."""
+    first = next(c for c in cfg["courses"] if c.get("folder"))
+    return [
+        {"id": "mdl-86", "refId": "86", "title": "Analysis neu", "selected": False, "semester": "past"},
+        {"id": "mdl-91", "refId": 91, "title": first["folder"], "selected": True, "semester": "current"},
+        {"id": "mdl-92", "refId": "92", "title": first["folder"].split("/")[0].upper(), "selected": 1},
+        {"id": "mdl-007", "refId": "007", "title": "Null vorn", "selected": True},
+        {"id": "mdl-93", "refId": "94", "title": "Falsche refId", "selected": True},
+        {"id": "crs-123", "refId": "123", "title": "ILIAS-Id", "selected": True},
+    ]
 
 
 def moodle_id(today: date, days: int, title: str) -> str:
@@ -726,6 +764,10 @@ def run_scenario(name: str, sc: dict[str, Any], base: Path, work: Path, urls: di
                 make_file(root / "Uni" / f[4:], content)
             elif f.startswith("-"):
                 (root / "data" / f[1:]).unlink(missing_ok=True)
+            elif f == "config+":  # Felder in config.json ergänzen (nach set_target, targetDir bleibt)
+                merged = read_json(root / "data" / "config.json", {})
+                merged.update(content)
+                write_json(root / "data" / "config.json", merged)
             else:
                 write_json(root / "data" / f, content)
         steps = subst(sc["steps"], {"<ROOT>": str(root), **urls})
@@ -830,6 +872,9 @@ def main() -> int:
         c2["courses"] = []
         write_json(first / "config.json", c2)
         check("einrichten/listCourses-erstmals", node("payload", first, str(raw_file)), py("payload", first, str(raw_file)))
+        c2["courses"] = MOODLE_SAVED  # nur Moodle-Kurse gespeichert: für ILIAS trotzdem die erste Einrichtung
+        write_json(first / "config.json", c2)
+        check("einrichten/listCourses-nur-moodle", node("payload", first, str(raw_file)), py("payload", first, str(raw_file)))
 
         # 5. Schreiben: je Szenario zwei Klone (Daten + Uni)
         if uni.exists():

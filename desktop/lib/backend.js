@@ -13,6 +13,7 @@ const { createAiDeadlines } = require("./ai-deadlines");
 const { buildModules, categoryOf, unitNumber, matchModule, CATEGORY_ORDER, CATEGORY_LABEL } = require("./modules");
 const { buildSchedule, overlaps } = require("./schedule");
 const { uniDates } = require("./uni-dates");
+const sourceRules = require("./sources");
 
 // STUDI_DATA_DIR nur für Tests (z. B. Ordner-Umzug in einem Temp-Ordner ausprobieren)
 const DATA_DIR = process.env.STUDI_DATA_DIR || path.join(os.homedir(), "Library", "Application Support", "Studi-Helfer");
@@ -339,12 +340,20 @@ function safeName(name) {
 /** Module der ausgewählten Kurse (für Übersicht, Fristen, Ordner). */
 function currentModules(cfg = loadConfig(), fileNamesByCourse = {}) {
   const selected = coursesWithParents(cfg).filter((c) => c.selected);
-  return buildModules(selected, cfg.modules || {}, fileNamesByCourse);
+  // Moodle-Kurse bilden eigene Module, nie mit gleichnamigen ILIAS-Kursen verschmolzen (wie das Ordner-Layout;
+  // sonst hätten dieselben Kurse in Anzeige und Layout verschiedene Modul-Ids, Prüfer R28)
+  const moodle = selected.filter((c) => sourceRules.claimsMoodle(c));
+  if (!moodle.length) return buildModules(selected, cfg.modules || {}, fileNamesByCourse);
+  const a = buildModules(selected.filter((c) => !sourceRules.claimsMoodle(c)), cfg.modules || {}, fileNamesByCourse);
+  const b = buildModules(moodle, cfg.modules || {}, fileNamesByCourse);
+  return { modules: [...a.modules, ...b.modules], moduleOfCourse: new Map([...a.moduleOfCourse, ...b.moduleOfCourse]) };
 }
 
 /** Gewünschter Ordner eines Kurses: „<Modul>/<Teil>“ bzw. „<Modul>“, wenn das Modul nur einen Teil hat. */
 function desiredFolders(cfg) {
-  const { modules } = currentModules(cfg);
+  // Moodle-Kurse bleiben außerhalb des Modul-Layouts (eigener Ordner aus saveSetup): ein gleichnamiger ILIAS-Kurs
+  // würde sonst mit ihnen zu einem Modul verschmelzen und beide lägen in „<Modul>/Lecture“.
+  const { modules } = currentModules({ ...cfg, courses: cfg.courses.filter((c) => !sourceRules.claimsMoodle(c)) });
   const out = new Map();
   for (const m of modules) {
     const base = safeName(m.name);
@@ -378,11 +387,13 @@ function applyLayout() {
   if (!cfg.targetDir || readState().running) return { ok: false, moved: [] };
   const root = path.resolve(cfg.targetDir);
   const want = desiredFolders(cfg);
+  const moodleFolders = sourceRules.foldersInUse(cfg.courses, sourceRules.ILIAS); // Ordner der Moodle-Kurse (Vergleichsform)
   const plan = [];
   let changed = false;
   for (const c of cfg.courses) {
     const target = want.get(c.id);
     if (!target || target === c.folder) continue;
+    if (sourceRules.folderClash(target, moodleFolders)) continue; // nie auf, in oder über einen Moodle-Ordner
     const from = c.folder ? path.join(root, c.folder) : null;
     if (!from || !fs.existsSync(from)) {
       c.folder = target; // noch nichts geladen: einfach den neuen Ordner verwenden

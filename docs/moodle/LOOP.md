@@ -66,7 +66,7 @@ Gefunden am 05.12. Jede davon bricht Moodle still, bis sie behoben ist:
 - `backend.js` (um Z. 589) baut für jeden Kurs eine ILIAS-Adresse (`iliasUrl`).
 - Mitteilungen sagen „from ILIAS“ und „Your ILIAS sign-in expired“. Fehlertexte in `common.py` nennen ILIAS.
 - `sync()` verlangt `cfg.username`. Der Schlüsselbund-Dienst ist fest `Studi-Helfer ILIAS`.
-- `mobile/parity/node_dump.js` baut `listCourses`/`saveSetup` aus `main.js` nach. Ändert sich `main.js`, muss diese Datei mit.
+- `mobile/parity/node_dump.js` baut `listCourses`/`saveSetup` aus `main.js` nach. Ändert sich `main.js`, muss diese Datei mit. (Seit R28 liegen beide in `desktop/lib/setup.js`, das `main.js` und `node_dump.js` gemeinsam nutzen; nachgebaut sind nur noch `addCalendar`/`removeCalendar`.)
 - (ergänzt R1) `wait_for_network()` in `sync.py` prüft nur `ILIAS_HOST:443`; ILIAS nicht erreichbar → Lauf `offline`, auch für Moodle.
 - (ergänzt R1) `_after_pferd()` setzt alle noch wartenden Kurse auf `error`, also auch Moodle-Kurse, wenn PFERD zuerst läuft.
 - (ergänzt R1) `on_term` wirft `Cancelled` außerhalb der Abruf-Schleife ungefangen: kein `runs.jsonl`-Eintrag, `state.json` bleibt `running: true`.

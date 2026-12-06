@@ -17,6 +17,8 @@ import shutil
 from typing import Any
 
 from ..common import AppError, log_detail
+from ..sources import (ILIAS, MOODLE, claims_moodle, clean_title, course_source, folder_clash, folder_key,
+                       folders_in_use, kept_on_save, moodle_account, moodle_switch)
 from .jscompat import (
     UNDEF,
     collation_key,
@@ -259,7 +261,15 @@ def current_modules(cfg: dict[str, Any] | None = None, file_names_by_course: dic
     """Module der ausgewählten Kurse (für Übersicht, Fristen, Ordner)."""
     cfg = cfg if cfg is not None else load_config()
     selected = [c for c in courses_with_parents(cfg) if js_truthy(c.get("selected"))]
-    return build_modules(selected, js_or(cfg.get("modules"), {}), file_names_by_course or {})
+    custom, names = js_or(cfg.get("modules"), {}), file_names_by_course or {}
+    # Moodle-Kurse bilden eigene Module, nie mit gleichnamigen ILIAS-Kursen verschmolzen (wie das Ordner-Layout;
+    # sonst hätten dieselben Kurse in Anzeige und Layout verschiedene Modul-Ids, Prüfer R28)
+    moodle = [c for c in selected if claims_moodle(c)]
+    if not moodle:
+        return build_modules(selected, custom, names)
+    a = build_modules([c for c in selected if not claims_moodle(c)], custom, names)
+    b = build_modules(moodle, custom, names)
+    return {"modules": a["modules"] + b["modules"], "moduleOfCourse": {**a["moduleOfCourse"], **b["moduleOfCourse"]}}
 
 
 def module_of_fn(module_of_course: dict[Any, Any]):
@@ -312,7 +322,10 @@ def credits_by_module(modules: list[dict[str, Any]]) -> dict[str, dict[str, Any]
 def desired_folders(cfg: dict[str, Any]) -> dict[Any, str]:
     """Gewünschter Ordner eines Kurses: „<Modul>/<Teil>“ bzw. „<Modul>“, wenn das Modul nur einen Teil hat."""
     out: dict[Any, str] = {}
-    for m in current_modules(cfg)["modules"]:
+    # Moodle-Kurse bleiben außerhalb des Modul-Layouts (eigener Ordner aus save_setup): ein gleichnamiger ILIAS-Kurs
+    # würde sonst mit ihnen zu einem Modul verschmelzen und beide lägen in „<Modul>/Lecture“.
+    without_moodle = {**cfg, "courses": [c for c in cfg["courses"] if not claims_moodle(c)]}
+    for m in current_modules(without_moodle)["modules"]:
         base = safe_name(m["name"])
         for p in m["parts"]:
             out[p["courseId"]] = f"{base}/{safe_name(p['label'])}" if len(m["parts"]) > 1 else base
@@ -340,12 +353,15 @@ def apply_layout() -> dict[str, Any]:
         return {"ok": False, "moved": []}
     root = _resolve(js_str(cfg["targetDir"]))
     want = desired_folders(cfg)
+    moodle_folders = folders_in_use(cfg["courses"], ILIAS)  # Ordner der Moodle-Kurse (Vergleichsform)
     plan: list[dict[str, Any]] = []
     changed = False
     for c in cfg["courses"]:
         target = want.get(c.get("id"))
         if not target or target == c.get("folder", UNDEF):
             continue
+        if folder_clash(target, moodle_folders):
+            continue  # nie auf, in oder über einen Moodle-Ordner; der Kurs behält seinen Ordner
         frm = _pjoin(root, c["folder"]) if js_truthy(c.get("folder")) else None
         if not frm or not _exists(frm):
             c["folder"] = target  # noch nichts geladen: einfach den neuen Ordner verwenden
@@ -679,7 +695,8 @@ def courses_payload(raw: list[dict[str, Any]]) -> dict[str, Any]:
     """Der Teil von listCourses() in main.js nach dem Helfer-Aufruf: Auswahl aus config.json, Module für die Einrichtung."""
     cfg = load_config()
     saved = {c.get("id"): c for c in cfg["courses"]}
-    first_setup = len(cfg["courses"]) == 0
+    # Erste Einrichtung = noch kein ILIAS-Kurs gespeichert (Moodle-Kurse zählen nicht, wie desktop/lib/setup.js)
+    first_setup = not any(course_source(c) != MOODLE for c in cfg["courses"])
     courses = []
     for c in raw:
         s = saved.get(c.get("id"))
@@ -732,42 +749,88 @@ _PARENT_ID = jsre(r"^crs-\d+$")
 
 
 def save_setup(setup: Any = UNDEF) -> dict[str, Any]:
-    """saveSetup() in main.js: Zielordner und Kursauswahl. Ordnernamen werden einmal vergeben und bleiben dann stabil."""
+    """saveSetup() in desktop/lib/setup.js: Zielordner und Kursauswahl einer Quelle (`source` fehlt/„ilias“ oder
+    „moodle“). Ordnernamen werden einmal vergeben und bleiben dann stabil; die Kurse der anderen Quelle bleiben."""
     cfg = load_config()
     if not isinstance(setup, dict) or not isinstance(setup.get("courses"), list):
         return {"ok": False, "code": "invalid", "message": "Invalid setup."}
+    source = ILIAS if setup.get("source") is None else setup.get("source")
+    if source not in (ILIAS, MOODLE):
+        return {"ok": False, "code": "invalid", "message": "Invalid setup."}
+    if source == MOODLE and not moodle_switch(cfg, os.environ):
+        return {"ok": False, "code": "invalid", "message": "Moodle is turned off."}
+    if source == MOODLE and moodle_account(cfg) is None:
+        return {"ok": False, "code": "not_logged_in", "message": "You are not signed in to Moodle."}
     target_dir = js_or(setup.get("targetDir"), js_or(cfg.get("targetDir"), str(DEFAULT_TARGET)))
     if not isinstance(target_dir, str):
         raise TypeError("targetDir must be a string")  # path.isAbsolute wirft in Node genauso
     if not target_dir.startswith("/"):
         return {"ok": False, "code": "invalid", "message": "The destination folder must be an absolute path."}
-    saved = {c.get("id"): c for c in cfg["courses"]}
+    # Gespeicherte Ordner: ILIAS wie bisher aus allen Einträgen, Moodle nur aus gültigen Moodle-Kursen.
+    own = cfg["courses"] if source == ILIAS else [c for c in cfg["courses"] if course_source(c) == MOODLE]
+    saved = {c.get("id"): c for c in own}
+    # Ordner, die stehen bleiben (andere Quelle, auch lockere ILIAS-Einträge): nichts darauf, darin oder darüber.
+    other = folders_in_use(cfg["courses"], source)
+    # Untereinander vergleicht ILIAS wie bisher ohne Groß/klein, Moodle in Vergleichsform (wie APFS).
+    own_key = (lambda f: f.lower()) if source == ILIAS else folder_key
     used: set[str] = set()
+
+    def taken(f: str) -> bool:
+        return own_key(f) in used or folder_clash(f, other)
+
     courses = []
     for c in setup["courses"]:
         cid = c.get("id") if isinstance(c, dict) else None
-        if not isinstance(cid, str) or not _COURSE_ID.search(cid) or js_str(c.get("refId", UNDEF)) != cid.split("-")[1]:
+        ref = js_str(c.get("refId", UNDEF)) if isinstance(c, dict) else ""
+        if source == ILIAS:
+            if not isinstance(cid, str) or not _COURSE_ID.search(cid) or ref != cid.split("-")[1]:
+                continue
+        elif course_source({"id": cid, "refId": ref}) != MOODLE:
             continue
+        title = js_str(c.get("title", UNDEF)) if source == ILIAS else clean_title(js_str(c.get("title", UNDEF)))
+        # Ein gespeicherter Ordner bleibt, solange er keinen bleibenden Ordner berührt; sonst neu aus dem Titel (ohne
+        # „/“), damit der Zusatz sicher aus einem fremden Baum herausführt (sonst endlose Schleife, Prüfer R28).
         prev = saved.get(cid)
-        folder = prev.get("folder") if isinstance(prev, dict) and js_truthy(prev.get("folder")) else folder_name(js_str(c.get("title", UNDEF)))
-        if folder.lower() in used:
-            folder = f"{folder} ({js_str(c.get('refId', UNDEF))})"
-        used.add(folder.lower())
+        prev_folder = prev.get("folder") if isinstance(prev, dict) and js_truthy(prev.get("folder")) else None
+        base = prev_folder if prev_folder and not folder_clash(prev_folder, other) else folder_name(title)
+        folder = base
+        if taken(folder):
+            folder = f"{base} ({ref})"
+        n = 2
+        while taken(folder):
+            folder = f"{base} ({ref}, {n})"
+            n += 1
+        used.add(own_key(folder))
         sem = c.get("semester", UNDEF)
-        parent = c.get("parent")
-        courses.append(drop_undef({
-            "id": cid,
-            "kind": "grp" if c.get("kind") == "grp" else "crs",
-            "refId": js_str(c.get("refId", UNDEF)),
-            "title": js_str(c.get("title", UNDEF)),
-            "folder": folder,
-            "semester": sem if sem in ("current", "past", "unknown") else UNDEF,
-            "parent": parent if isinstance(parent, str) and _PARENT_ID.search(parent) else None,
-            "selected": js_truthy(c.get("selected")),
-            "videos": js_truthy(c.get("videos")),
-        }))
+        semester = sem if sem in ("current", "past", "unknown") else UNDEF
+        if source == ILIAS:
+            parent = c.get("parent")
+            courses.append(drop_undef({
+                "id": cid,
+                "kind": "grp" if c.get("kind") == "grp" else "crs",
+                "refId": ref,
+                "title": title,
+                "folder": folder,
+                "semester": semester,
+                "parent": parent if isinstance(parent, str) and _PARENT_ID.search(parent) else None,
+                "selected": js_truthy(c.get("selected")),
+                "videos": js_truthy(c.get("videos")),
+            }))
+        else:
+            courses.append(drop_undef({
+                "id": cid,
+                "source": MOODLE,
+                "kind": "crs",
+                "refId": ref,
+                "title": title,
+                "folder": folder,
+                "semester": semester,
+                "parent": None,
+                "selected": js_truthy(c.get("selected")),
+            }))
     cfg["targetDir"] = target_dir
-    cfg["courses"] = courses
+    kept = kept_on_save(cfg["courses"], source)
+    cfg["courses"] = courses + kept if source == ILIAS else kept + courses
     first_schedule = not SCHEDULE_SET.exists()
     if first_schedule:
         cfg["schedule"] = {"enabled": True, "time": "07:00"}

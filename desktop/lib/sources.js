@@ -56,18 +56,21 @@ function coursesOf(cfg, source, env = process.env, selectedOnly = true) {
   return courses.filter((c) => courseSource(c) === source && (!selectedOnly || c.selected === true));
 }
 
-/** Neue Kursliste beim Speichern einer Quelle: die andere Quelle bleibt, ungültige Einträge fallen weg, erst ILIAS. */
-function replaceCourses(existing, incoming, source) {
+/** Gibt sich der Eintrag als Moodle-Kurs aus (Id „mdl-…“ oder source „moodle“), egal ob gültig? */
+function claimsMoodle(course) {
+  return isObject(course) && ((typeof course.id === "string" && course.id.startsWith("mdl-")) || course.source === MOODLE);
+}
+
+/**
+ * Einträge, die beim Speichern der Einrichtung von source (saveSetup) oder beim Kontowechsel (login) stehen bleiben:
+ * beim Speichern von ILIAS die gültigen Moodle-Kurse, beim Speichern von Moodle jeder Eintrag, der sich nicht als
+ * Moodle-Kurs ausgibt (ILIAS so locker wie ilias_pferd_courses in sources.py). Nur ILIAS (heute): leer.
+ */
+function keptOnSave(existing, source) {
   if (!SOURCES.includes(source)) throw new Error(`unbekannte Quelle: ${source}`);
-  const lists = { [ILIAS]: [], [MOODLE]: [] };
-  for (const c of Array.isArray(existing) ? existing : []) {
-    const s = courseSource(c);
-    if (s !== null && s !== source) lists[s].push(c);
-  }
-  for (const c of Array.isArray(incoming) ? incoming : []) {
-    if (courseSource(c) === source) lists[source].push(c);
-  }
-  return SOURCES.flatMap((s) => lists[s]);
+  if (!Array.isArray(existing)) return [];
+  if (source === ILIAS) return existing.filter((c) => courseSource(c) === MOODLE);
+  return existing.filter((c) => isObject(c) && !claimsMoodle(c));
 }
 
 /** Vergleichsform eines Ordnernamens: APFS unterscheidet weder Groß/klein (auch ß/SS, ς/σ, ſ/s) noch NFC/NFD. */
@@ -82,15 +85,31 @@ function byCodePoint(a, b) {
   return x.length - y.length;
 }
 
-/** Ordner (Vergleichsform, sortiert) der gültigen Kurse aller anderen Quellen: für die Menge used in saveSetup. */
+/**
+ * Ordner (Vergleichsform, sortiert) der Einträge, die beim Speichern von exceptSource stehen bleiben (keptOnSave):
+ * beim Speichern von ILIAS die der gültigen Moodle-Kurse, beim Speichern von Moodle die aller übrigen Einträge.
+ */
 function foldersInUse(existing, exceptSource) {
-  if (!Array.isArray(existing)) return [];
   const keys = new Set();
-  for (const c of existing) {
-    const s = courseSource(c);
-    if (s !== null && s !== exceptSource && typeof c.folder === "string" && c.folder !== "") keys.add(folderKey(c.folder));
+  for (const c of keptOnSave(existing, exceptSource)) {
+    if (typeof c.folder === "string" && c.folder !== "") keys.add(folderKey(c.folder));
   }
   return [...keys].sort(byCodePoint);
+}
+
+/** Kurstitel vom Server: Steuerzeichen (Cc) → Leerzeichen, Formatzeichen (Cf) weg, Leerzeichen zusammenfassen. */
+function cleanTitle(value) {
+  return value
+    .replace(/\p{Cc}/gu, " ")
+    .replace(/\p{Cf}/gu, "")
+    .replace(/ {2,}/g, " ")
+    .replace(/^ +| +$/g, "");
+}
+
+/** Liegt der Ordner name auf, in oder über einem der Ordner keys (Vergleichsform aus foldersInUse)? */
+function folderClash(name, keys) {
+  const key = folderKey(name);
+  return keys.some((k) => key === k || key.startsWith(`${k}/`) || k.startsWith(`${key}/`));
 }
 
 function textOk(value) {
@@ -123,6 +142,6 @@ function iliasAccount(cfg) {
 }
 
 module.exports = {
-  ILIAS, MOODLE, SOURCES, SWITCH_ENV, moodleSwitch, courseSource, coursesOf, replaceCourses, folderKey, foldersInUse,
-  moodleUrlOk, moodleAccount, iliasAccount,
+  ILIAS, MOODLE, SOURCES, SWITCH_ENV, moodleSwitch, courseSource, coursesOf, claimsMoodle, keptOnSave, folderKey,
+  foldersInUse, folderClash, cleanTitle, moodleUrlOk, moodleAccount, iliasAccount,
 };

@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 import subprocess
+import unicodedata
 import unittest
 from pathlib import Path
 from typing import Any
@@ -115,29 +116,56 @@ class RulesTest(unittest.TestCase):
             sources.courses_of(cfg, "stud.ip", {})
 
     def test_speichern_laesst_die_andere_quelle_stehen(self) -> None:
-        old = [MOODLE_A, ILIAS_A, {"id": "kaputt"}, MOODLE_B]
-        self.assertEqual(sources.replace_courses(old, [ILIAS_B], "ilias"), [ILIAS_B, MOODLE_A, MOODLE_B])
-        self.assertEqual(sources.replace_courses(old, [MOODLE_B], "moodle"), [ILIAS_A, MOODLE_B])
-        # fremde Quelle in incoming wird nicht übernommen (die Einrichtung einer Quelle speichert nur ihre Kurse)
-        self.assertEqual(sources.replace_courses([], [ILIAS_A, MOODLE_A], "ilias"), [ILIAS_A])
-        # heute (nur ILIAS): Ergebnis = die gültigen ILIAS-Einträge aus incoming, wie saveSetup es schreibt
-        self.assertEqual(sources.replace_courses([ILIAS_A], [ILIAS_B, {"id": "x"}], "ilias"), [ILIAS_B])
-        self.assertEqual(sources.replace_courses(None, None, "moodle"), [])
+        old = [MOODLE_A, ILIAS_A, {"id": "kaputt"}, MOODLE_B, "x", None, {"id": "mdl-007", "refId": "007"}]
+        # ILIAS speichern: die gültigen Moodle-Kurse bleiben (saveSetup stellt die neuen ILIAS-Kurse davor)
+        self.assertEqual(sources.kept_on_save(old, "ilias"), [MOODLE_A, MOODLE_B])
+        # Moodle speichern: alles, was sich nicht als Moodle-Kurs ausgibt, bleibt – ILIAS so locker wie im Abruf
+        self.assertEqual(sources.kept_on_save(old, "moodle"), [ILIAS_A, {"id": "kaputt"}])
+        lenient = {"id": "crs-007", "refId": "007", "selected": True}  # für course_source ungültig, PFERD nimmt ihn
+        self.assertEqual(sources.kept_on_save([lenient, {**ILIAS_A, "source": "moodle"}], "moodle"), [lenient])
+        # heute (nur ILIAS): nichts bleibt, saveSetup schreibt genau seine Liste
+        self.assertEqual(sources.kept_on_save([ILIAS_A, ILIAS_B, {"id": "x"}], "ilias"), [])
+        self.assertEqual(sources.kept_on_save(None, "moodle"), [])
+        self.assertEqual(sources.kept_on_save({"courses": [ILIAS_A]}, "ilias"), [])
         with self.assertRaises(ValueError):
-            sources.replace_courses([], [], "stud.ip")
+            sources.kept_on_save([], "stud.ip")
+        for course, claims in ((MOODLE_A, True), ({"id": "mdl-x"}, True), ({"id": "crs-1", "source": "moodle"}, True),
+                               (ILIAS_A, False), ({"id": "MDL-1"}, False), ({"source": "Moodle"}, False), ("mdl-1", False),
+                               (None, False), ([], False)):
+            with self.subTest(course=course):
+                self.assertIs(sources.claims_moodle(course), claims)
 
     def test_ordner_ueber_quellen(self) -> None:
         """Ordner der anderen Quelle (Vergleichsform wie APFS: ohne Groß/klein, NFC = NFD) meidet saveSetup."""
         nfd = {**MOODLE_B, "folder": "Übung"}  # „Übung“ zerlegt
         courses = [ILIAS_A, MOODLE_A, nfd, {"id": "kaputt", "folder": "X"}, {**ILIAS_B, "folder": ""}]
         self.assertEqual(sources.folders_in_use(courses, "ilias"), ["analysis", "übung"])
-        self.assertEqual(sources.folders_in_use(courses, "moodle"), ["kurs a"])
+        # beim Speichern von Moodle zählen alle bleibenden Einträge, auch lockere/kaputte (Prüfer R28)
+        self.assertEqual(sources.folders_in_use(courses, "moodle"), ["kurs a", "x"])
+        lenient = {"id": "crs-007", "refId": "007", "folder": "Mathe I/Lecture", "selected": True}
+        self.assertEqual(sources.folders_in_use([lenient, MOODLE_A], "moodle"), ["mathe i/lecture"])
+        self.assertEqual(sources.folders_in_use([lenient, MOODLE_A], "ilias"), ["analysis"])
         self.assertEqual(sources.folder_key("ÜBUNG"), sources.folder_key("übung"))
         for a, b in (("Straße", "STRASSE"), ("ας", "ασ"), ("ſtat", "Stat"), ("U\u0308bung", "ÜBUNG"), ("ǅ", "ǆ")):
             with self.subTest(a=a, b=b):  # auf APFS jeweils derselbe Ordner (Skeptiker R24)
                 self.assertEqual(sources.folder_key(a), sources.folder_key(b))
         self.assertNotEqual(sources.folder_key("Kurs A"), sources.folder_key("Kurs B"))
         self.assertEqual(sources.folders_in_use(None, "ilias"), [])
+        # auf, in oder über einem fremden Ordner (nie zwei Kurse in einem Baum), Nachbarn mit gleichem Anfang nicht
+        keys = sources.folders_in_use([{**MOODLE_A, "folder": "Mathe I/Lecture"}], "ilias")
+        for name, clash in (("Mathe I/Lecture", True), ("MATHE I/LECTURE", True), ("Mathe I", True),
+                            ("Mathe I/Lecture/Alt", True), ("Mathe I (5)", False), ("Mathe", False),
+                            ("Mathe I/Lectures", False), ("Mathe I/Exercises", False)):
+            with self.subTest(name=name):
+                self.assertIs(sources.folder_clash(name, keys), clash)
+        self.assertFalse(sources.folder_clash("Mathe I", []))
+
+    def test_titel_saeubern(self) -> None:
+        for raw, clean in (("Kurs\x00A", "Kurs A"), ("Kurs\u202eA", "KursA"), ("  Kurs\n\tA  ", "Kurs A"),
+                           ("Kurs\u200bA", "KursA"), ("Kurs A", "Kurs A"), ("Kurs\u00a0A", "Kurs\u00a0A"),
+                           ("\x85", ""), ("", "")):
+            with self.subTest(raw=raw):
+                self.assertEqual(sources.clean_title(raw), clean)
 
     def test_moodle_konto(self) -> None:
         self.assertEqual(sources.moodle_account({"moodle": ACCOUNT}),
@@ -198,7 +226,7 @@ def js_results(cases: list[dict[str, Any]]) -> list[Any]:
 const s = require(process.argv[1]);
 const cases = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const fns = {moodleSwitch: s.moodleSwitch, courseSource: s.courseSource, coursesOf: s.coursesOf,
-  replaceCourses: s.replaceCourses, foldersInUse: s.foldersInUse, folderKey: s.folderKey, moodleUrlOk: s.moodleUrlOk,
+  keptOnSave: s.keptOnSave, claimsMoodle: s.claimsMoodle, foldersInUse: s.foldersInUse, folderClash: s.folderClash, cleanTitle: s.cleanTitle, folderKey: s.folderKey, moodleUrlOk: s.moodleUrlOk,
   moodleAccount: s.moodleAccount, iliasAccount: s.iliasAccount};
 const out = cases.map(({fn, args}) => {
   try { return fns[fn](...args); } catch (e) { return {error: true}; }
@@ -211,7 +239,8 @@ process.stdout.write(JSON.stringify(out));
 
 
 PY_FNS = {"moodleSwitch": sources.moodle_switch, "courseSource": sources.course_source, "coursesOf": sources.courses_of,
-          "replaceCourses": sources.replace_courses, "foldersInUse": sources.folders_in_use,
+          "keptOnSave": sources.kept_on_save, "claimsMoodle": sources.claims_moodle, "foldersInUse": sources.folders_in_use,
+          "folderClash": sources.folder_clash, "cleanTitle": sources.clean_title,
           "folderKey": sources.folder_key, "moodleUrlOk": sources.moodle_url_ok,
           "moodleAccount": sources.moodle_account, "iliasAccount": sources.ilias_account}
 
@@ -274,16 +303,51 @@ class ParityTest(unittest.TestCase):
         with_folders = [{**c, "folder": f} for c, f in zip([ILIAS_A, MOODLE_A, MOODLE_B, ILIAS_B] * 3, folders)]
         for except_source in ("ilias", "moodle"):
             cases.append({"fn": "foldersInUse", "args": [with_folders, except_source]})
-        lists: list[Any] = [[], None, [ILIAS_A, MOODLE_A], [MOODLE_B, {"id": "x"}, ILIAS_B], [MOODLE_A, MOODLE_B]]
+        for title in ["Kurs\x00A", "Kurs\u202eA\u2066B", "  a\n\r\tb  ", "\x7f\x9f", "ä😀\u00ad", "Kurs\u3000A", ""]:
+            cases.append({"fn": "cleanTitle", "args": [title]})
+        clash_keys = [[], ["mathe i"], ["mathe i/lecture", "straße"], ["kurs a (5)"]]
+        for name in folders + ["Mathe I", "MATHE I/Lecture", "Mathe I/Lecture/Alt", "Mathe", "Mathe I (2)", "STRASSE/x",
+                               "Kurs A (5)", "Mathe I/"]:
+            for keys in clash_keys:
+                cases.append({"fn": "folderClash", "args": [name, keys]})
+        lists: list[Any] = [[], None, [ILIAS_A, MOODLE_A], [MOODLE_B, {"id": "x"}, ILIAS_B], [MOODLE_A, MOODLE_B],
+                            courses, {"courses": [ILIAS_A]}]
         for old in lists:
-            for new in lists:
-                for source in ("ilias", "moodle", "stud.ip"):
-                    cases.append({"fn": "replaceCourses", "args": [old, new, source]})
+            for source in ("ilias", "moodle", "stud.ip"):
+                cases.append({"fn": "keptOnSave", "args": [old, source]})
+        for course in courses + [{"id": "mdl-x"}, {"id": "MDL-1"}, {"source": "Moodle"}, {"id": None, "source": "moodle"}]:
+            cases.append({"fn": "claimsMoodle", "args": [course]})
         got_js = js_results(cases)
         self.assertEqual(len(got_js), len(cases))
         diffs = [(c, py_result(c["fn"], c["args"]), j) for c, j in zip(cases, got_js) if py_result(c["fn"], c["args"]) != j]
         self.assertEqual(diffs, [], f"{len(diffs)} von {len(cases)} Fällen verschieden")
-        self.assertEqual(len(cases), 1568)  # Zahl steht im README
+        self.assertEqual(len(cases), 1624)  # Zahl steht im README
+
+
+@unittest.skipUnless(shutil.which("node"), "node fehlt")
+class TitleCategoriesTest(unittest.TestCase):
+    def test_cc_und_cf_ueber_alle_zeichen_gleich(self) -> None:
+        """clean_title hängt an den Unicode-Kategorien Cc/Cf; Python und Node müssen sie für jedes Zeichen gleich sehen."""
+        script = """
+const out = {Cc: [], Cf: []};
+for (let cp = 0; cp <= 0x10FFFF; cp++) {
+  if (cp >= 0xD800 && cp <= 0xDFFF) continue;
+  const ch = String.fromCodePoint(cp);
+  if (/^\\p{Cc}$/u.test(ch)) out.Cc.push(cp); else if (/^\\p{Cf}$/u.test(ch)) out.Cf.push(cp);
+}
+process.stdout.write(JSON.stringify(out));
+"""
+        r = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=120, check=True)
+        js = json.loads(r.stdout)
+        py: dict[str, list[int]] = {"Cc": [], "Cf": []}
+        for cp in range(0x110000):
+            if 0xD800 <= cp <= 0xDFFF:
+                continue
+            cat = unicodedata.category(chr(cp))
+            if cat in py:
+                py[cat].append(cp)
+        self.assertEqual(js, py)
+        self.assertGreater(len(py["Cf"]), 100)
 
 
 class BackwardsTest(unittest.TestCase):
@@ -308,8 +372,10 @@ class BackwardsTest(unittest.TestCase):
         # dieselbe Auswahl, die sync.py heute nimmt (`selected` wahr)
         self.assertEqual(sources.courses_of(cfg, "ilias", env), [c for c in courses if c.get("selected")])
         self.assertEqual(sources.courses_of(cfg, "moodle", {"ORDO_MOODLE": "1"}), [])
-        # Speichern der ILIAS-Einrichtung mit derselben Liste ändert nichts; keine Moodle-Ordner im Weg
-        self.assertEqual(sources.replace_courses(courses, courses, "ilias"), courses)
+        # Speichern der ILIAS-Einrichtung mit derselben Liste ändert nichts (nichts bleibt zusätzlich stehen, kein
+        # Eintrag gibt sich als Moodle-Kurs aus); keine Moodle-Ordner im Weg
+        self.assertEqual(sources.kept_on_save(courses, "ilias"), [])
+        self.assertEqual(sources.kept_on_save(courses, "moodle"), courses)
         self.assertEqual(sources.folders_in_use(courses, "ilias"), [])
 
     def test_testumgebung_ohne_ordo_moodle(self) -> None:

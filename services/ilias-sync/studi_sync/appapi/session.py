@@ -31,6 +31,7 @@ from typing import Any, Optional
 
 from .. import common
 from ..common import KEYCHAIN_SERVICE, LOGS, AppError, is_ios, log_detail
+from ..sources import ILIAS, kept_on_save
 from .store import DEFAULT_TARGET, RUNS, STATE, load_config, read_json, save_config
 
 MSG_BUSY = "Already getting new files. Please wait a moment."
@@ -375,7 +376,8 @@ def login(username: Any = None, password: Any = None) -> dict[str, Any]:
     cfg = load_config()
     old = cfg.get("username")
     if old and old != username:
-        cfg["courses"] = []  # anderes Konto: alte Kursauswahl passt nicht mehr
+        # anderes Konto: alte ILIAS-Kursauswahl passt nicht mehr (Moodle-Kurse bleiben, wie main.js)
+        cfg["courses"] = kept_on_save(cfg["courses"], ILIAS)
         if is_ios():  # iPad: Passwort des alten Kontos nicht im Schlüsselbund liegen lassen
             _delete_password(old)
     cfg["username"] = username
