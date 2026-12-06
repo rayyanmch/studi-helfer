@@ -119,6 +119,10 @@ class WeicheMoodleLiveTest(unittest.TestCase):
             wait_for(moodle_running, timeout=60)
             mid = ws.state()
             self.assertEqual(mid["pid"], proc.pid)  # vor dem Signal: nie einen fremden Prozess treffen
+            # Zwischenstand: noch nicht gestartete Moodle-Kurse sind „waiting“, nicht schon „error“ (_after_pferd lässt
+            # Moodle-Kurse in Ruhe, Skeptiker R27)
+            self.assertNotIn("error", [c["status"] for k, c in mid["courses"].items() if k.startswith("mdl-")])
+            self.assertIn("waiting", [c["status"] for k, c in mid["courses"].items() if k.startswith("mdl-")])
             t0 = time.time()
             os.kill(mid["pid"], signal.SIGTERM)
             out, err = proc.communicate(timeout=60)

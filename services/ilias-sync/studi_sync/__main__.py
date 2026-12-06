@@ -180,7 +180,9 @@ def _moodle_text(value: object, limit: int = 200) -> str:
     import unicodedata
 
     text = html.unescape(value) if isinstance(value, str) else ""
-    text = "".join(ch for ch in text if unicodedata.category(ch)[0] != "C").strip()
+    # Steuerzeichen (Zeilenumbruch, Tab …) trennen Wörter → Leerzeichen; Format-/Bidi-Zeichen fallen weg
+    text = "".join(" " if unicodedata.category(ch) == "Cc" else ch for ch in text
+                   if unicodedata.category(ch) == "Cc" or unicodedata.category(ch)[0] != "C")
     return " ".join(text.split())[:limit]
 
 

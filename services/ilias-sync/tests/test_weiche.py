@@ -169,6 +169,37 @@ class StatusKombinationTest(unittest.TestCase):
                 run = ws.run(**env, **extra)["runs"][0]
                 self.assertEqual((run["status"], run["iliasDown"]), ("offline", down))
 
+    def test_moodle_problemtext_ist_kein_ilias_anmeldefehler(self) -> None:
+        """Moodle-Problemtexte enthalten Dateinamen; „Login failed“ darin macht den Lauf nicht zu „login“ (die Regel
+        AUTH_ERRORS gilt nur für ILIAS-Probleme, Skeptiker R27)."""
+        ws, env = self.workspace("status-moodle-text", ilias=True)
+        run = ws.run(GOLDEN_MOODLE_FAKE="problem:Moodle: Login failed.pdf has the wrong size", **env)["runs"][0]
+        self.assertEqual((run["status"], run["courses"]["crs-101"]["status"]), ("error", "done"))
+
+    def test_moodle_phase_scheitert_mit_ausnahme(self) -> None:
+        """Unerwartete Ausnahme in der Moodle-Phase: der Lauf endet trotzdem mit Eintrag, Moodle-Kurse „error“ mit Text."""
+        ws, env = self.workspace("status-moodle-ausnahme", ilias=True)
+        snap = ws.run(GOLDEN_MOODLE_FAKE="raise", **env)
+        run = snap["runs"][0]
+        self.assertEqual((snap["rc"], run["status"]), (0, "error"))
+        self.assertNotIn("stderr", snap)
+        self.assertEqual(run["courses"]["mdl-86"]["problems"], ["Moodle: couldn't update this course"])
+        self.assertIn({"course": None, "message": "Moodle: couldn't update your courses"}, run["problems"])
+        self.assertEqual(run["courses"]["crs-101"]["status"], "done")
+
+    def test_fataler_fehler_alle_moodle_kurse_mit_text(self) -> None:
+        """Moodle nicht erreichbar schon im ersten Kurs: die übrigen Kurse bekommen keinen Versuch, aber denselben Text
+        (sonst zeigte die App für sie nichts, Skeptiker R27)."""
+        ws, env = self.workspace("status-fatal", ilias=True)
+        ws.config["courses"].append({"id": "mdl-87", "source": "moodle", "kind": "crs", "refId": "87",
+                                     "title": "Statistik", "folder": "Statistik", "selected": True})
+        ws.save_config()
+        run = ws.run(**env)["runs"][0]
+        for cid in ("mdl-86", "mdl-87"):
+            with self.subTest(cid=cid):
+                self.assertEqual(run["courses"][cid]["status"], "error")
+                self.assertTrue(run["courses"][cid]["problems"], run["courses"][cid])
+
     def test_moodle_eintrag_ohne_titel_bricht_ilias_nicht_ab(self) -> None:
         ws, env = self.workspace("status-ohne-titel", ilias=True)
         ws.config["courses"][-1] = {"id": "mdl-86", "refId": "86", "source": "moodle", "selected": True}

@@ -147,6 +147,88 @@ class CommandRulesTest(unittest.TestCase):
         self.assertEqual(cm.exception.code, "keychain")
 
 
+class FakeMoodle:
+    """Schein-Moodle auf 127.0.0.1 (nur für Fälle, die das Test-Moodle nicht kann): öffentliche Konfiguration,
+    login/token.php und core_webservice_get_site_info."""
+
+    def __init__(self, wwwroot_path: str = "", **config: Any):
+        import http.server
+        import threading
+
+        owner = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_a: Any) -> None:
+                pass
+
+            def do_POST(self) -> None:  # noqa: N802
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                path = self.path.split("?")[0]
+                if path.endswith("/lib/ajax/service-nologin.php"):
+                    body: Any = [{"error": False, "data": {
+                        "wwwroot": owner.url + wwwroot_path, "enablemobilewebservice": 1, "maintenanceenabled": 0,
+                        "typeoflogin": 1, "sitename": "Schein-Moodle", **config}}]
+                elif path.endswith("/login/token.php"):
+                    body = {"token": "f" * 32}
+                elif path.endswith("/webservice/rest/server.php"):
+                    body = {"userid": 5, "username": "u1"}
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                data = json.dumps(body).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class FakeServerTest(unittest.TestCase):
+    """Befehle gegen ein Schein-Moodle (Skeptiker R27: Aufrufstellen der Adressprüfung, Anbieter-Liste, Steuerzeichen,
+    Schlüsselbund verweigert das Speichern)."""
+
+    def server(self, wwwroot_path: str = "", **config: Any) -> FakeMoodle:
+        fake = FakeMoodle(wwwroot_path, **config)
+        self.addCleanup(fake.close)
+        return fake
+
+    def test_check_und_login_lehnen_nicht_speicherbare_adresse_ab(self) -> None:
+        fake = self.server("/my")  # wwwroot auf „…/my“: Ordo fände den Schlüssel später nicht wieder
+        h = Helper("fake-adresse")
+        rc, out, _ = h.run("moodle-check", {"url": fake.url})
+        self.assertEqual((rc, out.get("code")), (1, "unsupported_address"))
+        rc, out, _ = h.run("moodle-login", {"url": fake.url, "username": "u1", "password": "pw-fake"})
+        self.assertEqual((rc, out.get("code")), (1, "unsupported_address"))
+        self.assertEqual(h.keyring(), {})
+
+    def test_check_robust_und_ohne_steuerzeichen(self) -> None:
+        fake = self.server(identityproviders=5, sitename="Ordo\u0007 Test\nMoodle")
+        rc, out, _ = Helper("fake-check").run("moodle-check", {"url": fake.url})
+        self.assertEqual(rc, 0, out)
+        self.assertEqual((out["providers"], out["siteName"]), ([], "Ordo Test Moodle"))
+        fake2 = self.server(identityproviders=[{"name": "Uni\u202eSSO"}, {"name": ""}, "x", {"url": "y"}])
+        rc, out, _ = Helper("fake-check-2").run("moodle-check", {"url": fake2.url})
+        self.assertEqual(out["providers"], ["UniSSO"])
+
+    def test_login_schluesselbund_verweigert(self) -> None:
+        """Der Test-Schlüsselbund speichert nur Konten auf „localhost“; 127.0.0.1 lehnt er ab → „keychain“ (wie ILIAS)."""
+        fake = self.server()
+        h = Helper("fake-keychain")
+        rc, out, text = h.run("moodle-login", {"url": fake.url, "username": "u1", "password": "pw-fake"})
+        self.assertEqual((rc, out.get("code")), (1, "keychain"), out)
+        self.assertNotIn("pw-fake", text)
+        self.assertNotIn("f" * 32, text)
+
+
 class CommandLiveTest(unittest.TestCase):
     def setUp(self) -> None:
         self.url = tests.moodle_url(self)
@@ -197,9 +279,11 @@ class CommandLiveTest(unittest.TestCase):
     def test_abmelden_mit_ungueltigen_angaben_nimmt_config(self) -> None:
         h = Helper("live-logout-ungueltig", moodle={"enabled": True, "url": self.url, "username": "student1",
                                                     "login": "password"})
-        self.assertEqual(h.run("moodle-login", {"url": self.url, "username": "student1", "password": PASSWORD})[0], 0)
         for stdin in ({"url": "", "username": ""}, {"url": "x y", "username": " "}):
-            with self.subTest(stdin=stdin):
+            with self.subTest(stdin=stdin):  # je Fall neu anmelden, sonst prüfte der zweite nichts (Skeptiker R27)
+                self.assertEqual(h.run("moodle-login", {"url": self.url, "username": "student1",
+                                                        "password": PASSWORD})[0], 0)
+                self.assertTrue(h.keyring())
                 rc, out, _ = h.run("moodle-logout", stdin)
                 self.assertEqual((rc, out, h.keyring()), (0, {"type": "result", "ok": True}, {}))
 

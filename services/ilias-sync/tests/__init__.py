@@ -64,8 +64,8 @@ os.environ["ORDO_DEFAULT_TARGET"] = str(TEST_ROOT / "Uni-default")
 os.environ.pop("ORDO_MOODLE", None)
 atexit.register(shutil.rmtree, TEST_ROOT, True)
 # Zeitgrenze für den ganzen Lauf: eine Endlosschleife (z. B. in einer Neuanmelde-Logik) endet mit Traceback statt
-# den Lauf ewig hängen zu lassen (der ganze Lauf dauert heute unter einer Minute)
-faulthandler.dump_traceback_later(300, exit=True)
+# den Lauf ewig hängen zu lassen (der ganze Lauf dauert seit R27 gut 2 min, unter Last bis gut 3 min; daher 600 s)
+faulthandler.dump_traceback_later(600, exit=True)
 
 # ------------------------------------------------------------------ 2. Schlüsselbund
 

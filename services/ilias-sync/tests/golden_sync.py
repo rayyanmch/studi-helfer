@@ -25,6 +25,8 @@ per SIGTERM), ersetzt aber vorher alles, was ILIAS, das Netz oder den echten Sch
   eigenen Rechner (Test-Moodle) geht durch und wird nur gezählt (`httpLocal`);
 - GOLDEN_MOODLE_SECRET_FILE=<Datei>: Schlüsselbund-Eintrag für den Dienst „Ordo Moodle“ (JSON wie credentials.py, nur
   Test-Moodle); Schreiben dorthin bleibt im Speicher. GOLDEN_MOODLE_SLOW=<s>: jeder Moodle-Download wartet so lange.
+- GOLDEN_MOODLE_FAKE=problem:<Text> ersetzt die Moodle-Phase durch einen Fehler mit diesem Text an jedem Moodle-Kurs;
+  GOLDEN_MOODLE_FAKE=raise lässt sie mit einer Ausnahme scheitern (prüft die Statusregeln in sync.py).
 
 Am Ende (auch nach SIGTERM) schreibt die Hülle `GOLDEN_CALLS` (JSON). Aufruf nur aus dem Test:
 `python golden_sync.py sync [--auto]` mit STUDI_DATA_DIR (Temp-Ordner), HOME, GOLDEN_SRC, GOLDEN_CALLS.
@@ -315,6 +317,22 @@ if os.environ.get("GOLDEN_FAST_CLOCK") == "1":
     sync.time = FastClock()  # type: ignore[assignment]
 if os.environ.get("GOLDEN_INTERNET") == "1":
     sync.internet_ok = internet_ok
+if os.environ.get("GOLDEN_MOODLE_FAKE"):
+    from studi_sync.moodle import run as _mrun
+
+    _fake = os.environ["GOLDEN_MOODLE_FAKE"]
+
+    def _fake_phase(run: Any, cfg: Any, courses: Any, target: Any, log: Any = None) -> dict[str, Any]:
+        if _fake == "raise":
+            raise RuntimeError("golden: Moodle-Phase scheitert")
+        text = _fake.removeprefix("problem:")
+        for c in courses:
+            run.courses[c["id"]]["status"] = "error"
+            run.courses[c["id"]]["problems"].append(text)
+            run.problems.append({"course": c["id"], "message": text})
+        return {"login": False, "offline": False, "fatal": None, "network": 0}
+
+    _mrun.sync_in_run = _fake_phase
 if os.environ.get("GOLDEN_MOODLE_SLOW"):
     from studi_sync.moodle import files as _mfiles
 

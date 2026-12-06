@@ -116,6 +116,7 @@ def sync_courses(run: Run, client: MoodleClient, courses: list[dict[str, Any]], 
                 out["network"] += 1
             if e.code in _FATAL:
                 out["fatal"] = e.code
+                out["fatal_message"] = e.message
             run.finish_course(cid)
             continue
         except Exception as e:  # noqa: BLE001 – ein Kurs darf den Lauf nie ohne Eintrag beenden (volle Platte …)
@@ -140,6 +141,10 @@ def sync_courses(run: Run, client: MoodleClient, courses: list[dict[str, Any]], 
         entry = run.courses.get(c["id"])
         if entry is not None and entry["status"] in ("running", "waiting"):
             entry["status"] = "cancelled" if run.cancelled else "error"
+            if entry["status"] == "error" and out.get("fatal_message"):
+                # fataler Fehler im ersten Kurs (Konto, Netz, Wartung): die übrigen Kurse bekamen keinen Versuch,
+                # sie bekommen denselben Text (sonst zeigt die App für sie nichts; Skeptiker R27)
+                entry["problems"].append(out["fatal_message"])
     if run.current in {c["id"] for c in courses}:
         run.current = None
     mine = {c["id"] for c in courses}
@@ -150,7 +155,8 @@ def sync_courses(run: Run, client: MoodleClient, courses: list[dict[str, Any]], 
 
 def open_client(cfg: dict[str, Any]) -> MoodleClient:
     """Zugang für einen Lauf: Konto aus config.json (Block `moodle`, nur in gültiger Form), Token aus dem Schlüsselbund.
-    Ohne Konto oder Token → AppError `token_invalid` (Status login, die App zeigt „Sign in again“). Bei
+    Ohne Konto oder Token → AppError `token_invalid` (eigenständiger Lauf: Status login; im Abruf von sync.py:
+    `moodleLogin`, siehe sync_in_run). Bei
     Passwort-Anmeldung holt der Client ein abgelaufenes Token höchstens einmal still neu und speichert es."""
     from ..sources import moodle_account
     from . import credentials
