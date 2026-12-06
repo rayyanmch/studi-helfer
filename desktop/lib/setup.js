@@ -158,7 +158,7 @@ function saveSetup(setup, env = process.env) {
 /** Stand der Moodle-Kurse löschen (Pfad-Gedächtnis je Kurs, Fristen): gehört zu einem Konto, die Ids „mdl-<n>“ enthalten die Seite nicht. */
 function clearMoodleState() {
   fs.rmSync(path.join(backend.DATA_DIR, "moodle-state"), { recursive: true, force: true });
-  fs.rmSync(path.join(backend.DATA_DIR, "moodle-deadlines.json"), { force: true });
+  fs.rmSync(path.join(backend.DATA_DIR, "moodle-deadlines.json"), { recursive: true, force: true }); // auch kaputt als Ordner, wie Python
 }
 
 /**

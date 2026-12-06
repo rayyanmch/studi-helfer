@@ -18,7 +18,7 @@ from typing import Any
 
 from ..common import AppError, log_detail
 from ..sources import (ILIAS, MOODLE, claims_moodle, clean_title, course_source, courses_of, folder_clash,
-                       folder_key, folders_in_use, kept_on_save, moodle_account, moodle_switch)
+                       folder_key, folders_in_use, kept_on_save, moodle_account, moodle_switch, moodle_url_ok)
 from .jscompat import (
     UNDEF,
     collation_key,
@@ -518,6 +518,15 @@ def _walk(d: str, base: str, out: list[dict[str, Any]]) -> None:
             out.append({"full": full, "rel": _relative(base, full), "size": st.st_size, "mtime": _mtime_ms(st)})
 
 
+def moodle_course_url(cfg: dict[str, Any], course: dict[str, Any]) -> str | None:
+    """moodleCourseUrl() in backend.js: Adresse der Moodle-Kursseite (nur gültige Seite aus dem Block moodle)."""
+    block = cfg.get("moodle") if isinstance(cfg.get("moodle"), dict) else {}
+    url = block.get("url")
+    if not moodle_url_ok(url) or course_source(course) != MOODLE:
+        return None
+    return f"{url}/course/view.php?id={course['refId']}"
+
+
 def get_files() -> list[dict[str, Any]]:
     """listFiles() in backend.js: Module mit Dateien je Art („Lecture slides“, „Exercises“ …), nach Nummer/Name sortiert."""
     cfg = load_config()
@@ -614,7 +623,9 @@ def get_files() -> list[dict[str, Any]]:
             "lecturer": "",
             "total": total,
             "folder": module_folder,
-            "iliasUrl": f"https://www.ilias.uni-koeln.de/ilias/goto.php/{js_str(main.get('kind', UNDEF))}/{js_str(main.get('refId', UNDEF))}" if main else None,
+            # Moodle-Modul: kein ILIAS-Link, sondern lmsUrl zur Moodle-Seite des Kurses (wie backend.js)
+            "iliasUrl": f"https://www.ilias.uni-koeln.de/ilias/goto.php/{js_str(main.get('kind', UNDEF))}/{js_str(main.get('refId', UNDEF))}" if main and not claims_moodle(main) else None,
+            **({"lmsUrl": moodle_course_url(cfg, main)} if main and claims_moodle(main) else {}),
             "parts": [
                 {"courseId": p["courseId"], "label": p["label"], "folder": per_course[p["courseId"]]["root"] if p["courseId"] in per_course else None}
                 for p in m["parts"]

@@ -28,8 +28,11 @@ NODE = """
 const [setupPath, backendPath, fn, arg] = process.argv.slice(1);
 const setup = require(setupPath);
 const backend = require(backendPath);
+(async () => {
 let out;
-if (fn === "save") {
+if (fn === "files") {
+  out = (await backend.listFiles()).map((m) => ({ id: m.id, iliasUrl: m.iliasUrl, lmsUrl: "lmsUrl" in m ? m.lmsUrl : "fehlt" }));
+} else if (fn === "save") {
   const res = setup.saveSetup(JSON.parse(arg));
   out = res.ok ? { ok: true } : res;  // wie saveSetup in main.js
 } else if (fn === "payload") {
@@ -51,7 +54,12 @@ if (fn === "save") {
           moduleOfCourse: Object.fromEntries(moduleOfCourse) };
 }
 process.stdout.write(JSON.stringify(out));
+})();
 """
+
+
+def files_py(_: Any = None) -> list[dict[str, Any]]:
+    return [{"id": m["id"], "iliasUrl": m["iliasUrl"], "lmsUrl": m.get("lmsUrl", "fehlt")} for m in files.get_files()]
 
 
 def status_py(_: Any = None) -> dict[str, Any]:
@@ -103,7 +111,7 @@ class SetupQuellenTest(unittest.TestCase):
                            "layout": lambda _=None: files.apply_layout(), "modules": modules_py,
                            "payload_moodle": lambda a: files.courses_payload(a, "moodle"),
                            "login_apply": files.apply_moodle_login, "logout_apply": lambda _=None: files.apply_moodle_logout(),
-                           "status": status_py}[fn](arg)
+                           "status": status_py, "files": files_py}[fn](arg)
                 else:
                     r = subprocess.run(["node", "-e", NODE, str(REPO / "desktop/lib/setup.js"),
                                         str(REPO / "desktop/lib/backend.js"), fn, json.dumps(arg)],
@@ -328,6 +336,14 @@ class SetupQuellenTest(unittest.TestCase):
                 expected = {"enabled": True} if isinstance(prev, dict) else {}
                 self.assertEqual(cfg["moodle"], {**expected, **account})
 
+    def test_stand_kaputt_als_ordner(self) -> None:
+        """Test der Tests R30: moodle-deadlines.json als Ordner → Node warf (EISDIR), Python löschte; jetzt beide."""
+        out, cfg, left = self.both({"courses": [], "moodle": {"url": "x", "username": "y"}}, "login_apply",
+                                   {"url": "http://localhost:8360", "username": "student1", "login": "password"},
+                                   data={"moodle-deadlines.json/x": "{}"})
+        self.assertEqual((out["ok"], out["cleared"]), (True, True))
+        self.assertEqual([x for x in left if x.startswith("data:")], [])
+
     def test_moodle_abmelden(self) -> None:
         moodle = {"id": "mdl-86", "source": "moodle", "kind": "crs", "refId": "86", "title": "A", "folder": "A",
                   "selected": True}
@@ -441,6 +457,43 @@ class SetupQuellenTest(unittest.TestCase):
         self.assertEqual([c["folder"] for c in cfg["courses"]], ["Analysis", "Mathematik I"])
         out, _, _ = self.both({"courses": [ilias]}, "modules")  # ohne Moodle wie vorher
         self.assertEqual(out["moduleOfCourse"]["crs-1"], ilias_module)
+
+    def test_moodle_modul_ohne_ilias_link(self) -> None:
+        """Skeptiker R30: mdl-98 bekam den Link auf das ILIAS-Objekt 98. Jetzt iliasUrl null und lmsUrl zur Moodle-Seite;
+        ILIAS-Module unverändert (ohne Feld lmsUrl)."""
+        ilias = {"id": "crs-1", "kind": "crs", "refId": "1", "title": "[WS26/27] K", "folder": "K", "selected": True}
+        moodle = {"id": "mdl-98", "source": "moodle", "kind": "crs", "refId": "98", "title": "M", "folder": "M",
+                  "selected": True}
+        for block, lms in (({**ACCOUNT}, "http://localhost:8360/course/view.php?id=98"), ({"enabled": True}, None),
+                           ({"enabled": True, "url": "http://localhost:8360/my"}, None)):
+            with self.subTest(block=block):
+                out, _, _ = self.both({"courses": [ilias, moodle], "moodle": block}, "files",
+                                      uni={"K/a.pdf": "a", "M/b.pdf": "b"})
+                self.assertEqual(sorted(out, key=lambda m: m["id"]), sorted([
+                    {"id": out[0]["id"], "iliasUrl": "https://www.ilias.uni-koeln.de/ilias/goto.php/crs/1", "lmsUrl": "fehlt"},
+                    {"id": out[1]["id"], "iliasUrl": None, "lmsUrl": lms}], key=lambda m: m["id"]))
+
+    def test_stand_als_symlink(self) -> None:
+        """Prüfer R29 Punkt 9: moodle-state als Symlink → beide Seiten entfernen nur den Link, das Ziel bleibt."""
+        target = self.tmp / "fremd"
+        target.mkdir()
+        (target / "wichtig.txt").write_text("x")
+        link = CONFIG.parent / "moodle-state"
+        for side in ("py", "node"):
+            with self.subTest(side=side):
+                link.symlink_to(target, target_is_directory=True)
+                self.addCleanup(lambda: link.unlink() if link.is_symlink() else None)
+                CONFIG.write_text(json.dumps({**self.base, "courses": [], "moodle": {"url": "x", "username": "y"}}))
+                account = {"url": "http://localhost:8360", "username": "student1", "login": "password"}
+                if side == "py":
+                    files.apply_moodle_login(account)
+                else:
+                    r = subprocess.run(["node", "-e", NODE, str(REPO / "desktop/lib/setup.js"),
+                                        str(REPO / "desktop/lib/backend.js"), "login_apply", json.dumps(account)],
+                                       capture_output=True, text=True, timeout=60, env=os.environ.copy())
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertFalse(link.is_symlink() or link.exists())
+                self.assertTrue((target / "wichtig.txt").exists())
 
     def test_layout_ohne_moodle_wie_vorher(self) -> None:
         ilias = [{"id": "crs-1", "kind": "crs", "refId": "1", "title": "[WS26/27] Mathematik I", "folder": "M",
@@ -629,6 +682,30 @@ class MoodleIpcTest(unittest.TestCase):
         self.assertEqual((out, calls, after["moodle"]), (busy, [], off["moodle"]))
         out2, logouts2, after2 = self.ipad(off, "moodleLogout", [], {}, [True])
         self.assertEqual((out2, logouts2, after2["moodle"]), (busy, [], off["moodle"]))
+
+    def test_alter_schluessel_nicht_loeschbar(self) -> None:
+        """Skeptiker R30: scheitert der Schlüsselbund beim Löschen des alten Kontos, gilt die Anmeldung trotzdem (iPad wie
+        Mac; vorher antwortete das iPad „internal“, obwohl der neue Schlüssel schon gespeichert war)."""
+        from unittest import mock
+
+        import keyring.errors
+
+        from studi_sync import appapi
+        from studi_sync.moodle import account
+
+        old = {"enabled": True, "url": "http://localhost:8360", "username": "alt", "login": "password"}
+        CONFIG.write_text(json.dumps({**self.base, "moodle": old, "courses": []}))
+        with mock.patch.object(account, "login", return_value=dict(ACCOUNT_A)), \
+                mock.patch.object(account, "logout", side_effect=keyring.errors.KeyringError("gesperrt")), \
+                mock.patch("studi_sync.appapi.session._active_job", return_value=None):
+            out = json.loads(appapi.call("moodleLogin", json.dumps([ACCOUNT_A["url"], "student1", "pw"])))
+        self.assertEqual(out, {"ok": True, "url": ACCOUNT_A["url"], "username": "student1", "cleared": True})
+        self.assertEqual(json.loads(CONFIG.read_text())["moodle"], {"enabled": True, **ACCOUNT_A})
+        out, calls, after = self.node({"moodle": old, "courses": []}, "login", [ACCOUNT_A["url"], "student1", "pw"],
+                                      {"moodle-login": {"type": "result", "ok": True, **ACCOUNT_A},
+                                       "moodle-logout": {"type": "error", "code": "keychain", "message": "x"}}, [False])
+        self.assertEqual(out, {"ok": True, "url": ACCOUNT_A["url"], "username": "student1", "cleared": True})
+        self.assertEqual(after["moodle"], {"enabled": True, **ACCOUNT_A})
 
     def test_kein_text_als_adresse(self) -> None:
         on = {"moodle": {"enabled": True}, "courses": []}

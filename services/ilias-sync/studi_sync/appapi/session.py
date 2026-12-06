@@ -444,6 +444,14 @@ def moodle_check(url: Any = None) -> dict[str, Any]:
     return _moodle_call("moodle-check", lambda: {"ok": True, **account.check(url)})
 
 
+def _forget(account: Any, url: str, username: str) -> None:
+    """Schlüssel eines Kontos löschen; scheitert der Schlüsselbund, nur ins Log (wie moodle-ipc.js auf dem Mac)."""
+    try:
+        account.logout([(url, username)])
+    except Exception as e:  # noqa: BLE001
+        log_detail("moodle-keychain", e)
+
+
 def moodle_login(url: Any = None, username: Any = None, password: Any = None) -> dict[str, Any]:
     """moodleLogin() in desktop/lib/moodle-ipc.js. Netz ohne Schreibsperre (die Anmeldung kann dauern), danach unter
     der Sperre: anderes Konto → alter Schlüssel weg, Kurse und Stand weg; hat inzwischen ein Abruf begonnen, wird ein
@@ -466,10 +474,10 @@ def moodle_login(url: Any = None, username: Any = None, password: Any = None) ->
         prev = cfg.get("moodle") if isinstance(cfg.get("moodle"), dict) else {}
         same = prev.get("url") == res["url"] and prev.get("username") == res["username"]
         if not same and _active_job() is not None:
-            account.logout([(res["url"], res["username"])])
+            _forget(account, res["url"], res["username"])
             return dict(_SYNC_BUSY)
         if not same and isinstance(prev.get("url"), str) and isinstance(prev.get("username"), str):
-            account.logout([(prev["url"], prev["username"])])
+            _forget(account, prev["url"], prev["username"])
         return apply_moodle_login({"url": res["url"], "username": res["username"], "login": res["login"]})
 
 

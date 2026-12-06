@@ -170,6 +170,8 @@ export interface DesktopCourse extends Omit<Course, "folders" | "color" | "semes
   semester: "current" | "past" | "unknown";
   folder: string; // Modulordner auf dem Mac
   iliasUrl: string | null;
+  /** Nur bei Moodle-Modulen (Schalter, docs/moodle/): Moodle-Kursseite; iliasUrl ist dann null. */
+  lmsUrl?: string | null;
   parts: { courseId: string; label: string; folder: string | null }[];
   slots: ClassSlot[]; // Wochenplan aus den Orga-Folien (leer, wenn nichts gefunden)
   credits?: CourseCredits | null; // Leistungspunkte aus den Orga-Folien (orga.py), null = nicht gefunden

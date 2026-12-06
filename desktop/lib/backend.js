@@ -512,6 +512,13 @@ async function walk(dir, base, out) {
  * Module mit Dateien (Form wie mock-data.ts plus Extras). Dateien je Art gruppiert
  * („Lecture slides“, „Exercises“ …), innerhalb nach Nummer/Name sortiert.
  */
+/** Adresse der Moodle-Kursseite (nur gültige Seite aus dem Block moodle, sonst null). */
+function moodleCourseUrl(cfg, course) {
+  const url = cfg.moodle && typeof cfg.moodle === "object" ? cfg.moodle.url : undefined;
+  if (!sourceRules.moodleUrlOk(url) || sourceRules.courseSource(course) !== sourceRules.MOODLE) return null;
+  return `${url}/course/view.php?id=${course.refId}`;
+}
+
 async function listFiles() {
   const cfg = loadConfig();
   if (!cfg.targetDir) return [];
@@ -597,7 +604,9 @@ async function listFiles() {
       lecturer: "",
       total,
       folder: moduleFolder,
-      iliasUrl: main ? `https://www.ilias.uni-koeln.de/ilias/goto.php/${main.kind}/${main.refId}` : null,
+      // Moodle-Modul: kein ILIAS-Link (mdl-98 ist kein ILIAS-Objekt 98), sondern lmsUrl zur Moodle-Seite des Kurses
+      iliasUrl: main && !sourceRules.claimsMoodle(main) ? `https://www.ilias.uni-koeln.de/ilias/goto.php/${main.kind}/${main.refId}` : null,
+      ...(main && sourceRules.claimsMoodle(main) ? { lmsUrl: moodleCourseUrl(cfg, main) } : {}),
       parts: m.parts.map((p) => ({ courseId: p.courseId, label: p.label, folder: perCourse.get(p.courseId)?.root ?? null })),
       slots: slotsByModule.get(m.id) || [],
       credits: credits.get(m.id) ?? null,
