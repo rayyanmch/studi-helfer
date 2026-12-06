@@ -208,7 +208,9 @@ def _precheck() -> Optional[dict[str, Any]]:
         return _fail("not_logged_in", "You are not signed in. Please sign in again.")
     if not cfg.get("targetDir"):
         return _fail("not_configured", "Choose a folder for your files first.")
-    if not any(c.get("selected") for c in cfg.get("courses", [])):
+    from ..sources import ilias_pferd_courses  # dieselbe Auswahl wie sync.sync(): Moodle-Kurse zählen (noch) nicht
+
+    if not ilias_pferd_courses(cfg):
         return _fail("not_configured", "Pick at least one course first.")
     return None
 

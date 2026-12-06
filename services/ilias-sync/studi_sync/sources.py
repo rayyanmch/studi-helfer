@@ -108,6 +108,23 @@ def folders_in_use(existing: Any, except_source: str) -> list[str]:
     return sorted(keys)
 
 
+def claims_moodle(course: Any) -> bool:
+    """Gibt sich der Eintrag als Moodle-Kurs aus (Id „mdl-…“ oder `source` „moodle“), egal ob gültig?"""
+    return isinstance(course, Mapping) and (
+        (isinstance(course.get("id"), str) and course["id"].startswith("mdl-")) or course.get("source") == MOODLE)
+
+
+def ilias_pferd_courses(cfg: Any) -> list[Any]:
+    """Kurse für den ILIAS-Abruf in sync.py (PFERD): gewählt wie heute (`selected` wahr) und nie ein Moodle-Eintrag.
+    Bewusst nicht `courses_of`: Der ILIAS-Weg nimmt weiter jeden Eintrag, den er heute nimmt (keine stillen Ausfälle
+    durch die strengere Regel); nur was sich als Moodle-Kurs ausgibt, ginge sonst als ILIAS-Objekt an PFERD
+    (`mdl-86` → ILIAS-Objekt 86 im Moodle-Ordner). Nur in Python (sync.py läuft auf Mac und iPad in Python)."""
+    courses = cfg.get("courses") if isinstance(cfg, Mapping) else None
+    if not isinstance(courses, list):
+        return []
+    return [c for c in courses if isinstance(c, Mapping) and c.get("selected") and not claims_moodle(c)]
+
+
 def _text_ok(value: Any) -> bool:
     """Nicht leer, keine Steuer-, Format-, Trenn- oder Leerzeichen (Unicode-Kategorien C* und Z*)."""
     return (isinstance(value, str) and value != ""

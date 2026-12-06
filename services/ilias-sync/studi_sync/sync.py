@@ -489,7 +489,9 @@ def sync(auto: bool, control: Optional[SyncControl] = None) -> dict[str, Any]:
         raise AppError("not_logged_in", "You are not signed in. Please sign in again.")
     if not cfg.get("targetDir"):
         raise AppError("not_configured", "Choose a folder for your files first.")
-    courses = [c for c in cfg.get("courses", []) if c.get("selected")]
+    from .sources import ilias_pferd_courses  # nur Standardbibliothek; Moodle-Einträge gehen nie an PFERD
+
+    courses = ilias_pferd_courses(cfg)
     if not courses:
         raise AppError("not_configured", "Pick at least one course first.")
 

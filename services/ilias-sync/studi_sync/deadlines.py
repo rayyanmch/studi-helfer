@@ -143,8 +143,10 @@ def _breadcrumb_parents(session: requests.Session, obj: str) -> list[str]:
 
 
 def refresh(session: requests.Session) -> dict[str, Any]:
+    from .sources import ilias_pferd_courses  # gleiche Auswahl wie sync.py: nie Moodle-Einträge
+
     cfg = load_config()
-    selected = {c["id"]: c for c in cfg.get("courses", []) if c.get("selected")}
+    selected = {c["id"]: c for c in ilias_pferd_courses(cfg)}
     events = parse_events(fetch_ics(session))
     cache: dict[str, list[str]] = read_json(PARENTS, {})
     oldest = date.today() - timedelta(days=PAST_DAYS)
