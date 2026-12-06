@@ -1,0 +1,180 @@
+"""Ein Moodle-Lauf über die gewählten Kurse im Format von sync.py (docs/moodle/README.md, Andockpunkte 1 und 2).
+
+- `sync_courses(run, client, courses, target)`: trägt die Moodle-Kurse in einen `sync.Run` ein wie der PFERD-Weg:
+  `start_course`/`finish_course` (Dauer je Kurs für `course_history()` und die Restzeit), `run.courses[cid]` mit
+  `status` (done/error/cancelled), `added`, `changed`, `problems`, laufend `state.json` über `run.state()`;
+  `run.added`/`run.changed` als `{course, path}` (`changed` mit `previous`), Pfade relativ zum Kursordner in der Form
+  auf der Platte; `run.problems` als `{course, message}`. Für M3: `_sync_logged` ruft das für die Moodle-Kurse auf.
+- `run_once(...)`: eigenständiger Lauf nur mit Moodle-Kursen (Tests, später ein Befehl `moodle-sync`). Erkennt erste
+  Importe wie `_sync_logged` (leerer Kursordner), bestimmt den Status (ok/error/offline/login/cancelled) und schreibt
+  denselben `runs.jsonl`-Eintrag und dasselbe `state.json` am Ende.
+
+Abbrechen nur über das Flag von `SyncControl` (`run.control`), siehe files.py Punkt 7.
+"""
+
+import json
+import os
+import re
+import time
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+from ..common import RUNS, STATE, AppError, log_detail, write_json
+from ..sync import Run, SyncControl, folder_name
+from . import files
+from .client import MoodleClient
+
+# Codes, bei denen der ganze Lauf nicht weiterkommt (alle weiteren Kurse würden gleich scheitern)
+_FATAL = {"token_invalid", "mobile_disabled", "maintenance", "unreachable", "moodle_down", "access_denied",
+          "password_expired", "account_suspended", "policy_not_accepted"}
+# Status „login“ nur, wenn eine neue Anmeldung hilft (die App zeigt dann „Sign in again“ und sperrt den Abruf);
+# abgelaufenes Passwort, Richtlinie, gesperrtes Konto löst der Studi auf der Moodle-Seite → Status „error“ mit Text
+_LOGIN = {"token_invalid", "wrong_password", "sso_required"}
+MSG_OFFLINE = "Can't reach Moodle"
+MSG_BROKEN_COURSE = "Moodle: this course entry is broken. Choose your courses again."
+MSG_COURSE_FAILED = "Moodle: couldn't update this course"
+
+
+def course_folder(target: Path, course: dict[str, Any]) -> Path:
+    """Kursordner wie in sync.py/backend.js: `folder` aus config.json, sonst aus dem Titel."""
+    return target / (course.get("folder") or folder_name(course["title"]))
+
+
+def moodle_id(course: dict[str, Any]) -> int:
+    """Moodle-Kurs-Id aus `id` = „mdl-<Ziffern>“; ein vorhandenes `refId` muss dazu passen. Sonst ValueError (so
+    landet nie ein ILIAS-Kurs oder ein vertauschter Eintrag im falschen Ordner)."""
+    m = re.fullmatch(r"mdl-([0-9]{1,18})", str(course.get("id", "")))
+    if not m or int(m.group(1)) <= 0:
+        raise ValueError("keine Moodle-Kurs-Id")
+    ref = course.get("refId")
+    if ref is not None and str(ref) != m.group(1):
+        raise ValueError("refId passt nicht zur Id")
+    return int(m.group(1))
+
+
+def sync_courses(run: Run, client: MoodleClient, courses: list[dict[str, Any]], target: Path,
+                 log: Callable[[str], None] = lambda s: None) -> dict[str, Any]:
+    """Moodle-Kurse nacheinander abrufen und in `run` eintragen (siehe Modul-Text). Gibt zurück, ob der Lauf an
+    der Anmeldung (`login`) oder am Netz (`offline`) scheiterte und welcher Fehlercode zum Abbruch führte."""
+    out: dict[str, Any] = {"login": False, "offline": False, "fatal": None, "network": 0}
+
+    def cancelled() -> bool:
+        """Selber Prozess: Flag von SyncControl; Mac (M3): der SIGTERM-Handler setzt nur run.cancelled."""
+        return run.cancelled or (run.control is not None and run.control.cancelled)
+
+    for c in courses:
+        cid = c["id"]
+        if cancelled() or out["fatal"]:
+            break
+        run.start_course(cid)
+        entry = run.courses[cid]
+
+        def problem(message: str, cid: str = cid, entry: dict[str, Any] = entry) -> None:
+            item = {"course": cid, "message": message}
+            if item not in run.problems:
+                run.problems.append(item)
+            entry["problems"].append(message)
+
+        def applied(kind: str, rel: str, previous: Optional[str], cid: str = cid,
+                    entry: dict[str, Any] = entry) -> None:
+            # direkt in run.added/changed, nicht in run.live: _after_pferd übernähme run.live sonst ein zweites Mal
+            item: dict[str, Any] = {"course": cid, "path": rel}
+            if kind == "changed":
+                item["previous"] = previous
+                run.changed.append(item)
+            else:
+                run.added.append(item)
+            entry[kind] += 1
+
+        try:
+            mid, folder = moodle_id(c), course_folder(target, c)
+        except (ValueError, KeyError, TypeError) as e:
+            log(f"Moodle {cid}: ungültiger Kurs ({type(e).__name__})")
+            problem(MSG_BROKEN_COURSE)
+            entry["status"] = "error"
+            run.finish_course(cid)
+            continue
+        try:
+            result = files.sync_course(client, mid, folder, cancelled=cancelled,
+                                       progress=lambda p: run.state(moodleProgress=p), on_applied=applied)
+        except AppError as e:
+            log(f"Moodle {cid}: {e.code}")
+            problem(e.message)
+            entry["status"] = "error"
+            out["login"] = out["login"] or e.code in _LOGIN
+            if e.code == "unreachable":
+                out["network"] += 1
+            if e.code in _FATAL:
+                out["fatal"] = e.code
+            run.finish_course(cid)
+            continue
+        except Exception as e:  # noqa: BLE001 – ein Kurs darf den Lauf nie ohne Eintrag beenden (volle Platte …)
+            log_detail(f"moodle-course-{cid}", RuntimeError(type(e).__name__))
+            problem(MSG_COURSE_FAILED)
+            entry["status"] = "error"
+            run.finish_course(cid)
+            continue
+        out["network"] += result.get("unreachable", 0)
+        for message in result["problems"]:
+            problem(message)
+        if result["cancelled"]:
+            entry["status"] = "cancelled"
+        else:
+            entry["status"] = "error" if entry["problems"] else "done"
+        run.finish_course(cid)
+        log(f"Moodle {cid}: {entry['added']} neu, {entry['changed']} geändert, {len(result['problems'])} Probleme, "
+            f"{result['downloads']} geladen in {result['seconds']} s")
+    if cancelled():
+        run.cancelled = True
+    for c in courses:  # nur die eigenen Kurse (im selben Run können ILIAS-Kurse auf PFERD warten)
+        entry = run.courses.get(c["id"])
+        if entry is not None and entry["status"] in ("running", "waiting"):
+            entry["status"] = "cancelled" if run.cancelled else "error"
+    if run.current in {c["id"] for c in courses}:
+        run.current = None
+    mine = {c["id"] for c in courses}
+    own_problems = [p for p in run.problems if p["course"] in mine]
+    out["offline"] = bool(own_problems) and out["network"] >= len(own_problems)  # nur Netzfehler, wie sync.py
+    return out
+
+
+def run_once(client: MoodleClient, courses: list[dict[str, Any]], target: Path, trigger: str = "manual",
+             control: Optional[SyncControl] = None, write: bool = True,
+             log: Callable[[str], None] = lambda s: None) -> dict[str, Any]:
+    """Ein eigenständiger Moodle-Lauf; gibt den `runs.jsonl`-Eintrag zurück (und schreibt ihn mit `write`)."""
+    run = Run(trigger, courses, control)
+    if not write:
+        run.state = lambda **extra: None  # type: ignore[method-assign]  – auch kein Zwischenstand
+    target = Path(os.path.expanduser(str(target)))
+    target.mkdir(parents=True, exist_ok=True)
+    for c in courses:  # erster Import wie in _sync_logged: Kursordner fehlt oder ohne sichtbare Datei
+        folder = course_folder(target, c)
+        if not folder.is_dir() or not any(p for p in folder.rglob("*") if p.is_file() and not p.name.startswith(".")):
+            run.initial.add(c["id"])
+    run.state()
+    out = sync_courses(run, client, courses, target, log)
+    if run.cancelled:
+        status = "cancelled"
+    elif out["offline"]:
+        status = "offline"  # wie sync.py: alle Probleme sind Netzfehler (auch wenn schon Kurse fertig sind)
+        if all(c["status"] != "done" for c in run.courses.values()):
+            run.problems = [{"course": None, "message": MSG_OFFLINE}]
+    elif out["login"]:
+        status = "login"
+    elif run.problems or any(c["status"] != "done" for c in run.courses.values()):
+        status = "error"
+    else:
+        status = "ok"
+    ended = time.time()
+    record = {
+        "id": str(int(run.started)), "start": run.started, "end": ended,
+        "duration": round(ended - run.started, 1), "trigger": trigger, "status": status,
+        "attempts": 1, "exit": 0 if status == "ok" else 1, "iliasDown": False, "courses": run.courses,
+        "initialCourses": sorted(run.initial), "added": run.added, "changed": run.changed, "deleted": run.deleted,
+        "problems": run.problems,
+    }
+    if write:
+        with open(RUNS, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        write_json(STATE, {"running": False, "lastEnd": ended, "lastStatus": status})
+    return record

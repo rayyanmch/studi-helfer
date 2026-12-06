@@ -33,8 +33,8 @@ Ablauf je Kurs (`sync_course`):
 
 Geschrieben wird nur unter dem Kursordner (aufgelöster Pfad, also auch kein Ausbruch über Symlinks).
 Ergebnis: `{"added": [Pfad], "changed": [{"path", "previous"}], "problems": [Text], "downloads": n, "cancelled",
-"bytes", "seconds"}`,
-Pfade relativ zum Kursordner in NFC (so schreibt sie Ordo auf die Platte, APFS behält die Form).
+"bytes", "seconds", "unreachable": Anzahl der Probleme durch Netzfehler}`, Pfade relativ zum Kursordner in der Form,
+die `readdir` liefert (APFS: NFC wie geschrieben; HFS+: NFD, siehe `disk_form`).
 """
 
 import filecmp
@@ -474,6 +474,23 @@ def _set_time(path: Path, timemodified: int) -> None:
         os.utime(path, (timemodified, timemodified))
 
 
+def disk_form(course_dir: Path, rel: str) -> str:
+    """Pfad so, wie ihn `readdir` liefert (listFiles in backend.js vergleicht Text): APFS behält die geschriebene
+    Form (NFC), HFS+ und manche Netzlaufwerke speichern zerlegt (NFD). Je Teil der Name aus dem Ordner, der nach NFC
+    gleich ist; nicht gefunden → wie geschrieben."""
+    cur, parts = Path(course_dir), []
+    for part in rel.split("/"):
+        try:
+            names = os.listdir(cur)
+        except OSError:
+            return rel
+        if part not in names:
+            part = next((n for n in names if unicodedata.normalize("NFC", n) == part), part)
+        parts.append(part)
+        cur = cur / part
+    return "/".join(parts)
+
+
 def _short_enough(target: Path) -> bool:
     """Ziel und Temp-Datei daneben passen in PATH_MAX (sonst scheitert schon das Anlegen der Temp-Datei).
     Mit dem aufgelösten Pfad aufrufen: macOS zählt nach dem Auflösen von Symlinks (/var → /private/var)."""
@@ -558,7 +575,7 @@ def sync_course(client: MoodleClient, course_id: int, course_dir: Path, *,
     remove_stale_temps(course_dir)
     root = course_dir.resolve()
     result: dict[str, Any] = {"added": [], "changed": [], "problems": problems, "downloads": 0, "cancelled": False,
-                              "bytes": 0, "seconds": 0.0}
+                              "bytes": 0, "seconds": 0.0, "unreachable": 0}
     by_key = {f.key: f for f in files}
     jobs: list[tuple[RemoteFile, str, Path]] = []
     for key in sorted(paths, key=lambda k: paths[k].encode()):
@@ -636,15 +653,17 @@ def sync_course(client: MoodleClient, course_id: int, course_dir: Path, *,
                     return
                 _set_time(tmp, f.timemodified)
                 os.replace(tmp, target)
-                result["changed"].append({"path": rel, "previous": str(previous)})
+                disk = disk_form(course_dir, rel)
+                result["changed"].append({"path": disk, "previous": str(previous)})
                 if on_applied is not None:
-                    on_applied("changed", rel, str(previous))
+                    on_applied("changed", disk, str(previous))
             else:
                 _set_time(tmp, f.timemodified)
                 os.replace(tmp, target)
-                result["added"].append(rel)
+                disk = disk_form(course_dir, rel)
+                result["added"].append(disk)
                 if on_applied is not None:
-                    on_applied("added", rel, None)
+                    on_applied("added", disk, None)
             entry["timemodified"], entry["filesize"] = f.timemodified, f.filesize
             save_state(state_path, state)
         except OSError as e:
@@ -680,6 +699,8 @@ def sync_course(client: MoodleClient, course_id: int, course_dir: Path, *,
                     if e.code == "token_invalid":
                         raise
                     problems.append(f"Moodle: couldn't download {rel} ({e.code})")
+                    if e.code == "unreachable":
+                        result["unreachable"] += 1
                     finished += 1
                     continue
                 except OSError as e:

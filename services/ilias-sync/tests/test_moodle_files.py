@@ -178,6 +178,18 @@ class ListAndPathsTest(unittest.TestCase):
             with self.subTest(bad=bad):
                 self.assertFalse(files.rel_ok(bad))
 
+    def test_plattenform_der_pfade(self) -> None:
+        """HFS+ oder Netzlaufwerk speichern Namen zerlegt (NFD): gemeldet wird der Name, wie readdir ihn liefert.
+        Nachgestellt auf APFS, das die geschriebene Form behält (Prüfer R14)."""
+        d = tmpdir(self)
+        nfd_dir, nfd_file = unicodedata.normalize("NFD", "Übungen"), unicodedata.normalize("NFD", "Lösung.pdf")
+        (d / nfd_dir).mkdir()
+        (d / nfd_dir / nfd_file).write_bytes(b"x")
+        self.assertEqual(files.disk_form(d, "Übungen/Lösung.pdf"), f"{nfd_dir}/{nfd_file}")
+        (d / "Neu.pdf").write_bytes(b"x")
+        self.assertEqual(files.disk_form(d, "Neu.pdf"), "Neu.pdf")
+        self.assertEqual(files.disk_form(d, "Fehlt/x.pdf"), "Fehlt/x.pdf")
+
     def test_kaputter_stand_wird_ignoriert(self) -> None:
         d = tmpdir(self)
         (d / "s.json").write_text(json.dumps({"version": 1, "course": 3, "sections": {"1": "../x", "2": "Gut"},
