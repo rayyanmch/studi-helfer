@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ..common import AppError, log_detail
-from ..sources import moodle_switch
+from ..sources import MOODLE, courses_of, moodle_switch
 from .files import _pjoin, current_modules, module_of_fn, schedule_for
 from .jscompat import (
     UNDEF,
@@ -564,7 +564,8 @@ def get_deadlines() -> dict[str, Any]:
         [d for d in sheet_list if id(d) not in suppressed],
         _usable(from_calendars),
         _usable(ai_deadlines()),
-        _usable(uni_dates()),
+        # Uni-Termine gelten für die Uni Köln: nicht ohne ILIAS-Konto bei aktiven Moodle-Kursen (wie backend.js)
+        _usable(uni_dates() if js_truthy(cfg.get("username")) or not courses_of(cfg, MOODLE, os.environ) else []),
     ]
     for lst in sources:
         for d0 in lst:

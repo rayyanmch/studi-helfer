@@ -213,11 +213,12 @@ def _error(errorcode: str, where: str) -> AppError:
 
 
 def _post(session: requests.Session, url: str, where: str, **kwargs: Any) -> requests.Response:
-    """POST ohne Weiterleitungen; Netzfehler → unreachable (Log ohne Körper, das Token steht nur im Körper)."""
+    """POST ohne Weiterleitungen; Netzfehler → unreachable. Ins Log nur die Art des Fehlers: die Meldung von requests
+    enthielte Adresse und Proxy (Frische Augen R36), das Token steht ohnehin nur im Körper."""
     try:
         resp = session.post(url, timeout=TIMEOUT, allow_redirects=False, **kwargs)
     except requests.RequestException as e:
-        log_detail(where, e)
+        log_detail(where, RuntimeError(type(e).__name__))
         raise AppError("unreachable", MSG_UNREACHABLE) from None
     if 300 <= resp.status_code < 400:
         log_detail(where, RuntimeError(f"Weiterleitung (HTTP {resp.status_code}) nicht gefolgt"))

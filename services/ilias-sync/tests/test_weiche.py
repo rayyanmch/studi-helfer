@@ -175,6 +175,20 @@ class MoodleWartenTest(unittest.TestCase):
                          ("proxy.uni.example", 80))
         self.assertEqual(self.host("https://moodle.example.org", ValueError("kaputt")), ("moodle.example.org", 443))
 
+    def test_proxy_fehler_ohne_adresse_im_protokoll(self) -> None:
+        """Kann requests die Proxy-Einstellungen nicht lesen, geht es direkt weiter; ins Protokoll kommt nur die Art des
+        Fehlers, nie dessen Text (darin könnte eine Proxy-Adresse mit Zugangsdaten stehen; Skeptiker R36)."""
+        import contextlib
+        import io
+
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            got = self.host("https://moodle.example.org", ValueError("http://nutzer:geheim@proxy.uni.example:3128"))
+        self.assertEqual(got, ("moodle.example.org", 443))
+        self.assertIn("[moodle-proxy] RuntimeError: ValueError", err.getvalue())
+        self.assertNotIn("geheim", err.getvalue())
+        self.assertNotIn("proxy.uni.example", err.getvalue())
+
     def test_abbruch_im_warten_auf_dem_mac(self) -> None:
         """SIGTERM (Stop in der App) mitten im Warten: Lauf endet gleich als `cancelled` mit Eintrag, ohne Traceback."""
         import os

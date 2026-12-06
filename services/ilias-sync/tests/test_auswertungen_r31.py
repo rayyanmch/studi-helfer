@@ -383,6 +383,33 @@ class FristenFaelleTest(FristenTest):
     test_python = test_node_gleich = test_ohne_moodle_stand_bleibt_alles = test_nfd_pfad = None  # type: ignore[assignment]
 
 
+class UniTermineTest(FristenFaelleTest):
+    """Frische Augen R36 (Ende-zu-Ende in der App): Wer nur Moodle nutzt (kein ILIAS-Konto), sah in getDeadlines die
+    Uni-Köln-Termine (KLIPS-Belegung, Semesterbeitrag), obwohl er oft an einer anderen Hochschule ist; die Erinnerungen
+    ließen sie schon weg (main.js, R32). Jetzt auch die Übersicht; ohne Moodle-Kurse oder mit ILIAS-Konto wie bisher."""
+
+    def uni(self, username: Any = None, enabled: bool = True, moodle_courses: bool = True) -> int:
+        self.prepare()
+        cfg = json.loads(CONFIG.read_text())
+        cfg.pop("username", None)
+        if username is not None:
+            cfg["username"] = username
+        cfg["moodle"] = {**cfg["moodle"], "enabled": enabled}
+        if not moodle_courses:
+            cfg["courses"] = [c for c in cfg["courses"] if not str(c["id"]).startswith("mdl-")]
+        CONFIG.write_text(json.dumps(cfg))
+        return sum(1 for d in self.both_sides() if d.get("category") == "uni")
+
+    def test_nur_moodle_ohne_uni_koeln_termine(self) -> None:
+        self.assertEqual(self.uni(), 0)
+        self.assertEqual(self.uni(username=""), 0)  # leerer Name zählt nicht (wie JS)
+
+    def test_sonst_wie_bisher(self) -> None:
+        self.assertGreater(self.uni(username="testkennung"), 0)  # ILIAS-Konto (Uni Köln)
+        self.assertGreater(self.uni(enabled=False), 0)  # Schalter aus: unverändert
+        self.assertGreater(self.uni(moodle_courses=False), 0)  # keine Moodle-Kurse: unverändert
+
+
 class DigestMoodleTest(FristenTest):
     """R32: Morgen-Mitteilung bei geschlossener App (sync.deadline_digest) mit Moodle-Fristen, nur mit Schalter an;
     abgegebene zählen nicht, die Blatt-Kopie einer verlängerten Aufgabe auch nicht."""
@@ -485,6 +512,9 @@ class RunNoticeTest(unittest.TestCase):
         self.assertEqual(sync.run_notice("error", [], moodle_err, False),
                          "Couldn't check for new files. Open Ordo for details.")
         self.assertEqual(sync.source_label([]), "ILIAS")  # ohne Angabe wie bisher
+        # offline mit Moodle-Kursen (Aufwachen ohne Netz, R35): still wie bei ILIAS (Skeptiker R36)
+        self.assertIsNone(sync.run_notice("offline", [], {"mdl-98": {"status": "error"}}, False))
+        self.assertIsNone(sync.run_notice("offline", [], {"mdl-98": {"status": "error"}, "crs-1": {"status": "error"}}, True))
 
     def test_gemischt_und_abgemeldet(self) -> None:
         """Prüfer R34: neue Dateien der einen Quelle gehen bei einem Fehler der anderen nicht verloren; nach bewusstem

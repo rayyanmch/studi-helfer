@@ -384,6 +384,9 @@ class HardeningTest(unittest.TestCase):
             self.assertCode("unreachable", MoodleSite(BASE, session=Broken()).login_password, "student1", DUMMY_TOKEN)  # type: ignore[arg-type]
         self.assertIn("ConnectionError", err.getvalue())
         self.assertNotIn(DUMMY_TOKEN, err.getvalue())
+        # nur die Art: keine Adresse und kein Proxy aus der Meldung von requests (Frische Augen R36)
+        self.assertNotIn(BASE.split("//")[1], err.getvalue())
+        self.assertNotIn("fehlgeschlagen", err.getvalue())
 
     def test_user_agent_ohne_moodlemobile(self) -> None:
         s = client._session(None)

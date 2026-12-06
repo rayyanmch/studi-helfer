@@ -133,13 +133,15 @@ def _moodle_host(cfg: Any) -> Optional[tuple[str, int]]:
         import requests.utils
 
         proxy = requests.utils.select_proxy(target, requests.utils.get_environ_proxies(target))
+    except Cancelled:  # Stop (SIGTERM) während Import oder Abfrage: weiterreichen, nicht verschlucken (Test der Tests R36)
+        raise
     except Exception as e:  # noqa: BLE001 – Proxy-Einstellungen nicht lesbar: direkt wie ohne Proxy
         log_detail("moodle-proxy", RuntimeError(type(e).__name__))  # nur die Art: keine Proxy-Adresse ins Protokoll
         proxy = None
     if proxy:
         target = proxy if "://" in proxy else f"http://{proxy}"
-    parts = urlsplit(target)
-    try:
+    try:  # kaputte Proxy-Adresse (z. B. „http://[::1“ von Hand): kein Ziel, die Moodle-Phase meldet den Fehler
+        parts = urlsplit(target)
         port = parts.port
     except ValueError:
         return None
@@ -361,7 +363,9 @@ def deadline_digest(now: Optional[datetime] = None) -> Optional[str]:
     if moodle_on:  # Moodle-Fristen zwischen ILIAS und Blättern (Schalter an); Blatt-Kopien ihrer Aufgaben fallen weg
         raw = _read(DATA_DIR / "moodle-deadlines.json", {})
         raw = raw.get("deadlines") if isinstance(raw, dict) else None
-        lists["moodle-deadlines.json"] = [d for d in raw if isinstance(d, dict)] if isinstance(raw, list) else []
+        # nur Einträge mit Titel als Text, wie getDeadlines (`_usable`); sonst „Due tomorrow: None“ (Test der Tests R36)
+        lists["moodle-deadlines.json"] = [d for d in raw if isinstance(d, dict) and isinstance(d.get("title"), str)] \
+            if isinstance(raw, list) else []
         order.insert(1, "moodle-deadlines.json")
         skip = _moodle_sheet_copies(lists["moodle-deadlines.json"], lists["sheet-deadlines.json"])
     for name in order:
@@ -738,8 +742,8 @@ def _sync_logged(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool,
     # Nur Moodle: vorher wie bei ILIAS auf das Netz warten (automatischer Lauf bis zu 300 s, sonst 20 s); ist die Seite
     # dann nicht erreichbar, meldet die Moodle-Phase „offline“. Mit ILIAS-Kursen hat der ILIAS-Teil schon gewartet.
     if moodle and not ilias and not run.cancelled:
-        host = _moodle_host(cfg)
-        try:
+        try:  # auch _moodle_host im try: der erste Import von requests dauert ~50 ms, ein SIGTERM darin (Skeptiker R36)
+            host = _moodle_host(cfg)
             if host and not wait_for_host(host[0], host[1], net_wait, log, sleep=run.sleep, label="Moodle"):
                 log("Moodle nach dem Warten nicht erreichbar")
         except Cancelled:

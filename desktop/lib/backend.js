@@ -925,7 +925,9 @@ function getDeadlines() {
     sheetList.filter((d) => !fromAssignments.suppressed.has(d)),
     usable(fromCalendars),
     usable(aiDeadlines.list()),
-    usable(uniDates()),
+    // Uni-Termine gelten für die Uni Köln: nicht ohne ILIAS-Konto bei aktiven Moodle-Kursen (oft eine andere Hochschule;
+    // Frische-Augen-Runde R36, wie die Erinnerungen in main.js). Ohne Moodle-Kurse wie bisher.
+    usable(cfg.username || sourceRules.coursesOf(cfg, sourceRules.MOODLE).length === 0 ? uniDates() : []),
   ];
   for (const list of sources) {
     for (const d0 of list) {
