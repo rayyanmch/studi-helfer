@@ -77,6 +77,7 @@ def run_in_process(test: unittest.TestCase, courses: list[dict[str, Any]],
         raise AssertionError("Moodle-Phase unerwartet")
 
     with mock.patch.object(sync, "wait_for_network", lambda *a, **k: True), \
+            mock.patch.object(sync, "wait_for_host", lambda *a, **k: True), \
             mock.patch.object(sync, "run_pferd", pferd or no_pferd), \
             mock.patch("studi_sync.ilias.login", no_ilias), \
             mock.patch.object(mrun, "sync_in_run", moodle_phase or no_moodle):

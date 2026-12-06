@@ -122,6 +122,119 @@ def free_port_check(test: unittest.TestCase) -> None:
     test.fail("auf localhost:8399 antwortet etwas; der Test braucht dort einen toten Port")
 
 
+class MoodleWartenTest(unittest.TestCase):
+    """Warten aufs Netz vor einem reinen Moodle-Lauf (R35, Prüfer R35): Ziel aus dem Konto (Standard-Port, Proxy wie im
+    Moodle-Client) und Abbrechen mitten im Warten auf dem Mac (SIGTERM) und im selben Prozess (SyncControl)."""
+
+    ACCOUNT = {"username": "student1", "login": "password"}
+
+    def host(self, url: str, proxies: Any = None, **block: Any) -> Any:
+        from unittest import mock
+
+        from studi_sync import sync
+
+        cfg = {"moodle": {**self.ACCOUNT, "url": url, **block}}
+        if proxies is None:  # ohne Proxy (Umgebung des Gerüsts hat einen toten Proxy, macOS sonst die Systemeinstellung)
+            with mock.patch("requests.utils.get_environ_proxies", return_value={}):
+                return sync._moodle_host(cfg)
+        if isinstance(proxies, BaseException):
+            with mock.patch("requests.utils.get_environ_proxies", side_effect=proxies):
+                return sync._moodle_host(cfg)
+        with mock.patch("requests.utils.get_environ_proxies", return_value=proxies):
+            return sync._moodle_host(cfg)
+
+    def test_ziel_aus_der_adresse(self) -> None:
+        self.assertEqual(self.host("https://moodle.example.org"), ("moodle.example.org", 443))  # echte Seiten: https ohne Port
+        self.assertEqual(self.host("https://moodle.example.org/lms"), ("moodle.example.org", 443))
+        self.assertEqual(self.host("http://localhost"), ("localhost", 80))  # http gibt es nur lokal (moodle_url_ok)
+        self.assertEqual(self.host("http://localhost:8360/lms"), ("localhost", 8360))
+        self.assertEqual(self.host("https://moodle.example.org:8443/lms"), ("moodle.example.org", 8443))
+        self.assertEqual(self.host("https://10.0.0.5"), ("10.0.0.5", 443))
+
+    def test_ohne_gueltiges_konto_kein_ziel(self) -> None:
+        self.assertIsNone(self.host("https://moodle.example.org/login/index.php"))  # keine speicherbare Adresse
+        self.assertIsNone(self.host("ftp://moodle.example.org"))
+        self.assertIsNone(self.host("http://moodle.example.org"))  # http nur lokal
+        self.assertIsNone(self.host("https://moodle.example.org", login=None))  # abgemeldet (wie nach moodleLogout)
+        from studi_sync import sync
+
+        self.assertIsNone(sync._moodle_host({}))
+        self.assertIsNone(sync._moodle_host({"moodle": "kaputt"}))
+
+    def test_ueber_den_proxy(self) -> None:
+        """Wie requests (trust_env): Proxy der Umgebung bzw. des Systems ist das Ziel, NO_PROXY gilt."""
+        from studi_sync import sync
+
+        cfg = {"moodle": {**self.ACCOUNT, "url": "https://moodle.example.org"}}
+        self.assertEqual(sync._moodle_host(cfg), ("127.0.0.1", 9))  # toter Proxy des Testgerüsts (HTTPS_PROXY)
+        local = {"moodle": {**self.ACCOUNT, "url": "http://localhost:8399"}}
+        self.assertEqual(sync._moodle_host(local), ("localhost", 8399))  # NO_PROXY=localhost: direkt
+        self.assertEqual(self.host("https://moodle.example.org", {"https": "proxy.uni.example:3128"}),
+                         ("proxy.uni.example", 3128))  # Proxy ohne Schema
+        self.assertEqual(self.host("https://moodle.example.org", {"all": "http://proxy.uni.example"}),
+                         ("proxy.uni.example", 80))
+        self.assertEqual(self.host("https://moodle.example.org", ValueError("kaputt")), ("moodle.example.org", 443))
+
+    def test_abbruch_im_warten_auf_dem_mac(self) -> None:
+        """SIGTERM (Stop in der App) mitten im Warten: Lauf endet gleich als `cancelled` mit Eintrag, ohne Traceback."""
+        import os
+        import signal
+        import time
+
+        free_port_check(self)
+        ws = Workspace("moodle-warten-abbruch")
+        for c in ws.config["courses"]:
+            c["selected"] = False
+        ws.config["courses"].append(MOODLE)
+        ws.config["moodle"] = {"enabled": True, "url": DEAD_PORT_URL, **self.ACCOUNT}
+        ws.save_config()
+        proc = ws.start("--auto")
+        log = ws.data / "logs" / "current.log"
+        t0 = time.time()
+        while time.time() - t0 < 30 and not (log.exists() and "Moodle nicht erreichbar" in log.read_text()):
+            time.sleep(0.05)
+        pid = ws.state().get("pid")
+        self.assertIsInstance(pid, int, ws.state())
+        os.kill(pid, signal.SIGTERM)
+        t1 = time.time()
+        out, err = proc.communicate(timeout=60)
+        self.assertLess(time.time() - t1, 10)  # nicht erst nach 300 s
+        snap = ws.snapshot(proc.returncode, out, err)
+        self.assertNotIn("stderr", snap)
+        run = snap["runs"][0]
+        self.assertEqual((run["status"], run["courses"]["mdl-86"]["status"]), ("cancelled", "cancelled"))
+        self.assertEqual(snap["state"].get("lastStatus"), "cancelled")
+
+    def test_abbruch_im_warten_im_selben_prozess(self) -> None:
+        """iPad: SyncControl.cancel() beendet das Warten sofort (Schlafen über run.sleep, nicht time.sleep)."""
+        import threading
+        import time
+
+        from studi_sync import sync
+        from studi_sync.common import CONFIG, RUNS, STATE
+
+        free_port_check(self)
+        saved = CONFIG.read_bytes()
+        self.addCleanup(CONFIG.write_bytes, saved)
+        for f in (RUNS, STATE):
+            self.addCleanup(f.unlink, missing_ok=True)
+        cfg = {k: v for k, v in json.loads(saved).items() if k != "username"}
+        cfg.update(targetDir=str(tests.TEST_ROOT / "moodle-warten-ipad" / "Uni"), courses=[MOODLE],
+                   moodle={"enabled": True, "url": DEAD_PORT_URL, **self.ACCOUNT})
+        CONFIG.write_text(json.dumps(cfg))
+        control = sync.SyncControl()
+        result: dict[str, Any] = {}
+        thread = threading.Thread(target=lambda: result.update(record=sync.sync(True, control)))
+        t0 = time.time()
+        thread.start()
+        time.sleep(1.0)  # ein Verbindungsversuch zum toten Port, dann im Warten
+        control.cancel()
+        thread.join(40)
+        self.assertLess(time.time() - t0, 6)  # mit time.sleep erst nach Ablauf der 20 s
+        record = result["record"]
+        self.assertEqual((record["status"], record["courses"]["mdl-86"]["status"]), ("cancelled", "cancelled"))
+
+
 class StatusKombinationTest(unittest.TestCase):
     """Gesamtstatus aus ILIAS und Moodle (Prüfer R25): offline nur, wenn jede Quelle offline war; eine Quelle offline →
     error mit Kursen, die einen Text haben (sonst zeigt die App nichts); nie „login“ wegen Moodle."""
@@ -145,16 +258,35 @@ class StatusKombinationTest(unittest.TestCase):
         """Nur Moodle, Moodle nicht erreichbar, das Internet geht: offline, aber `iliasDown` nur mit ILIAS-Kursen
         (sonst sagte die App „ILIAS isn't responding“, obwohl gar kein ILIAS dabei ist)."""
         ws, env = self.workspace("status-nur-moodle-offline", ilias=False)
-        snap = ws.run(GOLDEN_INTERNET="1", **env)
+        snap = ws.run(GOLDEN_INTERNET="1", GOLDEN_FAST_CLOCK="1", **env)
         run = snap["runs"][0]
         self.assertEqual((run["status"], run["iliasDown"], run["moodleLogin"]), ("offline", False, False))
         self.assertEqual(snap["calls"]["internet_ok"], 0)
+
+    def test_nur_moodle_wartet_aufs_netz(self) -> None:
+        """Nur Moodle: vor dem Abruf auf die Moodle-Seite warten wie sonst auf ILIAS (Aufwachen ohne Netz, R35);
+        automatisch bis zu 300 s, von Hand 20 s; ILIAS wird dabei nicht gefragt, die Adresse steht nicht im Protokoll."""
+        for args, seconds in ((("--auto",), 300), ((), 20)):
+            with self.subTest(args=args):
+                ws, env = self.workspace(f"status-nur-moodle-warten{len(args)}", ilias=False)
+                snap = ws.run(*args, GOLDEN_FAST_CLOCK="1", **env)
+                run = snap["runs"][0]
+                self.assertEqual(run["status"], "offline")
+                self.assertIn(f"Moodle nicht erreichbar, warte bis zu {seconds} s auf Netzwerk …", snap["log"])
+                self.assertIn("Moodle nach dem Warten nicht erreichbar", snap["log"])
+                self.assertEqual(snap["calls"]["wait_for_network"], [])
+                # gewartet = Zeit bis zur Frist in 5-s-Schritten (Uhr stellt nur vor); keine 10-min-Wiederholung
+                self.assertGreaterEqual(snap["calls"]["slept"]["seconds"], seconds)
+                self.assertLess(snap["calls"]["slept"]["seconds"], seconds + 10)
+                self.assertFalse([line for line in snap["log"] if "8399" in line or "localhost" in line], snap["log"])
 
     def test_ilias_ok_moodle_offline(self) -> None:
         ws, env = self.workspace("status-moodle-offline", ilias=True)
         snap = ws.run(**env)
         run = snap["runs"][0]
         self.assertEqual((run["status"], run["moodleLogin"]), ("error", False), snap)
+        # mit ILIAS-Kursen hat der ILIAS-Teil gewartet: kein zweites Warten auf Moodle
+        self.assertFalse([line for line in snap["log"] if line.startswith("Moodle nicht erreichbar")], snap["log"])
         self.assertEqual({c: run["courses"][c]["status"] for c in run["courses"]},
                          {"crs-101": "done", "grp-202": "done", "mdl-86": "error"})
         self.assertTrue(run["courses"]["mdl-86"]["problems"])

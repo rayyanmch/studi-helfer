@@ -56,7 +56,7 @@ Ordo kann Moodle so gut wie ILIAS: anmelden (Passwort und SSO), Kurse wählen, D
 
 ## Bekannte ILIAS-Annahmen im geteilten Code
 
-Gefunden am 05.12. Jede davon bricht Moodle still, bis sie behoben ist:
+Gefunden am 05.12. Jede davon bricht Moodle still, bis sie behoben ist (Stand je Punkt seit R35: STATUS.md, M3 „Bekannte ILIAS-Annahmen“):
 
 - `desktop/main.js` (um Z. 290) und `appapi/files.py` (um Z. 730/749) verwerfen jede Kurs-Id außer `^(crs|grp)-\d+$`. `mdl-`-Kurse verschwinden beim Speichern der Einrichtung.
 - `cfg.courses = courses` ersetzt die ganze Liste. Bei mehreren Quellen löscht das die Kurse der anderen.
@@ -67,7 +67,7 @@ Gefunden am 05.12. Jede davon bricht Moodle still, bis sie behoben ist:
 - Mitteilungen sagen „from ILIAS“ und „Your ILIAS sign-in expired“. Fehlertexte in `common.py` nennen ILIAS.
 - `sync()` verlangt `cfg.username`. Der Schlüsselbund-Dienst ist fest `Studi-Helfer ILIAS`.
 - `mobile/parity/node_dump.js` baut `listCourses`/`saveSetup` aus `main.js` nach. Ändert sich `main.js`, muss diese Datei mit. (Seit R28 liegen beide in `desktop/lib/setup.js`, das `main.js` und `node_dump.js` gemeinsam nutzen; nachgebaut sind nur noch `addCalendar`/`removeCalendar`.)
-- (ergänzt R1) `wait_for_network()` in `sync.py` prüft nur `ILIAS_HOST:443`; ILIAS nicht erreichbar → Lauf `offline`, auch für Moodle.
+- (ergänzt R1) `wait_for_network()` in `sync.py` prüft nur `ILIAS_HOST:443`; ILIAS nicht erreichbar → Lauf `offline`, auch für Moodle. (Seit R25 nur mit ILIAS-Kursen, seit R35 warten reine Moodle-Läufe auf die Moodle-Seite.)
 - (ergänzt R1) `_after_pferd()` setzt alle noch wartenden Kurse auf `error`, also auch Moodle-Kurse, wenn PFERD zuerst läuft.
 - (ergänzt R1) `on_term` wirft `Cancelled` außerhalb der Abruf-Schleife ungefangen: kein `runs.jsonl`-Eintrag, `state.json` bleibt `running: true`.
 - (ergänzt R1) `deadline_digest()` liest nur `deadlines.json` und `sheet-deadlines.json`. (Seit R32 mit Schalter an auch `moodle-deadlines.json`, README „Fristen“.)

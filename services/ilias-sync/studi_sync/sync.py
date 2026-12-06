@@ -94,20 +94,58 @@ def write_pferd_config(cfg: dict[str, Any], courses: list[dict[str, Any]]) -> No
     PFERD_CFG.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def wait_for_network(timeout_s: int, log: Any, sleep: Callable[[float], None] = time.sleep) -> bool:
+def wait_for_host(host: str, port: int, timeout_s: int, log: Any, sleep: Callable[[float], None] = time.sleep,
+                  label: str = "ILIAS") -> bool:
+    """Bis zu `timeout_s` warten, bis `host:port` eine Verbindung annimmt (Aufwachen ohne Netz)."""
     deadline = time.time() + timeout_s
     first = True
     while True:
         try:
-            socket.create_connection((ILIAS_HOST, 443), timeout=5).close()
+            socket.create_connection((host, port), timeout=5).close()
             return True
         except OSError:
             if time.time() > deadline:
                 return False
             if first:
-                log(f"ILIAS nicht erreichbar, warte bis zu {timeout_s} s auf Netzwerk …")
+                log(f"{label} nicht erreichbar, warte bis zu {timeout_s} s auf Netzwerk …")
                 first = False
             sleep(5)
+
+
+def wait_for_network(timeout_s: int, log: Any, sleep: Callable[[float], None] = time.sleep) -> bool:
+    return wait_for_host(ILIAS_HOST, 443, timeout_s, log, sleep, "ILIAS")
+
+
+def _moodle_host(cfg: Any) -> Optional[tuple[str, int]]:
+    """Ziel fürs Warten vor einem reinen Moodle-Lauf: Host und Port der Moodle-Seite aus dem Konto in config.json (nur
+    gültige Adressen), sonst None. Geht die Verbindung wie im Moodle-Client (`requests` mit `trust_env`) über einen
+    Proxy aus Umgebung oder Systemeinstellungen, ist der Proxy das Ziel (Prüfer R35: sonst wartete ein Netz, das nur
+    über den Proxy hinausgeht, jedes Mal umsonst die volle Zeit)."""
+    from urllib.parse import urlsplit
+
+    from .sources import moodle_account  # nur Standardbibliothek
+
+    account = moodle_account(cfg)
+    if account is None:
+        return None
+    target = account["url"]
+    try:
+        import requests.utils
+
+        proxy = requests.utils.select_proxy(target, requests.utils.get_environ_proxies(target))
+    except Exception as e:  # noqa: BLE001 – Proxy-Einstellungen nicht lesbar: direkt wie ohne Proxy
+        log_detail("moodle-proxy", RuntimeError(type(e).__name__))  # nur die Art: keine Proxy-Adresse ins Protokoll
+        proxy = None
+    if proxy:
+        target = proxy if "://" in proxy else f"http://{proxy}"
+    parts = urlsplit(target)
+    try:
+        port = parts.port
+    except ValueError:
+        return None
+    if not parts.hostname:
+        return None
+    return parts.hostname, port or (443 if parts.scheme == "https" else 80)
 
 
 def notify(text: str) -> None:
@@ -696,6 +734,16 @@ def _sync_logged(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool,
             run.sleep(600)
         except Cancelled:
             break
+
+    # Nur Moodle: vorher wie bei ILIAS auf das Netz warten (automatischer Lauf bis zu 300 s, sonst 20 s); ist die Seite
+    # dann nicht erreichbar, meldet die Moodle-Phase „offline“. Mit ILIAS-Kursen hat der ILIAS-Teil schon gewartet.
+    if moodle and not ilias and not run.cancelled:
+        host = _moodle_host(cfg)
+        try:
+            if host and not wait_for_host(host[0], host[1], net_wait, log, sleep=run.sleep, label="Moodle"):
+                log("Moodle nach dem Warten nicht erreichbar")
+        except Cancelled:
+            pass
 
     # Moodle-Phase (Weiche Teil 2a): nach PFERD im selben Run, Abbruch nur per Flag
     moodle_out: dict[str, Any] = {"login": False, "offline": False}

@@ -78,6 +78,8 @@ class WeicheMoodleLiveTest(unittest.TestCase):
         self.assertFalse([k for k in snap["calls"]["keyring"] if k[1] != "Ordo Moodle"])
         self.assertEqual((snap["calls"]["http"], snap["calls"]["blocked"]), ([], {}))
         self.assertGreater(snap["calls"]["httpLocal"], 0)
+        # Seite erreichbar: das Warten vor dem Abruf (R35) prüft einmal und wartet nicht
+        self.assertFalse([line for line in snap["log"] if line.startswith("Moodle nicht erreichbar")], snap["log"])
         # Fristen aus Moodle im selben Lauf
         deadlines = json.loads((ws.data / "moodle-deadlines.json").read_text())
         self.assertEqual(len(deadlines["deadlines"]), self.deadlines_expected)
