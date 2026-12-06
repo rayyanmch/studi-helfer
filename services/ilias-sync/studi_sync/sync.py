@@ -294,7 +294,7 @@ class Run:
         self.course_started: dict[str, float] = {}
         self.order = [c["id"] for c in courses]
         self.courses: dict[str, dict[str, Any]] = {
-            c["id"]: {"title": c["title"], "status": "waiting", "added": 0, "changed": 0, "problems": []}
+            c["id"]: {"title": c.get("title") or c["id"], "status": "waiting", "added": 0, "changed": 0, "problems": []}
             for c in courses
         }
         self.current: Optional[str] = None
@@ -308,6 +308,8 @@ class Run:
         self.live: dict[str, dict[str, list[str]]] = {}
         self.proc: Optional[subprocess.Popen[str]] = None
         self.cancelled = False
+        self.moodle_ids: set[str] = set()  # Moodle-Kurse im selben Lauf: _after_pferd lässt sie in Ruhe
+        self.moodle_phase = False  # Mac: SIGTERM setzt dann nur run.cancelled (Abbruch per Flag, moodle/files.py)
 
     def sleep(self, seconds: float) -> None:
         """Warten, das ein Abbruch beendet (Mac: SIGTERM-Handler wirft Cancelled, selber Prozess: SyncControl)."""
@@ -473,7 +475,9 @@ def _after_pferd(run: Run, final: dict[str, dict[str, list[str]]]) -> None:
         if cid in run.courses:
             run.courses[cid]["added"] = len(lists["Added"])
             run.courses[cid]["changed"] = len(lists["Changed"])
-    for c in run.courses.values():
+    for cid, c in run.courses.items():
+        if cid in run.moodle_ids:  # Moodle-Kurse laufen erst nach PFERD (eigene Phase)
+            continue
         if run.cancelled and c["status"] in ("running", "waiting"):
             c["status"] = "cancelled"
         elif c["status"] in ("running", "waiting"):
@@ -485,15 +489,17 @@ def _after_pferd(run: Run, final: dict[str, dict[str, list[str]]]) -> None:
 def sync(auto: bool, control: Optional[SyncControl] = None) -> dict[str, Any]:
     """Ein Abruf. control gesetzt (oder iOS/ORDO_INPROCESS) = alles im selben Prozess, abbrechbar über control."""
     cfg = load_config()
-    if not cfg.get("username"):
+    from .sources import MOODLE, courses_of, ilias_pferd_courses  # nur Standardbibliothek
+
+    ilias = ilias_pferd_courses(cfg)  # Moodle-Einträge gehen nie an PFERD
+    moodle = courses_of(cfg, MOODLE, os.environ)  # nur mit Schalter an (ORDO_MOODLE oder moodle.enabled)
+    if not cfg.get("username") and (ilias or not moodle):  # nur Moodle gewählt: kein ILIAS-Konto nötig
         raise AppError("not_logged_in", "You are not signed in. Please sign in again.")
     if not cfg.get("targetDir"):
         raise AppError("not_configured", "Choose a folder for your files first.")
-    from .sources import ilias_pferd_courses  # nur Standardbibliothek; Moodle-Einträge gehen nie an PFERD
-
-    courses = ilias_pferd_courses(cfg)
-    if not courses:
+    if not ilias and not moodle:
         raise AppError("not_configured", "Pick at least one course first.")
+    courses = ilias + moodle
 
     if control is None and inprocess():
         control = SyncControl()
@@ -513,7 +519,7 @@ def _sync(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool, contro
             run.cancelled = True
             if run.proc is not None and run.proc.poll() is None:
                 run.proc.terminate()
-            else:
+            elif not run.moodle_phase:  # Moodle-Phase: nur das Flag (keine Ausnahme mitten in Downloads, R13)
                 raise Cancelled()
 
         signal.signal(signal.SIGTERM, on_term)
@@ -561,18 +567,24 @@ def _sync_logged(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool,
     control = run.control
     log(f"=== {datetime.now():%Y-%m-%d %H:%M:%S} ({'automatisch' if auto else 'manuell'}"
         f"{', im selben Prozess' if control is not None else ''})")
+    from .sources import MOODLE, course_source
+
+    moodle = [c for c in courses if course_source(c) == MOODLE]  # sync() gibt sie nur mit Schalter an mit
+    ilias = [c for c in courses if c not in moodle]
+    run.moodle_ids = {c["id"] for c in moodle}
     os.makedirs(os.path.expanduser(cfg["targetDir"]), exist_ok=True)
     target = Path(os.path.expanduser(cfg["targetDir"]))
     for c in courses:
-        folder = target / (c.get("folder") or folder_name(c["title"]))
+        folder = target / (c.get("folder") or folder_name(str(c.get("title") or c["id"])))
         if not folder.is_dir() or not any(p for p in folder.rglob("*") if p.is_file() and not p.name.startswith(".")):
             run.initial.add(c["id"])
     run.state()  # erst nach run.initial: sonst zeigt der erste Import kurz die Restzeit früherer Läufe
-    write_pferd_config(cfg, courses)
+    if ilias:
+        write_pferd_config(cfg, ilias)
 
     # Erster Import: Fristen aus dem ILIAS-Kalender schon vorab holen, damit die Wochenansicht nicht
     # minutenlang leer bleibt (die Dateien brauchen beim ersten Mal deutlich länger).
-    if run.initial:
+    if run.initial - run.moodle_ids:
         try:
             import keyring
 
@@ -591,11 +603,11 @@ def _sync_logged(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool,
     # versucht es beim nächsten Öffnen oder Hintergrund-Abruf ohnehin wieder.
     attempts = 3 if auto and control is None else 1
     net_wait = 300 if auto and control is None else 20
-    exit_code = 1
+    exit_code = 1 if ilias else 0  # nur Moodle: kein PFERD, kein Exit-Code
     offline = False
     attempt = 1
     for attempt in range(1, attempts + 1):
-        if run.cancelled:  # z. B. während der Fristen vorab abgebrochen: PFERD gar nicht erst starten
+        if run.cancelled or not ilias:  # abgebrochen (z. B. während der Fristen vorab) oder nur Moodle: kein PFERD
             break
         try:
             if not wait_for_network(net_wait, log, sleep=run.sleep):
@@ -613,20 +625,48 @@ def _sync_logged(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool,
         except Cancelled:
             break
 
+    # Moodle-Phase (Weiche Teil 2a): nach PFERD im selben Run, Abbruch nur per Flag
+    moodle_out: dict[str, Any] = {"login": False, "offline": False}
+    if moodle and not run.cancelled:
+        run.moodle_phase = True
+        try:
+            from .moodle.run import sync_in_run
+
+            moodle_out = sync_in_run(run, cfg, moodle, target, log)
+        except Exception as e:  # noqa: BLE001 – nie ohne Eintrag enden (z. B. Import-Fehler in der fertigen App)
+            log(f"Moodle-Abruf fehlgeschlagen: {type(e).__name__}")
+            for c in moodle:
+                if run.courses[c["id"]]["status"] in ("running", "waiting"):
+                    run.courses[c["id"]]["status"] = "error"
+                    run.courses[c["id"]]["problems"].append("Moodle: couldn't update this course")
+            run.problems.append({"course": None, "message": "Moodle: couldn't update your courses"})
+        finally:
+            run.moodle_phase = False
+
     ilias_down = False
-    login_problem = any(any(e in p["message"] for e in AUTH_ERRORS) for p in run.problems)
+    ilias_problems = [p for p in run.problems if p.get("course") not in run.moodle_ids]
+    login_problem = any(any(e in p["message"] for e in AUTH_ERRORS) for p in ilias_problems)
+    # offline nur, wenn jede beteiligte Quelle nicht erreichbar war (eine Quelle offline, die andere geht: error)
+    all_offline = (offline or not ilias) and (moodle_out["offline"] or not moodle)
     if run.cancelled:
         status = "cancelled"
         for c in run.courses.values():
             if c["status"] in ("running", "waiting"):
                 c["status"] = "cancelled"
-    elif offline:
+    elif all_offline:
         status = "offline"
         # Internet geht, nur ILIAS nicht (Wartung, Überlast): Oberfläche sagt dann nicht „check your internet“
-        ilias_down = internet_ok()
-    elif login_problem:
+        ilias_down = internet_ok() if ilias else False
+    elif offline:  # ILIAS nicht erreichbar, Moodle schon: ILIAS-Kurse als Fehler mit Text (sonst zeigt die App nichts)
+        status = "error"
+        for c in ilias:
+            entry = run.courses[c["id"]]
+            if entry["status"] in ("running", "waiting"):
+                entry["status"] = "error"
+                entry["problems"].append("Can't reach ILIAS")
+    elif login_problem:  # nur ILIAS: „login“ führt die App zur ILIAS-Anmeldung und sperrt den Abruf
         status = "login"
-    elif run.problems or exit_code != 0:
+    elif run.problems or exit_code != 0 or any(run.courses[c["id"]]["status"] != "done" for c in moodle):
         status = "error"
     else:
         status = "ok"
@@ -647,7 +687,7 @@ def _sync_logged(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool,
     # Im selben Prozess abgebrochen (run.stopped): die restlichen Schritte auslassen, der Stand bleibt.
     if status in ("ok", "error"):
         with DATA_LOCK:
-            if not run.stopped():
+            if not run.stopped() and ilias:
                 try:
                     from .deadlines import refresh
 
@@ -678,11 +718,11 @@ def _sync_logged(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool,
                 except Exception as e:  # noqa: BLE001
                     log(f"Orga-Folien konnten nicht ausgewertet werden: {type(e).__name__}: {e}")
     # Lernmodule (Selbstlerneinheiten) als Druckansicht holen; PDFs druckt danach die App (auf iOS aus, s. learnmods_enabled)
-    if status in ("ok", "error") and learnmods_enabled() and not run.stopped():
+    if status in ("ok", "error") and learnmods_enabled() and not run.stopped() and ilias:
         try:
             from .learnmods import refresh as refresh_learnmods
 
-            synced = [cid for cid, c in run.courses.items() if c["status"] == "done"]
+            synced = [cid for cid, c in run.courses.items() if c["status"] == "done" and cid not in run.moodle_ids]
             lm = refresh_learnmods(ilias_session, run.learnmods, cfg, synced, run.initial, log,
                                    progress=lambda left: run.state(etaSeconds=round(left), phase="learnmods"))
             run.added += lm["added"]
@@ -711,6 +751,8 @@ def _sync_logged(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool,
         "attempts": attempt, "exit": exit_code, "iliasDown": ilias_down, "courses": run.courses, "initialCourses": sorted(run.initial),
         "added": run.added, "changed": run.changed, "deleted": run.deleted, "problems": run.problems,
     }
+    if moodle:  # Moodle-Anmeldung nötig (Token fehlt/abgelaufen): eigenes Feld statt Status „login“ (der gilt ILIAS)
+        record["moodleLogin"] = bool(moodle_out["login"])
     with open(RUNS, "a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
     write_json(STATE, {"running": False, "lastEnd": ended, "lastStatus": status})

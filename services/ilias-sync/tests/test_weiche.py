@@ -1,4 +1,5 @@
-"""Weiche in sync.py, Teil 1 (M3, Runde 23): Moodle-Kurse gehen nie an den ILIAS-Weg.
+"""Weiche in sync.py (M3): Teil 1 (R23) Moodle-Kurse gehen nie an den ILIAS-Weg; Teil 2a (R25) Moodle-Phase im Lauf
+(ohne Test-Moodle hier; gegen das Test-Moodle: tests/test_weiche_moodle.py).
 
 Läuft wie der Golden-Test als eigener Prozess über tests/golden_sync.py (PFERD-Crawler „local“, Netz, Anmeldung und
 Schlüsselbund gesperrt bzw. aufgezeichnet). Der ILIAS-Teil selbst ist durch tests/test_golden_ilias.py abgesichert,
@@ -34,17 +35,20 @@ class WeicheTest(unittest.TestCase):
         return ws
 
     def test_moodle_kurse_gehen_nicht_an_pferd(self) -> None:
-        for env in ({}, {"ORDO_MOODLE": "1"}):
+        """Gemischte Konfiguration: Moodle-Einträge (gültige und solche, die sich nur als Moodle ausgeben) kommen nie in
+        pferd.cfg. Schalter aus (ORDO_MOODLE=0): nur ILIAS im Lauf, wie heute. Schalter an (Feld in config.json oder
+        ORDO_MOODLE=1): der gültige Moodle-Kurs läuft in der Moodle-Phase mit (Weiche Teil 2a, R25); ohne Token im
+        Schlüsselbund ist er „error“ mit Text, der Lauf „error“ mit `moodleLogin`, nie „login“ (der gilt ILIAS)."""
+        for env in ({"ORDO_MOODLE": "0"}, {}, {"ORDO_MOODLE": "1"}):
             with self.subTest(env=env):
-                ws = self.workspace("weiche-gemischt" + ("-an" if env else ""))
+                switch_on = env != {"ORDO_MOODLE": "0"}
+                ws = self.workspace("weiche-gemischt-" + {"0": "aus", "1": "an"}.get(env.get("ORDO_MOODLE", ""), "feld"))
                 ws.config["courses"] += [MOODLE, FAKE_MOODLE, BROKEN_MOODLE]
                 ws.config["moodle"] = {"enabled": True, "url": "https://moodle.example.org", "username": "student1",
                                        "login": "password"}
                 ws.save_config()
                 snap = ws.run(**env)
                 run = snap["runs"][0]
-                self.assertEqual(run["status"], "ok", snap)
-                self.assertEqual(sorted(run["courses"]), ["crs-101", "grp-202"])  # nur ILIAS im Lauf
                 cfg_text = snap["calls"]["pferdCfg"][0]
                 for cid in ("mdl-86", "crs-77", "mdl-x"):
                     self.assertNotIn(f"[crawl:{cid}]", cfg_text)
@@ -54,29 +58,128 @@ class WeicheTest(unittest.TestCase):
                 # auch kein leerer Ordner für die Moodle-Einträge (tree zählt nur Dateien)
                 self.assertEqual(sorted(p.name for p in ws.target.iterdir()),
                                  ["Kurs A", "Übung - Analysis - Lineare Algebra"])
-                self.assertEqual(run["initialCourses"], ["crs-101", "grp-202"])
                 self.assertEqual(snap["calls"]["blocked"], {})
                 self.assertEqual(snap["calls"]["http"], [])
+                self.assertEqual({c: run["courses"][c]["status"] for c in ("crs-101", "grp-202")},
+                                 {"crs-101": "done", "grp-202": "done"})
+                if not switch_on:
+                    self.assertEqual(run["status"], "ok", snap)
+                    self.assertEqual(sorted(run["courses"]), ["crs-101", "grp-202"])
+                    self.assertNotIn("moodleLogin", run)
+                    self.assertEqual(run["initialCourses"], ["crs-101", "grp-202"])
+                    self.assertNotIn(["get", "Ordo Moodle", "student1@moodle.example.org"], snap["calls"]["keyring"])
+                else:
+                    self.assertEqual(run["status"], "error", snap)
+                    self.assertEqual(sorted(run["courses"]), ["crs-101", "grp-202", "mdl-86"])
+                    self.assertEqual(run["courses"]["mdl-86"]["status"], "error")
+                    self.assertEqual(run["courses"]["mdl-86"]["problems"],
+                                     ["Your Moodle sign-in has expired. Please sign in again."])
+                    self.assertIs(run["moodleLogin"], True)
+                    self.assertIn(["get", "Ordo Moodle", "student1@moodle.example.org"], snap["calls"]["keyring"])
+                    self.assertEqual(run["initialCourses"], ["crs-101", "grp-202", "mdl-86"])
 
-    def test_nur_moodle_gewaehlt_keine_ilias_anmeldung(self) -> None:
-        """Nur Moodle-Kurse gewählt: der ILIAS-Weg startet gar nicht (keine Anmeldung, kein Schlüsselbund, kein PFERD,
-        kein Eintrag). Bis der Moodle-Abruf eingebaut ist (Weiche Teil 2) bleibt es bei „Pick at least one course“."""
-        for env in ({}, {"ORDO_MOODLE": "1"}):
+    def test_nur_moodle_nie_ilias(self) -> None:
+        """Nur Moodle-Kurse gewählt. Schalter aus: kein Lauf („Pick at least one course“), nichts angefasst. Schalter an:
+        der Lauf startet auch ohne ILIAS-Kennung, der ILIAS-Weg aber gar nicht (keine ILIAS-Anmeldung, kein Schlüssel
+        „Studi-Helfer ILIAS“, keine pferd.cfg, kein PFERD); ohne Moodle-Konto: „error“ mit `moodleLogin`."""
+        for env in ({"ORDO_MOODLE": "0"}, {"ORDO_MOODLE": "1"}):
             with self.subTest(env=env):
-                ws = self.workspace("weiche-nur-moodle" + ("-an" if env else ""))
+                ws = self.workspace("weiche-nur-moodle-" + env["ORDO_MOODLE"])
                 for c in ws.config["courses"]:
                     c["selected"] = False
                 ws.config["courses"] += [MOODLE, FAKE_MOODLE]
+                if env["ORDO_MOODLE"] == "1":
+                    del ws.config["username"]  # nur Moodle: kein ILIAS-Konto nötig
                 ws.save_config()
                 snap = ws.run(**env)
-                self.assertEqual(snap["rc"], 1)
-                self.assertEqual(snap["stdout"], [{"type": "error", "code": "not_configured",
-                                                   "message": "Pick at least one course first."}])
-                self.assertEqual((snap["calls"]["ilias.login"], snap["calls"]["keyring"], snap["calls"]["pferdCfg"]),
-                                 ([], [], []))
-                self.assertEqual(snap["runs"], [])
-                self.assertEqual(snap["tree"], {})
+                self.assertEqual((snap["calls"]["ilias.login"], snap["calls"]["pferdCfg"]), ([], []))
+                self.assertFalse([k for k in snap["calls"]["keyring"] if k[1] == "Studi-Helfer ILIAS"])
                 self.assertNotIn("pferd.cfg", snap["dataFiles"])
+                self.assertEqual(snap["tree"], {})
+                if env["ORDO_MOODLE"] == "0":
+                    self.assertEqual(snap["rc"], 1)
+                    self.assertEqual(snap["stdout"], [{"type": "error", "code": "not_configured",
+                                                       "message": "Pick at least one course first."}])
+                    self.assertEqual((snap["runs"], snap["calls"]["keyring"]), ([], []))
+                else:
+                    run = snap["runs"][0]
+                    self.assertEqual((snap["rc"], run["status"], run["moodleLogin"], run["exit"]), (0, "error", True, 0))
+                    self.assertEqual(sorted(run["courses"]), ["mdl-86"])
+                    self.assertFalse(any("<PFERD>" in line for line in snap["log"]))  # PFERD lief nicht
+                    self.assertEqual(snap["calls"]["wait_for_network"], [])  # kein Netz-Check für ILIAS
+
+
+DEAD_PORT_URL = "http://localhost:8399"  # dort antwortet nichts: „Moodle nicht erreichbar“ ohne Test-Moodle
+
+
+def free_port_check(test: unittest.TestCase) -> None:
+    import socket
+
+    try:
+        socket.create_connection(("localhost", 8399), timeout=1).close()
+    except OSError:
+        return
+    test.fail("auf localhost:8399 antwortet etwas; der Test braucht dort einen toten Port")
+
+
+class StatusKombinationTest(unittest.TestCase):
+    """Gesamtstatus aus ILIAS und Moodle (Prüfer R25): offline nur, wenn jede Quelle offline war; eine Quelle offline →
+    error mit Kursen, die einen Text haben (sonst zeigt die App nichts); nie „login“ wegen Moodle."""
+
+    def workspace(self, name: str, ilias: bool) -> tuple[Workspace, dict[str, str]]:
+        free_port_check(self)
+        ws = Workspace(name)
+        ws.put("101/Blatt 1.txt", "A\n", mtime=1_790_000_100)
+        ws.put("202/Blatt 1.txt", "B\n", mtime=1_790_000_200)
+        if not ilias:
+            for c in ws.config["courses"]:
+                c["selected"] = False
+        ws.config["courses"].append(MOODLE)
+        ws.config["moodle"] = {"enabled": True, "url": DEAD_PORT_URL, "username": "student1", "login": "password"}
+        ws.save_config()
+        secret = ws.root / "moodle-secret.json"
+        secret.write_text(json.dumps({"token": "0" * 32}))
+        return ws, {"GOLDEN_MOODLE_SECRET_FILE": str(secret)}
+
+    def test_nur_moodle_offline(self) -> None:
+        """Nur Moodle, Moodle nicht erreichbar, das Internet geht: offline, aber `iliasDown` nur mit ILIAS-Kursen
+        (sonst sagte die App „ILIAS isn't responding“, obwohl gar kein ILIAS dabei ist)."""
+        ws, env = self.workspace("status-nur-moodle-offline", ilias=False)
+        snap = ws.run(GOLDEN_INTERNET="1", **env)
+        run = snap["runs"][0]
+        self.assertEqual((run["status"], run["iliasDown"], run["moodleLogin"]), ("offline", False, False))
+        self.assertEqual(snap["calls"]["internet_ok"], 0)
+
+    def test_ilias_ok_moodle_offline(self) -> None:
+        ws, env = self.workspace("status-moodle-offline", ilias=True)
+        snap = ws.run(**env)
+        run = snap["runs"][0]
+        self.assertEqual((run["status"], run["moodleLogin"]), ("error", False), snap)
+        self.assertEqual({c: run["courses"][c]["status"] for c in run["courses"]},
+                         {"crs-101": "done", "grp-202": "done", "mdl-86": "error"})
+        self.assertTrue(run["courses"]["mdl-86"]["problems"])
+
+    def test_ilias_offline_moodle_offline(self) -> None:
+        for internet, down in (("0", False), ("1", True)):
+            with self.subTest(internet=internet):
+                ws, env = self.workspace(f"status-beide-offline-{internet}", ilias=True)
+                extra = {"GOLDEN_OFFLINE": "1", "GOLDEN_FAST_CLOCK": "1"}
+                if internet == "1":
+                    extra["GOLDEN_INTERNET"] = "1"
+                run = ws.run(**env, **extra)["runs"][0]
+                self.assertEqual((run["status"], run["iliasDown"]), ("offline", down))
+
+    def test_moodle_eintrag_ohne_titel_bricht_ilias_nicht_ab(self) -> None:
+        ws, env = self.workspace("status-ohne-titel", ilias=True)
+        ws.config["courses"][-1] = {"id": "mdl-86", "refId": "86", "source": "moodle", "selected": True}
+        ws.save_config()
+        snap = ws.run(**env)
+        run = snap["runs"][0]
+        self.assertNotIn("stderr", snap)
+        self.assertEqual(snap["rc"], 0)
+        self.assertEqual((run["courses"]["crs-101"]["status"], run["courses"]["mdl-86"]["status"]), ("done", "error"))
+        self.assertEqual(run["courses"]["mdl-86"]["title"], "mdl-86")
+        self.assertIn("Kurs A/Blatt 1.txt", snap["tree"])
 
 
 class IliasKalenderTest(unittest.TestCase):
@@ -115,8 +218,9 @@ class IliasKalenderTest(unittest.TestCase):
 
 
 class IpadVorpruefungTest(unittest.TestCase):
-    """appapi/session.py _precheck (iPad: startSync antwortet sofort) prüft wie sync.sync(): nur Moodle-Kurse gewählt
-    → gleich „Pick at least one course first“ statt eines Abrufs, der im Hintergrund still scheitert (Prüfer R23)."""
+    """appapi/session.py _precheck (iPad: startSync antwortet sofort) prüft wie sync.sync(): Schalter aus und nur
+    Moodle-Kurse → gleich „Pick at least one course first“ (Prüfer R23); Schalter an → nur Moodle geht, auch ohne
+    ILIAS-Kennung, mit ILIAS-Kursen aber nicht ohne (Prüfer R25)."""
 
     def test_wie_sync(self) -> None:
         from studi_sync.appapi import session
@@ -130,6 +234,12 @@ class IpadVorpruefungTest(unittest.TestCase):
         lenient = {"id": "crs-5", "refId": 5, "kind": "crs", "title": "Alt", "selected": 1}  # wie heute: zählt
         CONFIG.write_text(json.dumps({**base, "courses": [MOODLE, lenient]}))
         self.assertIsNone(session._precheck())
+        # Schalter an (Weiche Teil 2a): nur Moodle gewählt geht, auch ohne ILIAS-Kennung
+        no_user = {k: v for k, v in base.items() if k != "username"}
+        CONFIG.write_text(json.dumps({**no_user, "courses": [MOODLE], "moodle": {"enabled": True}}))
+        self.assertIsNone(session._precheck())
+        CONFIG.write_text(json.dumps({**no_user, "courses": [MOODLE, lenient], "moodle": {"enabled": True}}))
+        self.assertEqual(session._precheck(), session._fail("not_logged_in", "You are not signed in. Please sign in again."))
 
 
 class PferdCoursesTest(unittest.TestCase):

@@ -5,6 +5,9 @@
   `status` (done/error/cancelled), `added`, `changed`, `problems`, laufend `state.json` über `run.state()`;
   `run.added`/`run.changed` als `{course, path}` (`changed` mit `previous`), Pfade relativ zum Kursordner in der Form
   auf der Platte; `run.problems` als `{course, message}`. Für M3: `_sync_logged` ruft das für die Moodle-Kurse auf.
+- `sync_in_run(run, cfg, courses, target)`: die Moodle-Phase in `sync._sync_logged` (M3, Weiche Teil 2a): Zugang aus
+  config.json (`sources.moodle_account`) und Schlüsselbund (`credentials`, bei Passwort-Anmeldung stille Neuanmeldung
+  höchstens einmal), dann `sync_courses`, danach die Moodle-Fristen (`deadlines.refresh` → moodle-deadlines.json).
 - `run_once(...)`: eigenständiger Lauf nur mit Moodle-Kursen (Tests, später ein Befehl `moodle-sync`). Erkennt erste
   Importe wie `_sync_logged` (leerer Kursordner), bestimmt den Status (ok/error/offline/login/cancelled) und schreibt
   denselben `runs.jsonl`-Eintrag und dasselbe `state.json` am Ende.
@@ -22,7 +25,7 @@ from typing import Any, Callable, Optional
 from ..common import RUNS, STATE, AppError, log_detail, write_json
 from ..sync import Run, SyncControl, folder_name
 from . import files
-from .client import MoodleClient
+from .client import MSG_TOKEN_INVALID, MoodleClient, MoodleSite, MoodleToken
 
 # Codes, bei denen der ganze Lauf nicht weiterkommt (alle weiteren Kurse würden gleich scheitern)
 _FATAL = {"token_invalid", "mobile_disabled", "maintenance", "unreachable", "moodle_down", "access_denied",
@@ -142,6 +145,74 @@ def sync_courses(run: Run, client: MoodleClient, courses: list[dict[str, Any]], 
     own_problems = [p for p in run.problems if p["course"] in mine]
     out["offline"] = bool(own_problems) and out["network"] >= len(own_problems)  # nur Netzfehler, wie sync.py
     return out
+
+
+def open_client(cfg: dict[str, Any]) -> MoodleClient:
+    """Zugang für einen Lauf: Konto aus config.json (Block `moodle`, nur in gültiger Form), Token aus dem Schlüsselbund.
+    Ohne Konto oder Token → AppError `token_invalid` (Status login, die App zeigt „Sign in again“). Bei
+    Passwort-Anmeldung holt der Client ein abgelaufenes Token höchstens einmal still neu und speichert es."""
+    from ..sources import moodle_account
+    from . import credentials
+
+    account = moodle_account(cfg)
+    if account is None:
+        raise AppError("token_invalid", MSG_TOKEN_INVALID)
+    url, username = account["url"], account["username"]
+    token = credentials.load_token(url, username)
+    if token is None:
+        raise AppError("token_invalid", MSG_TOKEN_INVALID)
+    relogin: Optional[Callable[[], MoodleToken]] = None
+    if account["login"] == "password":
+        def relogin() -> MoodleToken:
+            password = credentials.load_password(url, username)
+            if not password:
+                raise AppError("token_invalid", MSG_TOKEN_INVALID)
+            site = MoodleSite(url)
+            try:
+                new = site.login_password(username, password)
+            finally:
+                site.close()
+            credentials.save(url, username, new, password)
+            return new
+    return MoodleClient(url, token, relogin=relogin)
+
+
+def sync_in_run(run: Run, cfg: dict[str, Any], courses: list[dict[str, Any]], target: Path,
+                log: Callable[[str], None] = lambda s: None) -> dict[str, Any]:
+    """Moodle-Phase im selben Run wie der ILIAS-Abruf (sync._sync_logged). Gibt wie `sync_courses` zurück, ob der
+    Lauf an der Anmeldung (`login`) oder am Netz (`offline`) scheiterte. Scheitert schon der Zugang (kein Konto, kein
+    Token, Seite nicht erreichbar), gilt das für jeden Moodle-Kurs: Status error mit Text, nichts geladen."""
+    try:
+        client = open_client(cfg)
+    except AppError as e:
+        log(f"Moodle: kein Zugang ({e.code})")
+        for c in courses:
+            entry = run.courses.get(c["id"])
+            if entry is None:
+                continue
+            entry["status"] = "error"
+            entry["problems"].append(e.message)
+            item = {"course": c["id"], "message": e.message}
+            if item not in run.problems:
+                run.problems.append(item)
+        return {"login": e.code in _LOGIN, "offline": e.code == "unreachable", "fatal": e.code,
+                "network": len(courses) if e.code == "unreachable" else 0}
+    try:
+        out = sync_courses(run, client, courses, target, log)
+        if not run.cancelled and not out["fatal"]:
+            from . import deadlines
+
+            stopped = lambda: run.cancelled or (run.control is not None and run.control.cancelled)  # noqa: E731
+            try:
+                n = len(deadlines.refresh(client, [c["id"] for c in courses], stop=stopped)["deadlines"])
+                log(f"Fristen aus Moodle: {n}")
+            except deadlines.DeadlinesStopped:
+                log("Moodle-Fristen: abgebrochen (alter Stand bleibt)")
+            except Exception as e:  # noqa: BLE001 – Fristen lassen den Lauf nicht scheitern (wie bei ILIAS)
+                log(f"Moodle-Fristen konnten nicht aktualisiert werden: {type(e).__name__}")
+        return out
+    finally:
+        client.close()
 
 
 def run_once(client: MoodleClient, courses: list[dict[str, Any]], target: Path, trigger: str = "manual",

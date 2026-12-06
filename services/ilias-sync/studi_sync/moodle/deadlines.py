@@ -114,6 +114,10 @@ def quiz_fields(timeopen: int, timeclose: int, title: str) -> tuple[str, str, st
     return day, time, "abgabe", timeclose
 
 
+class DeadlinesStopped(Exception):
+    """Abbruch während der Fristen-Abfrage (Flag des Laufs); die alte moodle-deadlines.json bleibt stehen."""
+
+
 def _optional(problems: list[str], what: str, call: Callable[[], Any], denied: Optional[set[str]] = None) -> Any:
     """Eine Quelle abfragen; verbietet die Uni sie (`access_denied`), fehlt nur diese Quelle (mit Problem). Mit
     `denied` wird eine einmal verbotene Quelle in diesem Lauf nicht noch einmal gefragt."""
@@ -140,9 +144,24 @@ def course_number(value: Any) -> int:
     return int(m.group(1))
 
 
-def collect(client: MoodleClient, course_ids: list[Any], today: Optional[date] = None) -> tuple[list[dict[str, Any]], list[str]]:
+def collect(client: MoodleClient, course_ids: list[Any], today: Optional[date] = None,
+            stop: Optional[Callable[[], bool]] = None) -> tuple[list[dict[str, Any]], list[str]]:
     """Fristen aller angegebenen Moodle-Kurse (Ids als 86 oder „mdl-86“); gibt (Einträge, Probleme) zurück.
-    Anmelde- und Netzfehler → AppError, ungültige Kurs-Id → ValueError (bevor Moodle gefragt wird)."""
+    Anmelde- und Netzfehler → AppError, ungültige Kurs-Id → ValueError (bevor Moodle gefragt wird). `stop()` wird vor
+    jeder Abfrage gefragt (Abbruch des Laufs) → DeadlinesStopped; eine laufende Abfrage endet spätestens am Zeitlimit."""
+
+    real = client
+
+    class _Asking:  # client.call mit Abbruch-Prüfung davor (url wie beim Client)
+        url = real.url
+
+        @staticmethod
+        def call(function: str, **params: Any) -> Any:
+            if stop is not None and stop():
+                raise DeadlinesStopped()
+            return real.call(function, **params)
+
+    client = _Asking()  # type: ignore[assignment]
     today = today or datetime.now(BERLIN).date()
     oldest = today - timedelta(days=PAST_DAYS)
     wanted = {course_number(c) for c in course_ids}
@@ -245,12 +264,14 @@ def collect(client: MoodleClient, course_ids: list[Any], today: Optional[date] =
     return result, list(dict.fromkeys(problems))
 
 
-def refresh(client: MoodleClient, course_ids: list[Any], today: Optional[date] = None) -> dict[str, Any]:
-    """Fristen holen und nach `moodle-deadlines.json` schreiben (Form wie `deadlines.json`, dazu `problems`)."""
+def refresh(client: MoodleClient, course_ids: list[Any], today: Optional[date] = None,
+            stop: Optional[Callable[[], bool]] = None) -> dict[str, Any]:
+    """Fristen holen und nach `moodle-deadlines.json` schreiben (Form wie `deadlines.json`, dazu `problems`).
+    Abbruch über `stop` → DeadlinesStopped, die Datei bleibt dann unverändert."""
     course_ids = [course_number(c) for c in course_ids]  # Aufruffehler sofort und mit klarem Text (nicht als Moodle-Fehler)
     try:
-        deadlines, problems = collect(client, course_ids, today)
-    except AppError:
+        deadlines, problems = collect(client, course_ids, today, stop)
+    except (AppError, DeadlinesStopped):
         raise
     except Exception as e:  # noqa: BLE001 – unerwartete Antwortform: alte Datei bleibt stehen
         log_detail("moodle-deadlines", RuntimeError(type(e).__name__))

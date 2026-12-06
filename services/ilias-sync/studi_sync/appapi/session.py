@@ -203,14 +203,18 @@ def get_sync_state() -> dict[str, Any]:
 def _precheck() -> Optional[dict[str, Any]]:
     """Gleiche Prüfungen wie am Anfang von sync.sync(). Auf dem Mac merkt man das nur im Log des Unterprozesses;
     hier bekommt die Oberfläche gleich den passenden Fehler statt eines Abrufs, der sofort scheitert."""
+    import os
+
+    from ..sources import MOODLE, courses_of, ilias_pferd_courses  # dieselbe Auswahl wie sync.sync()
+
     cfg = common.load_config()
-    if not cfg.get("username"):
+    ilias = ilias_pferd_courses(cfg)
+    moodle = courses_of(cfg, MOODLE, os.environ)
+    if not cfg.get("username") and (ilias or not moodle):
         return _fail("not_logged_in", "You are not signed in. Please sign in again.")
     if not cfg.get("targetDir"):
         return _fail("not_configured", "Choose a folder for your files first.")
-    from ..sources import ilias_pferd_courses  # dieselbe Auswahl wie sync.sync(): Moodle-Kurse zählen (noch) nicht
-
-    if not ilias_pferd_courses(cfg):
+    if not ilias and not moodle:
         return _fail("not_configured", "Pick at least one course first.")
     return None
 

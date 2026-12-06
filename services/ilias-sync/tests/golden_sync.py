@@ -21,7 +21,10 @@ per SIGTERM), ersetzt aber vorher alles, was ILIAS, das Netz oder den echten Sch
 - GOLDEN_DELAY=<s>: feste statt zufällige Wartezeit beim automatischen Lauf;
 - `sync.run_pferd`: schreibt Marken vor und nach PFERDs Ausgabe ins Log (der Test vergleicht alle anderen Zeilen);
 - Netzsperre: Namensauflösung, Verbindungen und Senden außer localhost (und nie zum toten Proxy 127.0.0.1:9) werfen
-  OSError, HTTP über requests wirft ConnectionError; alles wird mitgeschrieben (Adresse ohne Abfrageteil).
+  OSError, HTTP über requests wirft ConnectionError; alles wird mitgeschrieben (Adresse ohne Abfrageteil). HTTP zum
+  eigenen Rechner (Test-Moodle) geht durch und wird nur gezählt (`httpLocal`);
+- GOLDEN_MOODLE_SECRET_FILE=<Datei>: Schlüsselbund-Eintrag für den Dienst „Ordo Moodle“ (JSON wie credentials.py, nur
+  Test-Moodle); Schreiben dorthin bleibt im Speicher. GOLDEN_MOODLE_SLOW=<s>: jeder Moodle-Download wartet so lange.
 
 Am Ende (auch nach SIGTERM) schreibt die Hülle `GOLDEN_CALLS` (JSON). Aufruf nur aus dem Test:
 `python golden_sync.py sync [--auto]` mit STUDI_DATA_DIR (Temp-Ordner), HOME, GOLDEN_SRC, GOLDEN_CALLS.
@@ -55,6 +58,7 @@ for name in ("ORDO_INPROCESS", "ORDO_PLATFORM", "ORDO_LEARNMODS"):
 
 CALLS: dict[str, Any] = {"ilias.login": [], "keyring": [], "wait_for_network": [], "internet_ok": 0, "notify": [],
                          "blocked": [], "http": [], "pferdCfg": [], "slept": None, "calendar": [], "learnmods": []}
+LOCAL_HTTP = {"n": 0}
 
 # ------------------------------------------------------------------ Netzsperre (OSError, damit echte Prüfungen
 # wie internet_ok() oder wait_for_network() „kein Netz“ sehen statt abzustürzen)
@@ -115,7 +119,10 @@ socket.socket.sendto = _sendto  # type: ignore[method-assign]
 
 
 def _write_calls() -> None:
-    Path(os.environ["GOLDEN_CALLS"]).write_text(json.dumps(CALLS, ensure_ascii=False, indent=1))
+    out = dict(CALLS)
+    if LOCAL_HTTP["n"]:
+        out["httpLocal"] = LOCAL_HTTP["n"]  # nur wenn das Test-Moodle gefragt wurde (Golden-Aufnahme bleibt gleich)
+    Path(os.environ["GOLDEN_CALLS"]).write_text(json.dumps(out, ensure_ascii=False, indent=1))
 
 
 atexit.register(_write_calls)
@@ -126,8 +133,14 @@ import requests.adapters  # noqa: E402
 from urllib.parse import urlsplit  # noqa: E402
 
 
+_real_send = requests.adapters.HTTPAdapter.send
+
+
 def _no_http(self: Any, request: Any, *args: Any, **kwargs: Any) -> Any:
     u = urlsplit(request.url)
+    if u.scheme == "http" and u.hostname in ALLOWED:  # Test-Moodle auf dem eigenen Rechner
+        LOCAL_HTTP["n"] += 1
+        return _real_send(self, request, *args, **kwargs)
     CALLS["http"].append(f"{request.method} {u.scheme}://{u.netloc}{u.path}")
     raise requests.exceptions.ConnectionError("golden: HTTP gesperrt")
 
@@ -141,15 +154,26 @@ import keyring.backend  # noqa: E402
 import keyring.errors  # noqa: E402
 
 
+MOODLE_SERVICE = "Ordo Moodle"
+_moodle_secret: dict[str, str] = {}
+if os.environ.get("GOLDEN_MOODLE_SECRET_FILE"):
+    _moodle_secret["value"] = Path(os.environ["GOLDEN_MOODLE_SECRET_FILE"]).read_text()
+
+
 class RecordingKeyring(keyring.backend.KeyringBackend):
     priority = 1  # type: ignore[assignment]
 
     def get_password(self, service: str, username: str) -> Optional[str]:
         CALLS["keyring"].append(["get", service, username])
+        if service == MOODLE_SERVICE and "@localhost:" in username:
+            return _moodle_secret.get("value")
         return None
 
     def set_password(self, service: str, username: str, password: str) -> None:
         CALLS["keyring"].append(["set", service, username])
+        if service == MOODLE_SERVICE and "@localhost:" in username and "value" in _moodle_secret:
+            _moodle_secret["value"] = password  # neues Token nach stiller Neuanmeldung, nur im Speicher
+            return
         raise keyring.errors.PasswordSetError("golden: kein Schreiben")
 
     def delete_password(self, service: str, username: str) -> None:
@@ -291,6 +315,16 @@ if os.environ.get("GOLDEN_FAST_CLOCK") == "1":
     sync.time = FastClock()  # type: ignore[assignment]
 if os.environ.get("GOLDEN_INTERNET") == "1":
     sync.internet_ok = internet_ok
+if os.environ.get("GOLDEN_MOODLE_SLOW"):
+    from studi_sync.moodle import files as _mfiles
+
+    _real_download = _mfiles.download
+
+    def _slow_download(*args: Any, **kwargs: Any) -> Any:
+        _time.sleep(float(os.environ["GOLDEN_MOODLE_SLOW"]))
+        return _real_download(*args, **kwargs)
+
+    _mfiles.download = _slow_download
 if os.environ.get("GOLDEN_ILIAS_OK") == "1":
     from studi_sync import deadlines as _deadlines, learnmods as _learnmods
 
