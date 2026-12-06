@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T21:56:36+01:00",
+ "generated": "2026-12-06T02:31:43+01:00",
  "release": "4.5.17 (Build: 20261207)",
  "wwwroot": "http://localhost:8360",
  "user": "student1",
@@ -8,7 +8,7 @@
  "courses": [
   {
    "key": "ads",
-   "id": 86,
+   "id": 90,
    "shortname": "ordo-ads",
    "fullnameRaw": "<span lang=\"de\" class=\"multilang\">Algorithmen und Datenstrukturen</span><span lang=\"en\" class=\"multilang\">Algorithms and Data Structures</span>",
    "title": "Algorithmen und Datenstrukturen",
@@ -20,9 +20,9 @@
    "files": [
     {
      "section": 0,
-     "sectionId": 673,
+     "sectionId": 705,
      "sectionName": "Allgemeines",
-     "cmid": 736,
+     "cmid": 771,
      "modname": "resource",
      "module": "Organisatorisches",
      "filepath": "/",
@@ -32,9 +32,9 @@
     },
     {
      "section": 1,
-     "sectionId": 674,
+     "sectionId": 706,
      "sectionName": "5. Oktober - 11. Oktober",
-     "cmid": 737,
+     "cmid": 772,
      "modname": "resource",
      "module": "Folien Woche 1",
      "filepath": "/",
@@ -44,9 +44,9 @@
     },
     {
      "section": 2,
-     "sectionId": 675,
+     "sectionId": 707,
      "sectionName": "12. Oktober - 18. Oktober",
-     "cmid": 738,
+     "cmid": 773,
      "modname": "resource",
      "module": "Folien Woche 2",
      "filepath": "/",
@@ -56,9 +56,9 @@
     },
     {
      "section": 2,
-     "sectionId": 675,
+     "sectionId": 707,
      "sectionName": "12. Oktober - 18. Oktober",
-     "cmid": 739,
+     "cmid": 774,
      "modname": "resource",
      "module": "Übungsblatt 2",
      "filepath": "/",
@@ -68,9 +68,9 @@
     },
     {
      "section": 3,
-     "sectionId": 676,
+     "sectionId": 708,
      "sectionName": "19. Oktober - 25. Oktober",
-     "cmid": 740,
+     "cmid": 775,
      "modname": "folder",
      "module": "Material zur Übung",
      "filepath": "/",
@@ -80,9 +80,9 @@
     },
     {
      "section": 3,
-     "sectionId": 676,
+     "sectionId": 708,
      "sectionName": "19. Oktober - 25. Oktober",
-     "cmid": 740,
+     "cmid": 775,
      "modname": "folder",
      "module": "Material zur Übung",
      "filepath": "/Lösungen/",
@@ -92,9 +92,9 @@
     },
     {
      "section": 3,
-     "sectionId": 676,
+     "sectionId": 708,
      "sectionName": "19. Oktober - 25. Oktober",
-     "cmid": 740,
+     "cmid": 775,
      "modname": "folder",
      "module": "Material zur Übung",
      "filepath": "/Lösungen/Alt/",
@@ -104,9 +104,9 @@
     },
     {
      "section": 4,
-     "sectionId": 677,
+     "sectionId": 709,
      "sectionName": "26. Oktober - 1. November",
-     "cmid": 741,
+     "cmid": 776,
      "modname": "resource",
      "module": "Messdaten",
      "filepath": "/",
@@ -116,9 +116,9 @@
     },
     {
      "section": 5,
-     "sectionId": 678,
+     "sectionId": 710,
      "sectionName": "2. November - 8. November",
-     "cmid": 742,
+     "cmid": 777,
      "modname": "assign",
      "module": "Übungsblatt 3",
      "filepath": "/",
@@ -128,9 +128,9 @@
     },
     {
      "section": 4,
-     "sectionId": 677,
+     "sectionId": 709,
      "sectionName": "26. Oktober - 1. November",
-     "cmid": 743,
+     "cmid": 778,
      "modname": "assign",
      "module": "Übungsblatt 1",
      "filepath": "/",
@@ -140,9 +140,9 @@
     },
     {
      "section": 6,
-     "sectionId": 679,
+     "sectionId": 711,
      "sectionName": "9. November - 15. November",
-     "cmid": 744,
+     "cmid": 779,
      "modname": "assign",
      "module": "Übungsblatt 4",
      "filepath": "/",
@@ -152,9 +152,9 @@
     },
     {
      "section": 7,
-     "sectionId": 680,
+     "sectionId": 712,
      "sectionName": "16. November - 22. November",
-     "cmid": 745,
+     "cmid": 780,
      "modname": "assign",
      "module": "Übungsblatt 5",
      "filepath": "/",
@@ -166,9 +166,9 @@
    "hiddenFiles": [
     {
      "section": 9,
-     "sectionId": 682,
+     "sectionId": 714,
      "sectionName": "30. November - 6. Dezember",
-     "cmid": 755,
+     "cmid": 790,
      "modname": "resource",
      "module": "Geheim",
      "filepath": "/",
@@ -178,9 +178,9 @@
     },
     {
      "section": 8,
-     "sectionId": 681,
+     "sectionId": 713,
      "sectionName": "23. November - 29. November",
-     "cmid": 757,
+     "cmid": 792,
      "modname": "resource",
      "module": "Folien Woche 9",
      "filepath": "/",
@@ -191,8 +191,8 @@
    ],
    "deadlines": [
     {
-     "cmid": 742,
-     "instance": 190,
+     "cmid": 777,
+     "instance": 199,
      "modname": "assign",
      "name": "Übungsblatt 3",
      "visible": true,
@@ -209,8 +209,8 @@
      }
     },
     {
-     "cmid": 743,
-     "instance": 191,
+     "cmid": 778,
+     "instance": 200,
      "modname": "assign",
      "name": "Übungsblatt 1",
      "visible": true,
@@ -227,8 +227,8 @@
      }
     },
     {
-     "cmid": 744,
-     "instance": 192,
+     "cmid": 779,
+     "instance": 201,
      "modname": "assign",
      "name": "Übungsblatt 4",
      "visible": true,
@@ -245,8 +245,8 @@
      }
     },
     {
-     "cmid": 745,
-     "instance": 193,
+     "cmid": 780,
+     "instance": 202,
      "modname": "assign",
      "name": "Übungsblatt 5",
      "visible": true,
@@ -264,8 +264,8 @@
      }
     },
     {
-     "cmid": 746,
-     "instance": 194,
+     "cmid": 781,
+     "instance": 203,
      "modname": "assign",
      "name": "Übungsblatt 5 (Gruppe B)",
      "visible": true,
@@ -283,8 +283,8 @@
      }
     },
     {
-     "cmid": 747,
-     "instance": 195,
+     "cmid": 782,
+     "instance": 204,
      "modname": "assign",
      "name": "Gruppenprojekt Meilenstein 1",
      "visible": true,
@@ -302,8 +302,8 @@
      }
     },
     {
-     "cmid": 748,
-     "instance": 196,
+     "cmid": 783,
+     "instance": 205,
      "modname": "assign",
      "name": "Übungsblatt 6",
      "visible": true,
@@ -320,8 +320,8 @@
      }
     },
     {
-     "cmid": 749,
-     "instance": 197,
+     "cmid": 784,
+     "instance": 206,
      "modname": "assign",
      "name": "Freiwillige Zusatzaufgabe",
      "visible": true,
@@ -333,8 +333,8 @@
      "expected": "none"
     },
     {
-     "cmid": 750,
-     "instance": 43,
+     "cmid": 785,
+     "instance": 45,
      "modname": "quiz",
      "name": "Zwischentest Kapitel 1–3",
      "visible": true,
@@ -343,14 +343,14 @@
      },
      "expected": {
       "date": "2026-12-16",
-      "time": "by 09:00",
+      "time": "08:00–09:00",
       "kind": "klausur",
       "done": false
      }
     },
     {
-     "cmid": 751,
-     "instance": 44,
+     "cmid": 786,
+     "instance": 46,
      "modname": "quiz",
      "name": "Online-Quiz 3",
      "visible": true,
@@ -365,8 +365,8 @@
      }
     },
     {
-     "cmid": 756,
-     "instance": 198,
+     "cmid": 791,
+     "instance": 207,
      "modname": "assign",
      "name": "Geheimes Blatt",
      "visible": false,
@@ -380,7 +380,7 @@
    ],
    "events": [
     {
-     "id": 330,
+     "id": 345,
      "name": "Klausur Algorithmen und Datenstrukturen",
      "timestart": 1801557000,
      "timeduration": 7200,
@@ -401,7 +401,7 @@
   },
   {
    "key": "bwl",
-   "id": 87,
+   "id": 91,
    "shortname": "ordo-bwl",
    "fullnameRaw": "Grundlagen der BWL & Rechnungswesen",
    "title": "Grundlagen der BWL & Rechnungswesen",
@@ -413,9 +413,9 @@
    "files": [
     {
      "section": 1,
-     "sectionId": 693,
+     "sectionId": 725,
      "sectionName": "Woche 1: Einführung",
-     "cmid": 759,
+     "cmid": 794,
      "modname": "resource",
      "module": "Vorlesung 1",
      "filepath": "/",
@@ -425,9 +425,9 @@
     },
     {
      "section": 2,
-     "sectionId": 694,
+     "sectionId": 726,
      "sectionName": "Woche 2: Märkte &amp; Preise",
-     "cmid": 760,
+     "cmid": 795,
      "modname": "resource",
      "module": "Vorlesung 2",
      "filepath": "/",
@@ -437,9 +437,9 @@
     },
     {
      "section": 3,
-     "sectionId": 695,
+     "sectionId": 727,
      "sectionName": "Woche 3: Kosten / Leistung",
-     "cmid": 761,
+     "cmid": 796,
      "modname": "resource",
      "module": "Vorlesung 3",
      "filepath": "/",
@@ -449,9 +449,9 @@
     },
     {
      "section": 4,
-     "sectionId": 696,
+     "sectionId": 728,
      "sectionName": "../../Ausbruch",
-     "cmid": 762,
+     "cmid": 797,
      "modname": "folder",
      "module": "../Ordner",
      "filepath": "/",
@@ -461,9 +461,9 @@
     },
     {
      "section": 5,
-     "sectionId": 697,
+     "sectionId": 729,
      "sectionName": "Woche 5: Bilanz",
-     "cmid": 763,
+     "cmid": 798,
      "modname": "resource",
      "module": "Vorlesung 5",
      "filepath": "/",
@@ -473,21 +473,21 @@
     },
     {
      "section": 1,
-     "sectionId": 693,
+     "sectionId": 725,
      "sectionName": "Woche 1: Einführung",
-     "cmid": 764,
+     "cmid": 799,
      "modname": "resource",
      "module": "Vorlesung 1 (Aufzeichnung)",
      "filepath": "/",
      "filename": "VL01_Einführung.pdf",
      "size": 145731,
-     "path": "Woche 1 - Einführung/VL01_Einführung (764).pdf"
+     "path": "Woche 1 - Einführung/VL01_Einführung (799).pdf"
     },
     {
      "section": 6,
-     "sectionId": 698,
+     "sectionId": 730,
      "sectionName": "Neuer Abschnitt",
-     "cmid": 765,
+     "cmid": 800,
      "modname": "resource",
      "module": "Folien A",
      "filepath": "/",
@@ -497,21 +497,21 @@
     },
     {
      "section": 7,
-     "sectionId": 699,
+     "sectionId": 731,
      "sectionName": "Neuer Abschnitt",
-     "cmid": 766,
+     "cmid": 801,
      "modname": "resource",
      "module": "Folien B",
      "filepath": "/",
      "filename": "Folien.pdf",
      "size": 145694,
-     "path": "Neuer Abschnitt/Folien (766).pdf"
+     "path": "Neuer Abschnitt/Folien (801).pdf"
     },
     {
      "section": 8,
-     "sectionId": 700,
+     "sectionId": 732,
      "sectionName": "Kapitel 8: Fett &amp; mehr",
-     "cmid": 767,
+     "cmid": 802,
      "modname": "folder",
      "module": "Übungen &amp; Lösungen",
      "filepath": "/",
@@ -521,9 +521,9 @@
     },
     {
      "section": 8,
-     "sectionId": 700,
+     "sectionId": 732,
      "sectionName": "Kapitel 8: Fett &amp; mehr",
-     "cmid": 767,
+     "cmid": 802,
      "modname": "folder",
      "module": "Übungen &amp; Lösungen",
      "filepath": "/",
@@ -533,9 +533,9 @@
     },
     {
      "section": 8,
-     "sectionId": 700,
+     "sectionId": 732,
      "sectionName": "Kapitel 8: Fett &amp; mehr",
-     "cmid": 767,
+     "cmid": 802,
      "modname": "folder",
      "module": "Übungen &amp; Lösungen",
      "filepath": "/",
@@ -545,9 +545,9 @@
     },
     {
      "section": 8,
-     "sectionId": 700,
+     "sectionId": 732,
      "sectionName": "Kapitel 8: Fett &amp; mehr",
-     "cmid": 767,
+     "cmid": 802,
      "modname": "folder",
      "module": "Übungen &amp; Lösungen",
      "filepath": "/",
@@ -557,9 +557,9 @@
     },
     {
      "section": 9,
-     "sectionId": 701,
+     "sectionId": 733,
      "sectionName": "​",
-     "cmid": 768,
+     "cmid": 803,
      "modname": "resource",
      "module": "Unsichtbar",
      "filepath": "/",
@@ -575,7 +575,7 @@
   },
   {
    "key": "mathe0",
-   "id": 88,
+   "id": 92,
    "shortname": "ordo-mathe0",
    "fullnameRaw": "Mathematik für Informatik 0",
    "title": "Mathematik für Informatik 0",
@@ -587,9 +587,9 @@
    "files": [
     {
      "section": 1,
-     "sectionId": 703,
+     "sectionId": 735,
      "sectionName": "Kapitel 1: Mengen",
-     "cmid": 769,
+     "cmid": 804,
      "modname": "resource",
      "module": "Skript",
      "filepath": "/",
@@ -605,7 +605,7 @@
   },
   {
    "key": "vorkurs",
-   "id": 89,
+   "id": 93,
    "shortname": "ordo-vorkurs",
    "fullnameRaw": "Vorkurs Statistik",
    "title": "Vorkurs Statistik",
@@ -617,9 +617,9 @@
    "files": [
     {
      "section": 0,
-     "sectionId": 704,
+     "sectionId": 736,
      "sectionName": "Allgemeines",
-     "cmid": 770,
+     "cmid": 805,
      "modname": "resource",
      "module": "Ablauf",
      "filepath": "/",

@@ -49,8 +49,9 @@ def submission_done(lastattempt: dict[str, Any]) -> bool:
 
 
 def effective_due(duedate: int, lastattempt: dict[str, Any]) -> int:
-    """Fälligkeit für den Nutzer: Verlängerung (nur im Abgabestand) vor duedate (Überschreibung schon eingerechnet)."""
-    return int(lastattempt.get("extensionduedate") or 0) or int(duedate or 0)
+    """Fälligkeit für den Nutzer: das spätere von Verlängerung (nur im Abgabestand) und duedate (Überschreibung schon
+    eingerechnet), wie Moodle selbst (geändert R17)."""
+    return max(int(lastattempt.get("extensionduedate") or 0), int(duedate or 0))
 
 
 def due_fields(ts: int) -> tuple[str, str]:
@@ -59,6 +60,17 @@ def due_fields(ts: int) -> tuple[str, str]:
     if (dt.hour, dt.minute) == (0, 0):
         return (dt - timedelta(minutes=1)).date().isoformat(), "by midnight"
     return dt.date().isoformat(), f"by {dt:%H:%M}"
+
+
+def quiz_expected(q: dict[str, Any]) -> dict[str, Any]:
+    """Erwartete Frist eines Tests (eigene Umsetzung, README „Fristen“, R17): Klausur nur mit Prüfungswort und
+    Öffnen/Schluss am selben Tag, dann Zeitspanne ab Öffnen; sonst Abgabe bis zum Schluss."""
+    o, c = int(q.get("timeopen") or 0), int(q["timeclose"])
+    od, cd = datetime.fromtimestamp(o, BERLIN), datetime.fromtimestamp(c, BERLIN)
+    if EXAM.search(q["name"]) and o and o < c and od.date() == cd.date():
+        return {"date": od.date().isoformat(), "time": f"{od:%H:%M}–{cd:%H:%M}", "kind": "klausur", "done": False}
+    date, time = due_fields(c)
+    return {"date": date, "time": time, "kind": "abgabe", "done": False}
 
 
 # ------------------------------------------------------------------ Pfad-Regel (eigene Umsetzung, README)
@@ -353,9 +365,7 @@ def _check() -> int:
                 if not int(q["timeclose"]):
                     got_d = "none"
                 else:
-                    date, time = due_fields(int(q["timeclose"]))
-                    got_d = {"date": date, "time": time, "kind": "klausur" if EXAM.search(q["name"]) else "abgabe",
-                             "done": False}
+                    got_d = quiz_expected(q)
             else:
                 problems.append(f"{mc['key']}: unbekannte Frist-Art {d['modname']}")
                 continue
@@ -377,9 +387,15 @@ def _check() -> int:
                   f"{mc['key']}: Rohwerte Termin {e['name']!r}: Moodle {ev['timestart']}/{ev['timeduration']} ≠ Manifest "
                   f"{e['timestart']}/{e['timeduration']}")
             s = datetime.fromtimestamp(int(ev["timestart"]), BERLIN)
-            end = s + timedelta(seconds=int(ev["timeduration"]))
-            got_e = {"date": s.date().isoformat(),
-                     "time": f"{s:%H:%M}–{end:%H:%M}" if int(ev["timeduration"]) else f"{s:%H:%M}",
+            dur = int(ev["timeduration"])
+            end = datetime.fromtimestamp(int(ev["timestart"]) + dur, BERLIN)  # echte Zeit, nicht Wanduhr + Dauer
+            if (s.hour, s.minute) == (0, 0) and (not dur or (end.hour, end.minute) == (0, 0)):
+                when = "all day"
+            elif dur and end.date() == s.date():
+                when = f"{s:%H:%M}–{end:%H:%M}"
+            else:
+                when = f"{s:%H:%M}"
+            got_e = {"date": s.date().isoformat(), "time": when,
                      "kind": "klausur" if EXAM.search(ev["name"]) else "termin"}
             if "location" in e["expected"]:
                 # Ort liefert nur core_calendar_get_calendar_event_by_id, nicht core_calendar_get_calendar_events

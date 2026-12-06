@@ -2,7 +2,7 @@
  "contentType": "application/json",
  "request": {
   "endpoint": "webservice/rest/server.php",
-  "events[courseids][0]": 87,
+  "events[courseids][0]": 91,
   "moodlewsrestformat": "json",
   "moodlewssettingfileurl": "true",
   "moodlewssettingfilter": "true",

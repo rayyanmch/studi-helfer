@@ -447,10 +447,10 @@ $manifest['courses'][] = ordo_course(
         ]],
         // Aufgabe ohne Fälligkeitsdatum → keine Frist
         [6, 'assign', 'Freiwillige Zusatzaufgabe', [], ['record' => ['duedate' => 0], 'deadline' => 'none']],
-        // Test mit Prüfungswort → „klausur“ (Regel EXAM wie deadlines.py)
+        // Test mit Prüfungswort, Öffnen und Schluss am selben Tag → „klausur“ mit Zeitspanne ab Öffnen (Regel R17)
         [7, 'quiz', 'Zwischentest Kapitel 1–3', [], [
             'record' => ['timeopen' => $at('+2 weeks +2 days 08:00'), 'timeclose' => $at('+2 weeks +2 days 09:00')],
-            'deadline' => ['date' => $day('+2 weeks +2 days'), 'time' => 'by 09:00', 'kind' => 'klausur', 'done' => false],
+            'deadline' => ['date' => $day('+2 weeks +2 days'), 'time' => '08:00–09:00', 'kind' => 'klausur', 'done' => false],
         ]],
         // Test mit Schließdatum
         [5, 'quiz', 'Online-Quiz 3', [], [

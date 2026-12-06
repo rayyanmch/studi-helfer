@@ -135,10 +135,7 @@ class FixturesTest(unittest.TestCase):
                         date, time = check_manifest.due_fields(due)
                         got = {"date": date, "time": time, "kind": "abgabe", "done": done}
                     else:
-                        q = quizzes[d["cmid"]]
-                        date, time = check_manifest.due_fields(int(q["timeclose"]))
-                        got = {"date": date, "time": time, "done": False,
-                               "kind": "klausur" if check_manifest.EXAM.search(q["name"]) else "abgabe"}
+                        got = check_manifest.quiz_expected(quizzes[d["cmid"]])
                     self.assertEqual(got, d["expected"])
 
 

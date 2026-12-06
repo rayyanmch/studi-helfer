@@ -1,7 +1,7 @@
 {
  "contentType": "application/json",
  "request": {
-  "courseid": 89,
+  "courseid": 93,
   "endpoint": "webservice/rest/server.php",
   "moodlewsrestformat": "json",
   "moodlewssettingfileurl": "true",
@@ -12,7 +12,7 @@
   {
    "component": null,
    "hiddenbynumsections": 0,
-   "id": 704,
+   "id": 736,
    "itemid": null,
    "modules": [
     {
@@ -26,13 +26,13 @@
        "filename": "Ablauf_Vorkurs.pdf",
        "filepath": "/",
        "filesize": 145718,
-       "fileurl": "http://localhost:8360/webservice/pluginfile.php/870/mod_resource/content/0/Ablauf_Vorkurs.pdf?forcedownload=1",
+       "fileurl": "http://localhost:8360/webservice/pluginfile.php/909/mod_resource/content/0/Ablauf_Vorkurs.pdf?forcedownload=1",
        "isexternalfile": false,
        "license": null,
        "mimetype": "application/pdf",
        "sortorder": 1,
-       "timecreated": 1796504200,
-       "timemodified": 1796504200,
+       "timecreated": 1796520705,
+       "timemodified": 1796520705,
        "type": "file",
        "userid": null
       }
@@ -40,28 +40,28 @@
      "contentsinfo": {
       "filescount": 1,
       "filessize": 145718,
-      "lastmodified": 1796504200,
+      "lastmodified": 1796520705,
       "mimetypes": [
        "application/pdf"
       ],
       "repositorytype": ""
      },
-     "contextid": 870,
+     "contextid": 909,
      "customdata": "{\"filtericon\":true,\"displayoptions\":\"a:1:{s:10:\\\"printintro\\\";i:0;}\",\"display\":5}",
      "dates": [],
      "downloadcontent": 1,
      "groupmode": 0,
-     "id": 770,
+     "id": 805,
      "indent": 0,
-     "instance": 374,
-     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796506897/f/pdf?filtericon=1",
+     "instance": 391,
+     "modicon": "http://localhost:8360/theme/image.php/boost/core/1796520705/f/pdf?filtericon=1",
      "modname": "resource",
      "modplural": "Dateien",
      "name": "Ablauf",
      "noviewlink": false,
      "onclick": "",
      "purpose": "content",
-     "url": "http://localhost:8360/mod/resource/view.php?id=770",
+     "url": "http://localhost:8360/mod/resource/view.php?id=805",
      "uservisible": true,
      "visible": 1,
      "visibleoncoursepage": 1
