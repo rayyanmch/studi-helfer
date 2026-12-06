@@ -119,8 +119,8 @@ def parse_redirect(redirect: Any, wwwroot: str, passport: str) -> tuple[str, str
 
 
 def start(url: Any) -> dict[str, Any]:
-    """Seite prüfen und die Startadresse für das Fenster liefern. Auch bei `typeoflogin` 1 erlaubt (Anbieter-Knöpfe,
-    OAuth); dann entscheidet Moodle in `launch.php`."""
+    """Seite prüfen und die Startadresse für das Fenster liefern. Bei `typeoflogin` 1 nur mit OAuth2-Anbieter (sonst
+    lehnt `launch.php` Apps ab → `sso_unavailable`); `siteRoot` = Moodles `wwwroot` roh für die siteid-Prüfung."""
     from .account import address_ok
     from .client import MoodleSite
 

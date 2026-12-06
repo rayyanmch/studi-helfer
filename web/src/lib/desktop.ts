@@ -54,6 +54,7 @@ export type DesktopErrorCode =
   | "guest_not_allowed"
   | "moodle_error"
   | "sso_failed" // Anmeldung über die Hochschule nicht abgeschlossen (Umleitung fehlt oder passt nicht)
+  | "sso_unavailable" // Seite lässt Apps nicht über die Hochschule anmelden (typeoflogin 1 ohne OAuth2, eigenes App-Schema)
   | "internal";
 
 export type Fail = { ok: false; code: DesktopErrorCode; message: string };

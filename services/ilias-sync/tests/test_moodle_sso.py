@@ -157,6 +157,33 @@ class StartTest(unittest.TestCase):
                 sso.finish(url, PASSPORT, redirect(f"{hashlib.md5(('https://evil.example.org' + PASSPORT).encode()).hexdigest()}:::{'a' * 32}"),
                            site_root="https://evil.example.org")
 
+    def test_finish_speichert_den_echten_kontonamen(self) -> None:
+        """Skeptiker R39: gespeichert wird der Name, den Moodle für das Token meldet (nicht ein fester oder getippter);
+        sonst passte der Schlüssel nie zur Konfiguration."""
+        from unittest import mock
+
+        from studi_sync.moodle import credentials
+
+        url = "https://moodle.example.org"
+        siteid = hashlib.md5((url + PASSPORT).encode()).hexdigest()
+
+        class Client:
+            def __init__(self, *_a: Any, **_k: Any) -> None:
+                pass
+
+            def site_info(self) -> dict[str, Any]:
+                return {"username": "anna.b"}
+
+            def close(self) -> None:
+                pass
+
+        self.addCleanup(credentials.delete, url, "anna.b")
+        with mock.patch("studi_sync.moodle.client.MoodleClient", Client):
+            got = sso.finish(url, PASSPORT, redirect(f"{siteid}:::{'a' * 32}"))
+        self.assertEqual(got["username"], "anna.b")
+        self.assertIsNotNone(credentials.load_token(url, "anna.b"))
+        self.assertIsNone(credentials.load_token(url, USER))
+
     def test_fremde_angaben_nicht_uebernommen(self) -> None:
         got = self.start({"typeoflogin": 2, "wwwroot": "https://evil.example.org",
                           "launchurl": "https://evil.example.org/admin/tool/mobile/launch.php"})
