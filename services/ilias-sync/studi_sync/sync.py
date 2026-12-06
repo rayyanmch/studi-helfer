@@ -241,6 +241,44 @@ def _read(path: Path, default: Any) -> Any:
         return default
 
 
+def source_label(course_ids: list[Any]) -> str:
+    """Quelle neuer Dateien für Mitteilungen: „ILIAS“ (wie bisher), „Moodle“ oder „ILIAS and Moodle“ (Kurs-Id „mdl-…“)."""
+    moodle = {str(c).startswith("mdl-") for c in course_ids}
+    return "ILIAS and Moodle" if moodle == {True, False} else "Moodle" if moodle == {True} else "ILIAS"
+
+
+def run_notice(status: str, added: list[dict[str, Any]], courses: dict[str, Any], moodle_login: bool,
+               moodle_signed_out: bool = False) -> Optional[str]:
+    """Mitteilung am Ende eines automatischen Laufs (ohne Fristen-Erinnerung). Ohne Moodle-Kurse genau wie bisher.
+    Mit Moodle-Kursen (Prüfer R34): neue Dateien werden auch gemeldet, wenn die andere Quelle einen Fehler hat; fehlt
+    nur die Moodle-Anmeldung, sagt die Mitteilung das – nach bewusstem Abmelden (kein Konto) aber gar nichts dazu."""
+    n = len(added)
+    if not any(str(cid).startswith("mdl-") for cid in courses):
+        if status == "login":
+            return "Your ILIAS sign-in expired. Please sign in again in Ordo."
+        if status == "offline":
+            # Kein Netz beim Aufwachen ist normal; keine Mitteilung ohne Handlungsmöglichkeit.
+            # Der nächste Lauf (oder der Start der App) holt es nach, die App zeigt den Stand.
+            return None
+        if status != "ok":
+            return "Couldn't check for new files. Open Ordo for details."
+        return f"{n} new file{'s' if n != 1 else ''} from {source_label([a.get('course') for a in added])}" if n else None
+    if status == "login":  # ILIAS-Anmeldung abgelaufen: wie bisher, sie führt in der App zur ILIAS-Anmeldung
+        return "Your ILIAS sign-in expired. Please sign in again in Ordo."
+    if status == "offline":
+        return None
+    files = f"{n} new file{'s' if n != 1 else ''} from {source_label([a.get('course') for a in added])}" if n else None
+    if status == "ok":
+        return files
+    ilias_error = any(not str(cid).startswith("mdl-") and isinstance(c, dict) and c.get("status") == "error"
+                      for cid, c in courses.items())
+    if moodle_login and not ilias_error:
+        problem = None if moodle_signed_out else "Your Moodle sign-in has expired. Please sign in again in Ordo."
+    else:
+        problem = "Couldn't check for new files. Open Ordo for details."
+    return f"{files}. {problem}" if files and problem else files or problem
+
+
 def _moodle_on() -> bool:
     from .sources import moodle_switch  # nur Standardbibliothek
 
@@ -793,17 +831,11 @@ def _sync_logged(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool,
     log(f"Fertig: {status}, {len(run.added)} neu, {round(ended - run.started)} s")
 
     if control is None and auto and status != "cancelled" and cfg.get("notifications", True) and not app_running():
-        n = len(run.added)
-        if status == "login":
-            notify("Your ILIAS sign-in expired. Please sign in again in Ordo.")
-        elif status == "offline":
-            # Kein Netz beim Aufwachen ist normal; keine Mitteilung ohne Handlungsmöglichkeit.
-            # Der nächste Lauf (oder der Start der App) holt es nach, die App zeigt den Stand.
-            pass
-        elif status != "ok":
-            notify("Couldn't check for new files. Open Ordo for details.")
-        elif n:
-            notify(f"{n} new file{'s' if n != 1 else ''} from ILIAS")
+        from .sources import moodle_account  # nur Standardbibliothek
+
+        text = run_notice(status, run.added, run.courses, bool(record.get("moodleLogin")), moodle_account(cfg) is None)
+        if text:
+            notify(text)
         try:
             digest = deadline_digest()
             if digest:

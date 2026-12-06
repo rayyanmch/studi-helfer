@@ -261,7 +261,7 @@ async function chooseFolder() {
   const cfg = backend.loadConfig();
   const start = cfg.targetDir || backend.DEFAULT_TARGET;
   const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? undefined, {
-    title: "Destination folder for ILIAS files",
+    title: sources.moodleSwitch(cfg) ? "Destination folder for your course files" : "Destination folder for ILIAS files",
     defaultPath: fs.existsSync(start) ? start : path.dirname(start),
     properties: ["openDirectory", "createDirectory", "promptToCreate"],
     buttonLabel: "Choose",
@@ -471,6 +471,12 @@ function pushState() {
 }
 
 /** Mitteilung „3 new files in BWL, Mathe I“ (klickbar), wenn die App gerade nicht im Vordergrund ist. */
+/** Quelle neuer Dateien: „ILIAS“ (wie bisher), „Moodle“ oder „ILIAS and Moodle“ (wie source_label in sync.py). */
+function sourceLabel(courseIds) {
+  const moodle = new Set(courseIds.map((c) => String(c).startsWith("mdl-")));
+  return moodle.size === 2 ? "ILIAS and Moodle" : moodle.has(true) ? "Moodle" : "ILIAS";
+}
+
 async function notifyNewFiles() {
   const cfg = backend.loadConfig();
   if (cfg.notifications === false || !Notification.isSupported()) return;
@@ -484,7 +490,7 @@ async function notifyNewFiles() {
   const names = [...new Set(added.map((a) => modules.find((m) => m.id === moduleOfCourse.get(a.course))?.name).filter(Boolean))];
   const n = new Notification({
     title: `${added.length} new ${added.length === 1 ? "file" : "files"}`,
-    body: names.length ? `in ${names.slice(0, 3).join(", ")}${names.length > 3 ? " and more" : ""}` : "from ILIAS",
+    body: names.length ? `in ${names.slice(0, 3).join(", ")}${names.length > 3 ? " and more" : ""}` : `from ${sourceLabel(added.map((a) => a.course))}`,
   });
   n.on("click", () => {
     const win = BrowserWindow.getAllWindows()[0] ?? createWindow();

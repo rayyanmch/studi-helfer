@@ -168,6 +168,26 @@ class WeicheMoodleLiveTest(unittest.TestCase):
         self.assertNotIn("falsch-für-den-Test", json.dumps(snap))
 
 
+    def test_mitteilungen_nennen_die_quelle(self) -> None:
+        """R34: Automatischer Lauf bei geschlossener App: neue Dateien „from Moodle“ bzw. „from ILIAS and Moodle“
+        (ohne Moodle wie bisher „from ILIAS“, Golden-Test); fehlt nur die Moodle-Anmeldung, sagt die Mitteilung das."""
+        ws, env = self.workspace("live-mitteilung", {"token": self.token})
+        notes = ws.run("--auto", GOLDEN_NOTIFY="1", **env)["calls"]["notify"]
+        self.assertEqual(notes[0], f"{len(self.expected)} new files from Moodle")
+        ws, env = self.workspace("live-mitteilung-gemischt", {"token": self.token}, with_ilias=True)
+        notes = ws.run("--auto", GOLDEN_NOTIFY="1", **env)["calls"]["notify"]
+        self.assertEqual(notes[0], f"{len(self.expected) + 2} new files from ILIAS and Moodle")
+        ws, env = self.workspace("live-mitteilung-falsch", {"token": "0" * 32, "password": "falsch-für-den-Test"})
+        notes = ws.run("--auto", GOLDEN_NOTIFY="1", **env)["calls"]["notify"]
+        self.assertEqual(notes[0], "Your Moodle sign-in has expired. Please sign in again in Ordo.")
+        # bewusst abgemeldet (Konto ohne Anmeldeart, wie nach moodleLogout): keine Mitteilung dazu
+        ws, env = self.workspace("live-mitteilung-abgemeldet", {})
+        del ws.config["moodle"]["login"]
+        ws.save_config()
+        snap = ws.run("--auto", GOLDEN_NOTIFY="1", **env)
+        self.assertEqual((snap["runs"][0]["status"], snap["runs"][0]["moodleLogin"]), ("error", True))
+        self.assertFalse([n for n in snap["calls"]["notify"] if "Moodle" in n or "Couldn't" in n], snap["calls"]["notify"])
+
     def test_ilias_offline_moodle_ok(self) -> None:
         """ILIAS nicht erreichbar, Moodle schon: Status „error“ (nicht offline), die ILIAS-Kurse sind „error“ mit Text
         (sonst zeigt die App gar keinen Hinweis), die Moodle-Kurse sind fertig (Prüfer R25)."""

@@ -455,5 +455,74 @@ class DigestMoodleTest(FristenTest):
     test_python = test_node_gleich = test_ohne_moodle_stand_bleibt_alles = test_nfd_pfad = None  # type: ignore[assignment]
 
 
+class RunNoticeTest(unittest.TestCase):
+    """R34: Mitteilung am Ende eines automatischen Laufs (sync.run_notice). Ohne Moodle genau die alten Texte."""
+
+    def test_ilias_texte_wie_bisher(self) -> None:
+        from studi_sync import sync
+
+        ilias = {"crs-1": {"status": "done"}, "crs-2": {"status": "error"}}
+        self.assertEqual(sync.run_notice("login", [], ilias, False), "Your ILIAS sign-in expired. Please sign in again in Ordo.")
+        self.assertIsNone(sync.run_notice("offline", [{"course": "crs-1"}], ilias, False))
+        self.assertEqual(sync.run_notice("error", [], ilias, False), "Couldn't check for new files. Open Ordo for details.")
+        self.assertEqual(sync.run_notice("ok", [{"course": "crs-1"}], ilias, False), "1 new file from ILIAS")
+        self.assertEqual(sync.run_notice("ok", [{"course": "crs-1"}, {"course": "grp-2"}], ilias, False),
+                         "2 new files from ILIAS")
+        self.assertIsNone(sync.run_notice("ok", [], ilias, False))
+
+    def test_moodle(self) -> None:
+        from studi_sync import sync
+
+        added = [{"course": "mdl-98"}, {"course": "mdl-99"}]
+        self.assertEqual(sync.run_notice("ok", added, {}, False), "2 new files from Moodle")
+        self.assertEqual(sync.run_notice("ok", added + [{"course": "crs-1"}], {}, False), "3 new files from ILIAS and Moodle")
+        moodle_err = {"mdl-98": {"status": "error"}, "crs-1": {"status": "done"}}
+        self.assertEqual(sync.run_notice("error", [], moodle_err, True),
+                         "Your Moodle sign-in has expired. Please sign in again in Ordo.")
+        # ILIAS hat auch einen Fehler, oder Moodle-Fehler ohne Anmeldeproblem: allgemeiner Text
+        self.assertEqual(sync.run_notice("error", [], {**moodle_err, "crs-1": {"status": "error"}}, True),
+                         "Couldn't check for new files. Open Ordo for details.")
+        self.assertEqual(sync.run_notice("error", [], moodle_err, False),
+                         "Couldn't check for new files. Open Ordo for details.")
+        self.assertEqual(sync.source_label([]), "ILIAS")  # ohne Angabe wie bisher
+
+    def test_gemischt_und_abgemeldet(self) -> None:
+        """Prüfer R34: neue Dateien der einen Quelle gehen bei einem Fehler der anderen nicht verloren; nach bewusstem
+        Abmelden von Moodle (kein Konto) keine „expired“-Mitteilung bei jedem Lauf."""
+        from studi_sync import sync
+
+        ilias_files = [{"course": "crs-1"}] * 3
+        moodle_expired = {"crs-1": {"status": "done"}, "mdl-98": {"status": "error"}}
+        self.assertEqual(sync.run_notice("error", ilias_files, moodle_expired, True),
+                         "3 new files from ILIAS. Your Moodle sign-in has expired. Please sign in again in Ordo.")
+        self.assertEqual(sync.run_notice("error", ilias_files, moodle_expired, True, moodle_signed_out=True),
+                         "3 new files from ILIAS")
+        self.assertIsNone(sync.run_notice("error", [], {"mdl-98": {"status": "error"}}, True, moodle_signed_out=True))
+        ilias_down = {"crs-1": {"status": "error"}, "mdl-98": {"status": "done"}}
+        self.assertEqual(sync.run_notice("error", [{"course": "mdl-98"}] * 2, ilias_down, False),
+                         "2 new files from Moodle. Couldn't check for new files. Open Ordo for details.")
+        # ohne Moodle-Kurse unverändert: Fehler verschluckt die neuen Dateien wie bisher
+        self.assertEqual(sync.run_notice("error", ilias_files, {"crs-1": {"status": "error"}}, False),
+                         "Couldn't check for new files. Open Ordo for details.")
+        self.assertEqual(sync.run_notice("login", ilias_files, moodle_expired, True),
+                         "Your ILIAS sign-in expired. Please sign in again in Ordo.")
+
+    def test_mac_gleiche_quelle(self) -> None:
+        """sourceLabel in main.js rechnet wie source_label (Mitteilung der laufenden App, wenn kein Modulname da ist)."""
+        from studi_sync import sync
+
+        text = (REPO / "desktop/main.js").read_text()
+        start = text.index("function sourceLabel(")
+        body = text[start:text.index("\n}\n", start) + 3]
+        cases = [[], ["crs-1"], ["mdl-5"], ["mdl-5", "crs-1"], ["grp-2", "mdl-x"], [None]]
+        script = body + "process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).map(sourceLabel)))"
+        r = subprocess.run(["node", "-e", script, json.dumps(cases)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [sync.source_label(c) for c in cases])
+        # und main.js nutzt es (Mitteilung) und lässt den Ordnerdialog ohne Schalter wie bisher
+        self.assertIn("`from ${sourceLabel(added.map((a) => a.course))}`", text)
+        self.assertIn('sources.moodleSwitch(cfg) ? "Destination folder for your course files" : "Destination folder for ILIAS files"', text)
+
+
 if __name__ == "__main__":
     unittest.main()

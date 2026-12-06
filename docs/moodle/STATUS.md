@@ -8,9 +8,9 @@ Noch nicht fertig. Hier steht am Ende die Zusammenfassung für Rayyan und Mika.
 
 ## Aktuelle Runde
 
-- Letzte Runde: 2026-12-06 12:04 (Runde 33 fertig, Prüfrunde; Zeit per `date`)
-- Runde: 33 → als Nächstes Runde 34
-- Nächster Schritt (Runde 34, M3-Rest): Texte ohne „ILIAS“ in Mitteilungen und Fehlertexten, wenn Moodle-Kurse betroffen sind (`sync.py` Mitteilungen „from ILIAS“/„Your ILIAS sign-in expired“, Status-Texte der App bei nur Moodle, `iliasDown`), mit Tests, dass ILIAS-Texte gleich bleiben; danach Netz-Warten für reine Moodle-Läufe und die ILIAS-Annahmen-Liste abschließen (M3-Haken). Nächste Prüfrunde: 36 (mit Frische Augen). **Manifest gilt bis 10.12. 18:00**.
+- Letzte Runde: 2026-12-06 12:24 (Runde 34 fertig; Zeit per `date`)
+- Runde: 34 → als Nächstes Runde 35
+- Nächster Schritt (Runde 35, M3-Rest): Netz-Warten für reine Moodle-Läufe beim automatischen Abruf (heute nur ILIAS: bis zu 3 × 300 s; README „Bekannte Grenzen“ Teil 2a), mit Test; dann die Liste „Bekannte ILIAS-Annahmen“ in LOOP.md Punkt für Punkt abhaken oder begründet offen lassen (M3-Haken), danach die letzte M3-Zeile (Regression, Golden, Helfer-Build, App-Start) belegen und M3 schließen. Nächste Prüfrunde: 36 (mit Frische Augen). **Manifest gilt bis 10.12. 18:00**.
 - Zeiten im Protokoll nur aus `date` oder Commit-Zeiten.
 
 ## Ausgangslage (Runde 0)
@@ -70,7 +70,7 @@ Hinweise: Laufzeit-Warnungen „über 0,5 s“ in `eval/run.py` (orga 0,52 s, sh
 - [ ] Alle Punkte unter „Bekannte ILIAS-Annahmen“ in LOOP.md erledigt oder bewusst begründet offen (je Punkt eine Zeile hier).
 - [ ] Netz warten und wiederholen auch für reine Moodle-Läufe (heute nur ILIAS: bis zu 3 × 300 s beim automatischen Abruf); laufende Moodle-Abfragen bei „Stop“ schneller beenden (heute bis zum Zeitlimit 30 s). (Prüfer R25)
 - [x] Auswertungen nach dem Abruf (`sheets.py`, `orga.py`, `pdfshape.py`, `textindex.py`) nur für aktive Kurse (ILIAS wie heute, Moodle nur mit Schalter an). (Beleg: Runde 31; `sources.active_courses`, `tests/test_auswertungen_r31.py` `ActiveCoursesTest`/`AuswertungenTest`, echte Konfiguration der Momentaufnahme = alte Auswahl, eval 146/146 und 42/42)
-- [ ] Moodle-Fristen fertig einbinden (aus R17/R19, README „Für M3“): ~~Datei beobachten (`watchDeadlineFiles`, `deadline_stamp`), `deadline_digest`~~ (R32 erledigt), ~~Blatt-Fristen aus Moodle-Aufgaben unterdrücken (auch bei Verlängerung)~~ (R31 erledigt), ~~Schalter aus → keine Moodle-Einträge~~ (R32), ~~Moodle-Kurse als Module (Kursname in Mitteilungen, Serien-Id je Kurs)~~ (seit R28 eigene Module; Erinnerungen nennen den Modulnamen, Serien-Id `sess|mod-mdl-…|…`; Skeptiker R33 bestätigt), offen: Texte ohne „ILIAS“.
+- [ ] Moodle-Fristen fertig einbinden (aus R17/R19, README „Für M3“): ~~Datei beobachten (`watchDeadlineFiles`, `deadline_stamp`), `deadline_digest`~~ (R32 erledigt), ~~Blatt-Fristen aus Moodle-Aufgaben unterdrücken (auch bei Verlängerung)~~ (R31 erledigt), ~~Schalter aus → keine Moodle-Einträge~~ (R32), ~~Moodle-Kurse als Module (Kursname in Mitteilungen, Serien-Id je Kurs)~~ (seit R28 eigene Module; Erinnerungen nennen den Modulnamen, Serien-Id `sess|mod-mdl-…|…`; Skeptiker R33 bestätigt), ~~Texte ohne „ILIAS“ in Mitteilungen~~ (R34: `sync.run_notice`/`source_label`, `sourceLabel` und Ordnerdialog in `main.js`); offen bis M5: Texte der Oberfläche (`web/`, z. B. „No connection to ILIAS“, Login-Bildschirm).
 - [ ] **Teil 1 erledigt (R23):** Moodle-Einträge gehen nie an den ILIAS-Weg (`sync.sync`, iPad-`_precheck`, `deadlines.refresh` nehmen `sources.ilias_pferd_courses`), ILIAS-Auswahl wie vorher; Beleg Runde 23, Golden-Test unverändert, `tests/test_weiche.py`, Suite 231. **Teil 2a erledigt (R25):** Moodle-Phase im selben Lauf (Mac und iPad), nur Moodle ohne ILIAS-Konto und ohne ILIAS-Schritt, Abbruch per Flag, Gesamtstatus, `moodleLogin` statt `login`, Moodle-Fristen; Beleg Runde 25, `tests/test_weiche_moodle.py` gegen das Test-Moodle, Golden-Test unverändert. **Teil 2b erledigt (R26):** Helfer-Befehle `moodle-check`, `moodle-login`, `moodle-courses`, `moodle-logout` (Beleg Runde 26, `tests/test_moodle_commands.py`, gebauter Helfer beantwortet sie). **Teil 2c, erster Schritt erledigt (R28):** Einrichtung mit zwei Quellen (`desktop/lib/setup.js` für `main.js` und `node_dump.js`, `appapi/files.py`, `login` auf Mac und iPad), Module und Layout getrennt nach Quelle; Beleg Runde 28, `tests/test_setup_quellen.py`, Parität mit `mdl-`-Fällen, alt = neu auf der Datenkopie, App mit leerem Datenordner. **Teil 2c, zweiter Schritt erledigt (R29):** IPC `moodleCheck`/`moodleLogin`/`moodleCourses`/`moodleLogout` (Mac `desktop/lib/moodle-ipc.js`, iPad `appapi` + `ios-backend.ts`), Kontowechsel löscht alte Kurse, Stand und Schlüssel, Abmelden je Quelle, `configured`, `getStatus.moodle`, Start-Abruf, `desktop.ts` optional; Beleg Runde 29 (`MoodleIpcTest`, iPad live, E2E in der App gegen das Test-Moodle). Offen in M5: ILIAS-Abmelden schaltet den Abruf auch für Moodle aus; Text „sign-in has expired“ ohne vorherige Anmeldung.
 - [ ] Electron: `backend.js`, IPC, `preload.js`, `desktop.ts` (nur optionale Erweiterungen), `lmsUrl` neben `iliasUrl`; Python-Port in `appapi/`, `node_dump.js` mitgezogen, Parität grün.
 - [ ] Volle Regression ohne neue Rückschritte, Golden-Test gleich, Helfer-Build antwortet, App startet mit Schalter aus unverändert (Beleg).
@@ -381,6 +381,13 @@ Neueste unten. Je Runde ein Eintrag: Datum · Aufgabe · Beleg (Befehl → Ergeb
   - Gegencheck: vier eingebaute Fehler (spätere/frühere Mac und iPad, Gleichstand ignoriert, Listen-Datum) → alle rot.
   - Belege nach allen Änderungen: volle Regression `regress33b` (Kopfzeile „@ 5e89f88+Änderungen“) → „7 grün, 0 rot“ („Ran 370 tests … OK“, ohne skipped, „146/146“, „42/42“, „305/305“, „257/257“, „53/53“, lint, build).
 
+- **Runde 34** · 2026-12-06 12:06–12:24 · M3-Rest: Mitteilungen ohne „ILIAS“, wo Moodle gemeint ist.
+  - Orientierung: Sperre eigene (erneuert), `git status` leer, launchd-Prüfsumme gleich, keine fremden Commits.
+  - Gebaut: `sync.source_label`/`run_notice` (Mitteilung am Ende eines automatischen Laufs als reine Funktion): neue Dateien „from ILIAS“ (wie bisher), „from Moodle“, „from ILIAS and Moodle“; fehlt nur die Moodle-Anmeldung, „Your Moodle sign-in has expired. Please sign in again in Ordo.“; `main.js` `sourceLabel` (Mitteilung der laufenden App ohne Modulnamen) und Ordnerdialog mit Schalter „Destination folder for your course files“. Ohne Moodle identische Texte (Golden-Test unverändert).
+  - Belege: `RunNoticeTest` (ILIAS-Texte wie bisher, Moodle-Fälle, `sourceLabel` = `source_label` über Node), Live-Test über die Golden-Hülle mit `--auto` und Mitteilungen (nur Moodle „27 new files from Moodle“, gemischt „29 new files from ILIAS and Moodle“, falsches Passwort → Moodle-Text); drei eingebaute Fehler rot; App mit leerem Datenordner gestartet, keine Fehler.
+  - **Prüfer** (Agent; 20 000 Zufallsfälle ohne Moodle alt = neu): (1) nach bewusstem Abmelden von Moodle meldete jeder automatische Lauf „sign-in has expired“ → ohne Konto keine Mitteilung dazu; (2) ein Fehler der einen Quelle verschluckte die neuen Dateien der anderen (z. B. ILIAS 3 neu + Moodle abgelaufen → nur Moodle-Text) → in Läufen mit Moodle-Kursen beides in einem Satz, reine ILIAS-Läufe wie bisher; Testlücken (Nutzung von `sourceLabel`, Dialogtitel) geschlossen; iPad-Mitteilung mit rohen Kurs-Ids → Backlog (M7). Gegencheck: drei eingebaute Fehler zu den Korrekturen → rot.
+  - Belege nach allen Änderungen: volle Regression `regress34b` → „7 grün, 0 rot“ („Ran 375 tests … OK“, ohne skipped, „146/146“, „42/42“, „305/305“, „257/257“, „53/53“, lint, build); launchd-Prüfsumme gleich.
+
 ## Entscheidungen
 
 Vom Loop selbst getroffen, mit Grund. Rayyan kann jede davon kippen.
@@ -459,6 +466,8 @@ Erste Einschätzung (R0, noch ohne Prüfung an Doku/Code):
 - (R30, ILIAS heute) Zwei gewählte ILIAS-Kurse mit gleichem Titel (auch nur in Groß/klein oder NFC/NFD verschieden) landen nach `applyLayout` im selben Ordner `<Modul>/Lecture`: `buildModules` gibt beiden Teilen „Lecture“, `desiredFolders` daraus gleiche Ziele (saveSetup hatte sie getrennt). Sind die Ordner schon geladen, bleibt der zweite Kurs, wo er ist. ILIAS-Verhalten, nicht angefasst · mittel · S
 - (R30) `moodle-check` ohne Schema: TLS-Fehler gegen einen http-Server meldet `unreachable` („Check your internet connection“); eigener Code mit passendem Text (z. B. „This address doesn't support a secure connection“) · niedrig · S
 - (R30) Zeitlimit für Schlüsselbund-Zugriffe im Helfer (ohne Standard-Schlüsselbund wartet `keyring` endlos auf einen macOS-Dialog; in der App kommt das nicht vor, in Handtests mit umgeleitetem `HOME` schon) · niedrig · M
+
+- (R34, iPad heute) Mitteilung zu neuen Dateien bei geschlossener App (`mobile/ios/App/App/OrdoBackground.swift`) nennt rohe Kurs-Ids („In crs-123, mdl-98.“) statt Kursnamen; betrifft ILIAS schon heute · mittel · S (M7)
 
 ## Abgelehnte Prüfer-Befunde
 
