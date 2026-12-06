@@ -7,6 +7,7 @@ Gemeinsames Gedächtnis für alle KI-Agenten und Menschen im Projekt. Wird über
 
 Wer gerade woran arbeitet (Person, Aufgabe, betroffene Dateien). Eintragen beim Start, löschen wenn fertig.
 
+- 2026-12-07, Rayyans Agent: **„Nur Moodle“ in der App (M5, Teil 1: Anmeldung + Einrichtung)**, damit Studis ohne ILIAS (z. B. TH Köln, Fakultät 03) Ordo nutzen können. Dateien: `web/src/components/Login.tsx`, `AppShell.tsx`, `Setup.tsx`, `web/src/lib/app-store.ts`, `desktop/main.js`, `desktop/lib/setup.js`, ggf. `desktop/preload.js`, `web/src/lib/desktop.ts`. Mika: bitte bis zum Push nicht an Login/Setup.
 
 
 
