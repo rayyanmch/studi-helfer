@@ -8,9 +8,9 @@ Noch nicht fertig. Hier steht am Ende die Zusammenfassung für Rayyan und Mika.
 
 ## Aktuelle Runde
 
-- Letzte Runde: 2026-12-06 03:24 (Runde 19 fertig, **M2 abgeschlossen**; Zeit per `date`)
-- Runde: 19 → als Nächstes Runde 20
-- Nächster Schritt (Runde 20, M3 erster Punkt): Golden-Test für den ILIAS-Abruf auf dem Mac-Weg (LOOP.md „Werkzeuge“): `python -m studi_sync sync` als Unterprozess mit einem PFERD-Crawler vom Typ `local` (wie `mobile/parity/session_test.py`, aber Mac-Weg), Ergebnis (`runs.jsonl` ohne Zeiten, `state.json`, Ordnerbaum) gegen eine Aufnahme vergleichen – **vor jeder Änderung an `sync.py`**. Nächste Prüfrunde: 21. **Manifest gilt bis 10.12. 18:00**.
+- Letzte Runde: 2026-12-06 04:09 (Runde 20 fertig; Zeit per `date`)
+- Runde: 20 → als Nächstes Runde 21 (**Prüfrunde**: volle Regression mit `--build`, Helfer-Build und Imports, Fixtures `--check --scenarios`, Skeptiker, Test der Tests; Kreativ nur wenn Backlog < 5)
+- Danach (Runde 22, M3): Schalter festlegen (`ORDO_MOODLE=1` zum Entwickeln, später Feld in `config.json`) und Konfiguration für Quellen (rückwärtskompatibel); der Golden-Test muss dabei unverändert grün bleiben. **Manifest gilt bis 10.12. 18:00**.
 - Zeiten im Protokoll nur aus `date` oder Commit-Zeiten.
 
 ## Ausgangslage (Runde 0)
@@ -64,7 +64,7 @@ Hinweise: Laufzeit-Warnungen „über 0,5 s“ in `eval/run.py` (orga 0,52 s, sh
 
 ### M3 Einbindung hinter Schalter
 
-- [ ] **Zuerst:** Golden-Test für den ILIAS-Abruf auf dem Mac-Weg (siehe LOOP.md, Werkzeuge), Aufnahme vor jeder Änderung an `sync.py`.
+- [x] **Zuerst:** Golden-Test für den ILIAS-Abruf auf dem Mac-Weg (siehe LOOP.md, Werkzeuge), Aufnahme vor jeder Änderung an `sync.py`. (Beleg: Runde 20; `tests/test_golden_ilias.py`, Aufnahme vom Stand `db9d844`; 20 eingebaute Fehler in `sync.py` fallen auf; Suite 201)
 - [ ] Schalter festgelegt und dokumentiert (Vorschlag: `ORDO_MOODLE=1` für die Entwicklung, später ein Feld in `config.json`), standardmäßig aus.
 - [ ] Konfiguration für Quellen, rückwärtskompatibel (ohne neue Felder = ILIAS Uni Köln wie heute), mehrere Quellen vorgesehen.
 - [ ] Alle Punkte unter „Bekannte ILIAS-Annahmen“ in LOOP.md erledigt oder bewusst begründet offen (je Punkt eine Zeile hier).
@@ -255,6 +255,13 @@ Neueste unten. Je Runde ein Eintrag: Datum · Aufgabe · Beleg (Befehl → Ergeb
   - **Eigener Fehler:** `import math` vor `from __future__` eingefügt → Python-Seite kaputt, Parität „169/246“ → Reihenfolge korrigiert; danach eine echte Abweichung (Node „9007199254740992000“, Python „9.007199254740992e+18“) → lokal als int ausgegeben.
   - Gegencheck (Fehler per `exec` eingebaut): `submitted is not False` → 1 rot, alle Moodle-Kurse in „none“ → 1 rot, Moodle nach den Blättern → 1 rot.
   - Belege: `PARITY_DATA=~/ordo-moodle-dev/data-snapshot bash mobile/parity/run.sh` → „Paritätstest: 246/246 gleich“, „Abgleich + Study: 257/257 gleich“; Moodle-Tests zweimal „Ran 198 tests … OK“; volle Regression nach den Korrekturen (`regress.sh`) → „7 grün, 0 rot“ (198 Tests, „146/146“, „42/42“, Parität 246/246, Sitzung, lint, build).
+- **Runde 20** · 2026-12-06 03:29–04:09 · M3 erster Punkt: Golden-Test für den ILIAS-Abruf (Mac-Weg).
+  - Orientierung: Sperre eigene (erneuert), `git status` leer, launchd-Prüfsumme gleich, NOTIZEN „In Arbeit“ nur der eigene Eintrag, keine fremden Commits seit R19.
+  - Gebaut: `tests/golden_sync.py` (Hülle: echte `pferd.cfg` aufnehmen und auf PFERD-Crawler `local` umbauen, Attrappen für Anmeldung, Schlüsselbund, Netz-Check, Mitteilungen, Uhr; Netz und HTTP gesperrt und mitgeschrieben), `tests/test_golden_ilias.py` (10 Läufe gegen die Aufnahme, 2 Regel-Tests), Aufnahme `tests/fixtures/golden/ilias_sync_mac.json` (vom unveränderten `sync.py`, Stand `db9d844`). Kein geteilter Code geändert.
+  - Eigene Fehler auf dem Weg: Unterprozess ohne Arbeitsordner `services/ilias-sync` fand `studi_sync` nicht („No module named studi_sync“, alles „error“) → Arbeitsordner wie `backend.js`; Zeitstempel in Schlüsseln nicht ersetzt → `normalize` auch für Schlüssel; Abbruch-Test zu schnell → `tasks`/`downloads` = 1 mit Verzögerung.
+  - **Prüfer** (Agent, 12 Befunde, alle mit Änderung in einer Kopie belegt): (1) echte `pferd.cfg` nie erzeugt → aufgenommen und umgebaut statt ersetzt; (2) `deadline_digest` praktisch ungetestet → feste Uhrzeit, `deadlines.json` mit erledigt/ausgeblendet/übermorgen, Satz für mehrere und für eine Frist; (3) neue Schritte und HTTP unsichtbar → alle Log-Zeilen außer PFERDs Ausgabe (Marken um `run_pferd`), HTTP über `requests` mitgeschrieben; (4) Kennung und Schlüsselbund-Dienst ungeprüft → aufzeichnende Attrappen; (5) Netz warten/wiederholen ungetestet → stehende Uhr, offline automatisch mit 3 Versuchen und `iliasDown`; (6) Status `login` und Fehler-Mitteilungen nie durchlaufen → zwei automatische Läufe mit Fehlerzeile; (7) „wartender Kurs wird error“ nie erreicht → Test „PFERD stirbt“; (8) Zwischenstand und `pid` nicht geprüft → SIGTERM an die `pid` aus `state.json` (vorher geprüft), Zwischenstand in Aufnahme und Regeln; (9) Pfad-Ersetzung je nach Hash-Reihenfolge → längere Form zuerst; (10) Rennen beim Abbruch in der Wartezeit → 0,5 s warten; (11) Prozesse/Sperre → eigene Prozessgruppe, Abräumen bei Zeitüberschreitung, mehr Socket-Funktionen gesperrt; (12) root/pypdf → Test verlangt Nicht-root, PDF Byte für Byte selbst erzeugt.
+  - Gegencheck in einer Kopie im Scratchpad (vorher geprüft, dass `studi_sync` aus der Kopie geladen wird), 20 eingebaute Fehler in `sync.py`, alle rot: keine Kalender-Fristen bei ok, anderer Host im Netz-Check, Mitteilungstext, Ordnername ohne Semester-Regel, SIGTERM beendet PFERD nicht, kein Vorab-Abruf, `local-first`, roher Titel als Ordner, `deadline_digest` wirft, „Due“ → „Fällig“, neuer HTTP-Schritt, anderer Schlüsselbund-Dienst, `net_wait` 20, `attempts` 1, login → error, Text der Anmelde-Mitteilung, wartend bleibt wartend, `pid` des Elternprozesses, `order` fehlt, Mitteilung bei offline.
+  - Belege: zwei Aufnahmen byte-gleich (`cmp` → „zwei Aufnahmen gleich“), danach `unittest tests.test_golden_ilias` 8× „OK“ (3 Tests, ~12 s); `MOODLE_TEST_URL=http://localhost:8360 … discover -s tests -t .` → „Ran 201 tests … OK“ (ohne skipped); keine übrig gebliebenen `golden_sync`/`pferd-run`-Prozesse. Keine volle Regression nötig (nur Tests geändert); Prüfrunde ist R21.
 
 ## Entscheidungen
 
@@ -262,6 +269,7 @@ Vom Loop selbst getroffen, mit Grund. Rayyan kann jede davon kippen.
 
 - 2026-12-05 (R0): **Sitzung lief in Rayyans Ordner an, gearbeitet wird trotzdem nur im Klon.** Die Loop-Sitzung wurde in `~/Desktop/Projekt/studi-helfer` gestartet statt in `~/ordo-moodle-loop`. Alle Befehle laufen mit absoluten Pfaden im Klon; in Rayyans Ordner ändert der Loop nichts (der Sync-Hook dort holt nur die gepushten Commits). Grund: Regel 1 schützt Rayyans Ordner, nicht den Startort der Sitzung.
 - 2026-12-05 (R0): **Datenkopie strenger als vorgeschrieben.** Zusätzlich zu den Ausschlüssen aus LOOP.md fehlen in `data-snapshot` auch `account.bin` (Ordo-Konto), `google-client.json` (Google-Zugang), `DevToolsActivePort`, `app.pid`, GPU-Caches, `Local State`, `debug/`. Grund: Geheimnisse bzw. Zustand der laufenden App, der Paritätstest braucht sie nicht (206/206 grün ohne sie).
+- 2026-12-06 (R20): **Golden-Test über eine Hülle statt Änderungen an `sync.py`:** Der Test ruft den echten Befehl `sync` als Prozess auf und ersetzt nur Funktionen von außen (PFERD-Crawler `local` statt `ilias-web`, aus der echten `pferd.cfg` abgeleitet; Anmeldung, Schlüsselbund, Netz, Mitteilungen, Uhr). Grund: Regel 9 (ILIAS unverändert) und ein Golden-Test muss den Code von vorher prüfen; der Mac-Weg (Unterprozess, SIGTERM) lässt sich nur so nachstellen. Gewollte Änderungen am ILIAS-Ergebnis (behobene „Bekannte ILIAS-Annahmen“) werden neu aufgenommen und hier begründet.
 - 2026-12-06 (R19): **Moodle-Kurse ohne Modul je Kurs getrennt in der Doppel-Regel** (`scope` = Kurs-Id statt „none“), bis sie in M3 Module sind. Grund: sonst verdrängen Moodle-Fristen einander und die Uni-Termine (Semesterbeitrag); ILIAS bleibt unberührt, weil nur Ids mit „mdl-“ betroffen sind.
 - 2026-12-06 (R17): **Moodle-Fristen in eigener Datei mit `submitted`:** `moodle-deadlines.json` neben `deadlines.json` (ILIAS bleibt unberührt); abgegeben steht als Feld an der Frist, `deadlines-done.json` (von Hand Abgehaktes) wird nie geschrieben. Klausur-Tests nur mit Öffnen/Schluss am selben Tag (sonst Abgabe). Grund: Handgesetztes darf ein Abruf nie überschreiben; eine Klausur hat einen Beginn, keine Abgabezeit.
 - 2026-12-06 (R16): **Test-Moodle mit Sperre und Markierung:** Live-Tests teilen ein `flock`, verändernde Tests halten es allein; eine Markierung zeigt einen harten Abbruch mitten in einer Veränderung an, der nächste Live-Test heilt. Grund: Prüf-Agents und `regress.sh` laufen parallel gegen dasselbe Test-Moodle, und ein verändertes Test-Moodle würde sonst Fixtures (falsche Größe samt Prüfsumme) und Abnahmen verfälschen.
@@ -317,6 +325,7 @@ Erste Einschätzung (R0, noch ohne Prüfung an Doku/Code):
 - (R12) `timemodified` je Datei ins Manifest (`testdata.php`), damit der Datum-Abgleich gegen Moodle statt gegen den eigenen Stand geht · niedrig · S
 - (R12) Testdaten: ein vom Studi ausgeblendeter Kurs, eine gesperrte Aufgabe mit Blatt, ein Kurs mit Moodles Standard-Ende (Beginn + 1 Jahr) · mittel · S
 - (R12) `automaticenddate` aus `core_course_get_courses_by_field` (`courseformatoptions`) lesen: Schutz für Wochenkurse nur, wenn Moodle das Ende selbst setzt; dann wäre ein Vorkurs mit Ende von Hand `past` · mittel · S
+- (R20, ILIAS heute) Abbruch per SIGTERM lässt eine versteckte Temp-Datei von PFERD liegen (`.<Name>.tmp.<zufall>`); stirbt PFERD, zählt der laufende Kurs als `done`. Beides harmlos für Nutzer, aber beim Bau der Moodle-Weiche nicht übernehmen (Moodle räumt Temp-Dateien schon auf) · niedrig · S
 - (R11) Echte Antwort von `webservice/pluginfile.php` auf ein falsches Token als Fixture aufnehmen (`record_fixtures.py`), statt sie im Offline-Test aus `error_file_without_token` zu bauen · niedrig · S
 
 ## Abgelehnte Prüfer-Befunde
