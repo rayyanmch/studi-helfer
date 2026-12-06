@@ -21,11 +21,16 @@ Regeln (docs/moodle/README.md, „Anmeldung“, „Moodle-Schnittstelle“, „S
 
 import ipaddress
 import re
+import socket
+import threading
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
+import requests.adapters
+import urllib3.connection
+import urllib3.connectionpool
 from urllib3.util import parse_url
 
 from ..common import USER_AGENT, AppError, log_detail
@@ -198,12 +203,117 @@ def _flag(value: Any) -> bool:
     return str(value).strip().lower() in ("1", "true", "yes")
 
 
+class _Sockets:
+    """Sockets einer Moodle-Sitzung, damit ein Stop auch eine Anfrage beenden kann, auf die der Server noch nicht
+    geantwortet hat (vorher erst nach dem Lese-Zeitlimit von 30 s; Prüfer R25, R37). `abort()` läuft auch im
+    Signal-Handler (Mac: SIGTERM in der Moodle-Phase) und aus einem fremden Thread (iPad: SyncControl): darum ohne
+    Sperre (nur `add` sperrt gegen parallele Download-Threads; list.append und tuple() sind unter dem GIL unteilbar,
+    und `add` hängt erst an und räumt dann auf, so sieht ein Handler mittendrin den neuen Socket schon). TLS-Sockets
+    über `socket.socket.shutdown`: schließt nur die Verbindung darunter und lässt den TLS-Zustand (`SSLSocket.shutdown`
+    setzt `_sslobj = None`) unangetastet, den gerade ein anderer Thread zum Lesen benutzt (im Test enden beide Wege mit
+    einem Verbindungsfehler; der vorsichtigere bleibt).
+
+    Nach einem Stop bleibt die Liste „abgebrochen“: jede danach gemeldete Verbindung (nächste Anfrage, zweiter
+    Download-Thread, Aufbau, der beim Stop noch lief) wird sofort geschlossen (Prüfer R37). Reihenfolge gegen
+    Wettläufe: `abort` setzt erst das Merkzeichen und liest dann die Liste, `add` hängt erst an und prüft dann."""
+
+    def __init__(self) -> None:
+        self._socks: list[socket.socket] = []
+        self._lock = threading.Lock()
+        self.aborted = False
+
+    @staticmethod
+    def _shut(sock: socket.socket) -> None:
+        try:
+            if sock.fileno() != -1:
+                socket.socket.shutdown(sock, socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def add(self, sock: Any) -> None:
+        if not isinstance(sock, socket.socket):
+            return
+        with self._lock:
+            self._socks.append(sock)
+            self._socks = [s for s in self._socks if s.fileno() != -1]  # geschlossene fallen weg
+        if self.aborted:
+            self._shut(sock)
+
+    def abort(self) -> None:
+        self.aborted = True
+        for sock in tuple(self._socks):
+            self._shut(sock)
+
+
+def _abortable_pools(sockets: _Sockets) -> dict[str, Any]:
+    """Pool-Klassen für urllib3, deren Verbindungen ihren Socket nach dem Aufbau melden."""
+
+    # Gemeldet wird zweimal: der TCP-Socket gleich nach dem Aufbau (`_new_conn`, deckt einen Proxy ab, der auf CONNECT
+    # nicht antwortet) und nach `connect()` der fertige Socket (bei TLS ein neues SSLSocket-Objekt; der TCP-Socket
+    # gibt seinen Deskriptor dabei ab). Ein TLS-Handshake, der selbst hängt, bleibt dazwischen ungemeldet.
+    class _Conn(urllib3.connection.HTTPConnection):
+        def _new_conn(self) -> socket.socket:
+            sock = super()._new_conn()
+            sockets.add(sock)
+            return sock
+
+        def connect(self) -> None:
+            super().connect()
+            sockets.add(self.sock)
+
+    class _TlsConn(urllib3.connection.HTTPSConnection):
+        def _new_conn(self) -> socket.socket:
+            sock = super()._new_conn()
+            sockets.add(sock)
+            return sock
+
+        def connect(self) -> None:
+            super().connect()
+            sockets.add(self.sock)
+
+    class _Pool(urllib3.connectionpool.HTTPConnectionPool):
+        ConnectionCls = _Conn
+
+    class _TlsPool(urllib3.connectionpool.HTTPSConnectionPool):
+        ConnectionCls = _TlsConn
+
+    return {"http": _Pool, "https": _TlsPool}
+
+
+class _AbortableAdapter(requests.adapters.HTTPAdapter):
+    def __init__(self, sockets: _Sockets) -> None:
+        self._pools = _abortable_pools(sockets)  # vor super().__init__: das ruft init_poolmanager
+        super().__init__()
+
+    def init_poolmanager(self, *args: Any, **kwargs: Any) -> None:
+        super().init_poolmanager(*args, **kwargs)
+        self.poolmanager.pool_classes_by_scheme = self._pools
+
+    def proxy_manager_for(self, proxy: str, **proxy_kwargs: Any) -> Any:
+        manager = super().proxy_manager_for(proxy, **proxy_kwargs)
+        if not proxy.lower().startswith("socks"):  # SOCKS hat eigene Verbindungs-Klassen: dort nur das Zeitlimit
+            manager.pool_classes_by_scheme = self._pools
+        return manager
+
+
 def _session(session: Optional[requests.Session]) -> requests.Session:
     if session is not None:
         return session
     s = requests.Session()
     s.headers["User-Agent"] = USER_AGENT
+    sockets = _Sockets()
+    adapter = _AbortableAdapter(sockets)
+    s.mount("http://", adapter)
+    s.mount("https://", adapter)
+    s.ordo_sockets = sockets  # type: ignore[attr-defined]
     return s
+
+
+def abort_session(session: Any) -> None:
+    """Laufende Anfragen der Sitzung beenden (Stop); Sitzungen von außen (Tests) haben nichts zu beenden."""
+    sockets = getattr(session, "ordo_sockets", None)
+    if isinstance(sockets, _Sockets):
+        sockets.abort()
 
 
 def _error(errorcode: str, where: str) -> AppError:
@@ -335,6 +445,10 @@ class MoodleClient:
 
     def close(self) -> None:
         self.session.close()
+
+    def abort(self) -> None:
+        """Stop: laufende Anfragen sofort beenden, auch vor der Antwort des Servers (Downloads in anderen Threads mit)."""
+        abort_session(self.session)
 
     def _diagnose(self, function: str, errorcode: str, where: str) -> AppError:
         """`accessexception`/`invalidtoken` ohne (weitere) Neuanmeldung klären:

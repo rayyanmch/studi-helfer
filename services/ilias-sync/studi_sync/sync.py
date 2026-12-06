@@ -424,6 +424,21 @@ class Run:
         self.cancelled = False
         self.moodle_ids: set[str] = set()  # Moodle-Kurse im selben Lauf: _after_pferd lässt sie in Ruhe
         self.moodle_phase = False  # Mac: SIGTERM setzt dann nur run.cancelled (Abbruch per Flag, moodle/files.py)
+        self.abort_hooks: list[Callable[[], None]] = []  # Moodle-Sitzungen: laufende Anfragen beenden (R37)
+
+    def add_moodle_abort(self, hook: Callable[[], None]) -> None:
+        """Bei Stop laufende Moodle-Anfragen beenden: Mac über den SIGTERM-Handler (`abort_moodle`), im selben Prozess
+        über SyncControl (dessen Haken laufen im Thread, der abbricht; nach dem Abbruch angemeldet: sofort)."""
+        self.abort_hooks.append(hook)
+        if self.control is not None:
+            self.control.add_hook(hook)
+
+    def abort_moodle(self) -> None:
+        for hook in tuple(self.abort_hooks):
+            try:
+                hook()
+            except Exception:  # noqa: BLE001 – ein Haken darf den Abbruch nie verhindern (läuft im Signal-Handler)
+                pass
 
     def sleep(self, seconds: float) -> None:
         """Warten, das ein Abbruch beendet (Mac: SIGTERM-Handler wirft Cancelled, selber Prozess: SyncControl)."""
@@ -635,6 +650,8 @@ def _sync(cfg: dict[str, Any], courses: list[dict[str, Any]], auto: bool, contro
                 run.proc.terminate()
             elif not run.moodle_phase:  # Moodle-Phase: nur das Flag (keine Ausnahme mitten in Downloads, R13)
                 raise Cancelled()
+            else:  # und laufende Moodle-Anfragen beenden, auch vor der Antwort des Servers (R37)
+                run.abort_moodle()
 
         signal.signal(signal.SIGTERM, on_term)
     else:

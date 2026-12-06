@@ -414,6 +414,8 @@ def download(client: MoodleClient, f: RemoteFile, folder: Path, should_stop: Cal
             resp = client.session.post(url, data={"token": client.token.token}, timeout=TIMEOUT,
                                        allow_redirects=False, stream=True)
         except requests.RequestException as e:
+            if should_stop():
+                raise DownloadStopped() from None  # Stop beendete die Anfrage vor der Antwort (client.abort, R37)
             log_detail(where, RuntimeError(type(e).__name__))  # nur die Art: die Meldung enthielte die Adresse
             raise AppError("unreachable", MSG_UNREACHABLE) from None
         on_response(resp)

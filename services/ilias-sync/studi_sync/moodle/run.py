@@ -198,6 +198,13 @@ def open_client(cfg: dict[str, Any]) -> MoodleClient:
     return MoodleClient(url, token, relogin=relogin)
 
 
+def _abort_on_stop(run: Run, client: Any) -> None:
+    """Stop beendet laufende Anfragen des Clients (R37); nachgebaute Clients in Tests haben kein `abort`."""
+    abort = getattr(client, "abort", None)
+    if callable(abort):
+        run.add_moodle_abort(abort)
+
+
 def sync_in_run(run: Run, cfg: dict[str, Any], courses: list[dict[str, Any]], target: Path,
                 log: Callable[[str], None] = lambda s: None) -> dict[str, Any]:
     """Moodle-Phase im selben Run wie der ILIAS-Abruf (sync._sync_logged). Gibt wie `sync_courses` zurück, ob der
@@ -218,6 +225,7 @@ def sync_in_run(run: Run, cfg: dict[str, Any], courses: list[dict[str, Any]], ta
                 run.problems.append(item)
         return {"login": e.code in _LOGIN, "offline": e.code == "unreachable", "fatal": e.code,
                 "network": len(courses) if e.code == "unreachable" else 0}
+    _abort_on_stop(run, client)  # Stop beendet auch eine Anfrage, auf die Moodle noch nicht geantwortet hat
     try:
         out = sync_courses(run, client, courses, target, log)
         if not run.cancelled and not out["fatal"]:
@@ -250,6 +258,7 @@ def run_once(client: MoodleClient, courses: list[dict[str, Any]], target: Path, 
         if not folder.is_dir() or not any(p for p in folder.rglob("*") if p.is_file() and not p.name.startswith(".")):
             run.initial.add(c["id"])
     run.state()
+    _abort_on_stop(run, client)
     out = sync_courses(run, client, courses, target, log)
     if run.cancelled:
         status = "cancelled"
