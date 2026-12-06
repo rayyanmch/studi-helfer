@@ -46,5 +46,11 @@ if [ "$BUILD" = "--build" ]; then
   : > "$EMPTY/schedule-set"
   printf '{"schedule":{"enabled":false},"notifications":false,"targetDir":"%s","courses":[]}\n' "$EMPTY/Uni" > "$EMPTY/config.json"
   step helper-run env STUDI_DATA_DIR="$EMPTY" services/ilias-sync/dist/studi-sync/studi-sync pdf-shapes
+  # Moodle-Befehl im fertigen Helfer (Importe erst im Befehl, R26): öffentliche Konfiguration des Test-Moodles,
+  # leerer Schlüsselbund (wird nicht gebraucht), Ergebnis muss die Anmeldeart enthalten
+  step helper-moodle bash -c "printf '%s' '{\"url\": \"${MOODLE_TEST_URL:-http://localhost:8360}\"}' | env STUDI_DATA_DIR='$EMPTY' PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring services/ilias-sync/dist/studi-sync/studi-sync moodle-check | tee /dev/stderr | grep -q '\"login\": \"password\"'"
+  # moodle-courses lädt courses und run (ohne Konto: not_logged_in), moodle-logout lädt credentials (ok)
+  step helper-moodle-courses bash -c "env STUDI_DATA_DIR='$EMPTY' PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring services/ilias-sync/dist/studi-sync/studi-sync moodle-courses < /dev/null | tee /dev/stderr | grep -q '\"code\": \"not_logged_in\"'"
+  step helper-moodle-logout bash -c "printf '%s' '{\"url\": \"http://localhost:8360\", \"username\": \"x\"}' | env STUDI_DATA_DIR='$EMPTY' PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring services/ilias-sync/dist/studi-sync/studi-sync moodle-logout | tee /dev/stderr | grep -q '\"ok\": true'"
 fi
 echo "Ergebnis: $(grep -c ' rc=0 ' "$OUT/summary.txt") grün, $(grep -c ' rc=[1-9]' "$OUT/summary.txt") rot" | tee -a "$OUT/summary.txt"

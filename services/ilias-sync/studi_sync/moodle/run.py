@@ -36,6 +36,7 @@ _FATAL = {"token_invalid", "mobile_disabled", "maintenance", "unreachable", "moo
 # abgelaufenes Passwort, Richtlinie, gesperrtes Konto löst der Studi auf der Moodle-Seite → Status „error“ mit Text
 _LOGIN = {"token_invalid", "wrong_password", "sso_required"}
 MSG_OFFLINE = "Can't reach Moodle"
+MSG_KEYCHAIN = "Could not read your Moodle sign-in on this Mac. Please sign in again."
 MSG_BROKEN_COURSE = "Moodle: this course entry is broken. Choose your courses again."
 MSG_COURSE_FAILED = "Moodle: couldn't update this course"
 
@@ -154,17 +155,27 @@ def open_client(cfg: dict[str, Any]) -> MoodleClient:
     from ..sources import moodle_account
     from . import credentials
 
+    import keyring.errors
+
     account = moodle_account(cfg)
     if account is None:
         raise AppError("token_invalid", MSG_TOKEN_INVALID)
     url, username = account["url"], account["username"]
-    token = credentials.load_token(url, username)
+    try:
+        token = credentials.load_token(url, username)
+    except keyring.errors.KeyringError as e:  # wie ILIAS: Schlüsselbund verweigert → „keychain“, nicht „internal“
+        log_detail("moodle-keychain", e)
+        raise AppError("keychain", MSG_KEYCHAIN) from None
     if token is None:
         raise AppError("token_invalid", MSG_TOKEN_INVALID)
     relogin: Optional[Callable[[], MoodleToken]] = None
     if account["login"] == "password":
         def relogin() -> MoodleToken:
-            password = credentials.load_password(url, username)
+            try:
+                password = credentials.load_password(url, username)
+            except keyring.errors.KeyringError as e:
+                log_detail("moodle-keychain", e)
+                raise AppError("keychain", MSG_KEYCHAIN) from None
             if not password:
                 raise AppError("token_invalid", MSG_TOKEN_INVALID)
             site = MoodleSite(url)
@@ -172,7 +183,11 @@ def open_client(cfg: dict[str, Any]) -> MoodleClient:
                 new = site.login_password(username, password)
             finally:
                 site.close()
-            credentials.save(url, username, new, password)
+            try:
+                credentials.save(url, username, new, password)
+            except keyring.errors.KeyringError as e:
+                log_detail("moodle-keychain", e)
+                raise AppError("keychain", MSG_KEYCHAIN) from None
             return new
     return MoodleClient(url, token, relogin=relogin)
 
