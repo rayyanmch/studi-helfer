@@ -220,6 +220,22 @@ class RunOfflineTest(unittest.TestCase):
         self.assertEqual({a["course"] for a in r["added"]}, {self.courses[0]["id"]})
         self.assertEqual(json.loads(STATE.read_text())["lastStatus"], "cancelled")
 
+    def test_abbruch_waehrend_einer_haengenden_abfrage(self) -> None:
+        """Abbruch, während die Abfrage eines Kurses hängt und dann mit einem Netzfehler endet: Kurs `cancelled`,
+        kein Problem, Lauf `cancelled` (ergänzt R15, Skeptiker: vorher Kurs `error`)."""
+        control = sync.SyncControl()
+        second = self.courses[1]
+
+        def hang_then_fail(_s: Any) -> None:
+            control.cancel()
+            raise requests.ConnectionError("Lese-Timeout nach dem Abbruch")
+
+        self.session.on_contents[int(second["refId"])] = hang_then_fail
+        r = self.run_once(control=control)
+        self.assertEqual(r["status"], "cancelled")
+        self.assertEqual(r["courses"][second["id"]]["status"], "cancelled")
+        self.assertEqual(r["problems"], [])
+
     def test_kaputter_kurseintrag(self) -> None:
         self.courses[0] = {**self.courses[0], "refId": "abc"}
         r = self.run_once()
@@ -287,6 +303,19 @@ class RunOfflineTest(unittest.TestCase):
         self.assertEqual(r["status"], "error")
         self.assertEqual(r["problems"], [{"course": self.courses[0]["id"], "message": MSG_MAINTENANCE}])
         self.assertEqual({c["status"] for c in r["courses"].values()}, {"error"})
+
+    def test_konto_fehler_bricht_lauf_ab(self) -> None:
+        """Falsches Passwort bzw. gelöschtes Konto gilt für alle Kurse: nach dem ersten Kurs kein weiterer Versuch,
+        ein Problem, Status login (ergänzt R15)."""
+        calls: list[int] = []
+        first = int(self.courses[0]["refId"])
+        self.session.on_contents = {int(c["refId"]): (lambda s, cid=int(c["refId"]): calls.append(cid))
+                                    for c in self.courses}
+        self.session.contents_error[first] = "wsaccessuserdeleted"
+        r = self.run_once()
+        self.assertEqual(calls, [first])
+        self.assertEqual(r["status"], "login")
+        self.assertEqual(len(r["problems"]), 1)
 
     def test_richtlinie_ist_kein_anmeldeproblem(self) -> None:
         """Richtlinie nicht akzeptiert: Status error mit Text, nicht login (sonst zeigt die App „Sign in again“ und

@@ -26,7 +26,9 @@ from .client import MoodleClient
 
 # Codes, bei denen der ganze Lauf nicht weiterkommt (alle weiteren Kurse würden gleich scheitern)
 _FATAL = {"token_invalid", "mobile_disabled", "maintenance", "unreachable", "moodle_down", "access_denied",
-          "password_expired", "account_suspended", "policy_not_accepted"}
+          "password_expired", "account_suspended", "policy_not_accepted",
+          # Konto-Probleme gelten für jeden Kurs (ergänzt R15, Test der Tests): nicht jeden Kurs einzeln versuchen
+          "wrong_password", "sso_required", "account_unconfirmed", "password_reset_needed", "guest_not_allowed"}
 # Status „login“ nur, wenn eine neue Anmeldung hilft (die App zeigt dann „Sign in again“ und sperrt den Abruf);
 # abgelaufenes Passwort, Richtlinie, gesperrtes Konto löst der Studi auf der Moodle-Seite → Status „error“ mit Text
 _LOGIN = {"token_invalid", "wrong_password", "sso_required"}
@@ -99,6 +101,10 @@ def sync_courses(run: Run, client: MoodleClient, courses: list[dict[str, Any]], 
                                        progress=lambda p: run.state(moodleProgress=p), on_applied=applied)
         except AppError as e:
             log(f"Moodle {cid}: {e.code}")
+            if cancelled():  # z. B. Netzfehler, weil während einer hängenden Abfrage abgebrochen wurde
+                entry["status"] = "cancelled"
+                run.finish_course(cid)
+                break
             problem(e.message)
             entry["status"] = "error"
             out["login"] = out["login"] or e.code in _LOGIN
