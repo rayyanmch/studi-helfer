@@ -14,6 +14,7 @@ import json
 import os
 import pwd
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any, Optional
@@ -30,7 +31,9 @@ def marker_path() -> Path:
 
 
 class Lock:
-    """flock mit Wartezeit; `set_mode` wechselt zwischen geteilt und allein (nicht atomar, wie flock selbst)."""
+    """flock mit Wartezeit. `set_mode` gibt die Sperre erst ganz frei und nimmt sie dann neu (bewusst nicht als
+    Hochstufen: auf macOS behält ein gescheitertes Hochstufen die geteilte Sperre, zwei hochstufende Läufe blockierten
+    sich dann bis zum Ablauf der Wartezeit; Skeptiker R18). Dazwischen kann ein anderer Lauf drankommen."""
 
     def __init__(self, exclusive: bool = False, wait: float = 120.0):
         self.exclusive = exclusive
@@ -63,7 +66,10 @@ class Lock:
         return self
 
     def set_mode(self, exclusive: bool) -> None:
+        """Wechsel geteilt ↔ allein. Bei TimeoutError ist die Sperre danach ganz frei (nicht mehr gehalten)."""
         if exclusive != self.exclusive:
+            assert self.fd is not None
+            fcntl.flock(self.fd, fcntl.LOCK_UN)
             self._flock(exclusive)
             self.exclusive = exclusive
 
@@ -112,14 +118,47 @@ def replace_file(action: str, cmid: int, filepath: str, filename: str, content_b
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
-def heal(env: Optional[dict[str, str]] = None) -> bool:
-    """Liegt eine Markierung, alle gesicherten Originale zurücklegen (`restore_all`, braucht keine Angaben aus der
-    Markierung) und die Markierung löschen. Nur mit der Sperre allein aufrufen. Gibt zurück, ob etwas zu tun war."""
-    if read_marker() is None:
-        return False
-    args = ["bash", str(HERE / "moodle.sh"), "php", str(HERE / "php" / "replace_file.php"), "ORDO_ACTION=restore_all"]
-    r = subprocess.run(args, capture_output=True, text=True, timeout=120, env=env)
+# Normalzustand der Einstellungen, die record_fixtures.py für die Fehlerfälle umschaltet
+DEFAULT_SETTINGS = (("mobile", "1"), ("maintenance", "0"), ("typeoflogin", "1"), ("webservices", "1"))
+
+
+def _moodle_sh(env: Optional[dict[str, str]], *args: str) -> None:
+    r = subprocess.run(["bash", str(HERE / "moodle.sh"), *args], capture_output=True, text=True, timeout=180, env=env)
     if r.returncode != 0:
-        raise RuntimeError(f"replace_file.php restore_all: {r.stderr.strip()[-500:]}")
+        raise RuntimeError(f"moodle.sh {' '.join(args[:2])}: {r.stderr.strip()[-500:]}")
+
+
+def heal(env: Optional[dict[str, str]] = None) -> bool:
+    """Liegt eine Markierung, das Test-Moodle zurückstellen und die Markierung löschen. Nur mit der Sperre allein
+    aufrufen. Ersetzte Dateien: alle gesicherten Originale zurück (`restore_all`, braucht keine Angaben); Fehlerfälle
+    von record_fixtures.py (`"scenario"` in der Markierung): alle Einstellungen auf den Normalzustand, CLI-Wartung aus.
+    Gibt zurück, ob etwas zu tun war."""
+    marker = read_marker()
+    if marker is None:
+        return False
+    _moodle_sh(env, "php", str(HERE / "php" / "replace_file.php"), "ORDO_ACTION=restore_all")
+    if "scenario" in marker or not marker:  # kaputte Markierung: vorsichtshalber auch die Einstellungen
+        _moodle_sh(env, "cli", "maintenance.php", "--disable")
+        for name, value in DEFAULT_SETTINGS:
+            _moodle_sh(env, "php", str(HERE / "php" / "setting.php"), f"ORDO_SETTING={name}", f"ORDO_VALUE={value}")
     clear_marker()
     return True
+
+
+def main(argv: list[str]) -> int:
+    """`python3 -I moodlelock.py run -- <befehl …>`: Befehl unter der Sperre allein ausführen (für moodle.sh
+    testdata/reset/setup/down, damit parallele Testläufe nie halbe Testdaten sehen); heilt vorher eine Markierung."""
+    if len(argv) < 3 or argv[0] != "run" or argv[1] != "--":
+        print("Aufruf: python3 -I moodlelock.py run -- <befehl …>", file=sys.stderr)
+        return 2
+    try:
+        with Lock(exclusive=True, wait=300):
+            heal()
+            return subprocess.run(argv[2:]).returncode
+    except TimeoutError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -117,7 +117,7 @@ class FixtureTest(unittest.TestCase):
             self.assertEqual(set(e), {"id", "courseId", "title", "date", "time", "kind", "category", "source", "start",
                                       "url", "location", "submitted"})
             self.assertEqual(datetime.fromisoformat(e["start"]).utcoffset() is not None, True)
-        # Termine: ohne Nutzer- und Seiten-Termine, ab dem ältesten Tag (sonst liefert Moodle nur Künftiges)
+        # Termine: ohne Nutzer- und Seiten-Termine, ab dem ältesten Tag (ohne timestart liefert Moodle alles ab 0)
         cal = next(p for f, p in client.calls if f == "core_calendar_get_calendar_events")
         self.assertEqual((cal["options"]["userevents"], cal["options"]["siteevents"]), (0, 0))
         self.assertLess(cal["options"]["timestart"], datetime(RECORDED.year, RECORDED.month, RECORDED.day,
@@ -141,6 +141,18 @@ class FixtureTest(unittest.TestCase):
         entries, _ = md.collect(FixtureClient(), [bwl["id"]], RECORDED)  # type: ignore[arg-type]
         self.assertTrue(all(e["courseId"] == f"mdl-{bwl['id']}" for e in entries))
         self.assertEqual(md.collect(FixtureClient(), [], RECORDED), ([], []))  # type: ignore[arg-type]
+
+    def test_kurs_ids_beider_formen(self) -> None:
+        ids = [c["id"] for c in MANIFEST["courses"]]
+        a, _ = md.collect(FixtureClient(), ids, RECORDED)  # type: ignore[arg-type]
+        b, _ = md.collect(FixtureClient(), [f"mdl-{i}" for i in ids], RECORDED)  # type: ignore[arg-type]
+        self.assertEqual(a, b)
+        client = FixtureClient()
+        for bad in ("crs-86", "mdl-x", 0, True, None):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    md.refresh(client, [bad], RECORDED)  # type: ignore[arg-type,list-item]
+        self.assertEqual(client.calls, [])  # Moodle gar nicht gefragt
 
     def test_refresh_schreibt_datei(self) -> None:
         md.MOODLE_DEADLINES.unlink(missing_ok=True)

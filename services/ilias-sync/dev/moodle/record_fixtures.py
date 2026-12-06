@@ -128,6 +128,7 @@ def record(manifest_path: Path, out: Path, scenarios: bool = True) -> list[str]:
 
 
 def _record(manifest_path: Path, out: Path, scenarios: bool, lock: Any) -> list[str]:
+    ml = _moodlelock()
     manifest = json.loads(manifest_path.read_text())
     base = manifest["wwwroot"].rstrip("/")
     if urllib.parse.urlparse(base).hostname not in ("localhost", "127.0.0.1"):
@@ -233,6 +234,7 @@ def _record(manifest_path: Path, out: Path, scenarios: bool, lock: Any) -> list[
             return e.code, e.headers.get("Content-Type", ""), e.read()
 
     def scenario(prefix: str, on: Any, off: Any) -> None:
+        ml.write_marker({"scenario": prefix})  # bricht der Lauf hart ab (SIGKILL), heilt der nächste (ergänzt R18)
         try:
             on()  # im try: schlägt es nach dem Umschalten fehl, wird trotzdem zurückgestellt
             keep(f"{prefix}_public_config", {"endpoint": "lib/ajax/service-nologin.php"}, *public_config())
@@ -248,6 +250,7 @@ def _record(manifest_path: Path, out: Path, scenarios: bool, lock: Any) -> list[
             keep(f"{prefix}_site_info", {"endpoint": "webservice/rest/server.php", "wsfunction": "core_webservice_get_site_info"}, s, ct, b)
         finally:
             off()
+            ml.clear_marker()
 
     if scenarios:
         # Die Fehlerfälle verändern das Test-Moodle: Sperre allein halten wie Tests mit moodle_url(exclusive=True),

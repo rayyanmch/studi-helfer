@@ -29,7 +29,7 @@ Form je Eintrag (wie deadlines.py, dazu `submitted`):
 - Ohne Datum keine Frist; älter als `PAST_DAYS` (14 Tage, wie ILIAS, gemessen am angezeigten Tag) fällt weg.
 - Kosten: Verbietet die Uni eine Funktion, wird sie in diesem Lauf nicht noch einmal gefragt; der Ort eines Termins
   wird je Serie (`repeatid`) nur einmal geholt; Termine nur im Zeitraum [heute − 14 Tage, heute + 400 Tage].
-- `submitted` ersetzt nie Handgesetztes: `deadlines-done.json` bleibt unberührt, die Einbindung (M3) zeigt eine Frist
+- `submitted` ersetzt nie Handgesetztes: `deadlines-done.json` bleibt unberührt, die Einbindung (M2, dritter Punkt) zeigt eine Frist
   als erledigt, wenn sie abgehakt **oder** in Moodle abgegeben ist.
 """
 
@@ -130,11 +130,22 @@ def _optional(problems: list[str], what: str, call: Callable[[], Any], denied: O
         return None
 
 
-def collect(client: MoodleClient, course_ids: list[int], today: Optional[date] = None) -> tuple[list[dict[str, Any]], list[str]]:
-    """Fristen aller angegebenen Moodle-Kurse; gibt (Einträge, Probleme) zurück. Anmelde- und Netzfehler → AppError."""
+def course_number(value: Any) -> int:
+    """Moodle-Kurs-Id als Zahl aus 86, "86" oder "mdl-86" (wie in config.json); sonst ValueError mit klarem Text."""
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    m = re.fullmatch(r"(?:mdl-)?([0-9]{1,18})", value) if isinstance(value, str) else None
+    if not m or int(m.group(1)) <= 0:
+        raise ValueError(f"keine Moodle-Kurs-Id: {value!r} (erwartet 86 oder \"mdl-86\")")
+    return int(m.group(1))
+
+
+def collect(client: MoodleClient, course_ids: list[Any], today: Optional[date] = None) -> tuple[list[dict[str, Any]], list[str]]:
+    """Fristen aller angegebenen Moodle-Kurse (Ids als 86 oder „mdl-86“); gibt (Einträge, Probleme) zurück.
+    Anmelde- und Netzfehler → AppError, ungültige Kurs-Id → ValueError (bevor Moodle gefragt wird)."""
     today = today or datetime.now(BERLIN).date()
     oldest = today - timedelta(days=PAST_DAYS)
-    wanted = {int(c) for c in course_ids}
+    wanted = {course_number(c) for c in course_ids}
     base = client.url
     entries: list[dict[str, Any]] = []
     problems: list[str] = []
@@ -234,8 +245,9 @@ def collect(client: MoodleClient, course_ids: list[int], today: Optional[date] =
     return result, list(dict.fromkeys(problems))
 
 
-def refresh(client: MoodleClient, course_ids: list[int], today: Optional[date] = None) -> dict[str, Any]:
+def refresh(client: MoodleClient, course_ids: list[Any], today: Optional[date] = None) -> dict[str, Any]:
     """Fristen holen und nach `moodle-deadlines.json` schreiben (Form wie `deadlines.json`, dazu `problems`)."""
+    course_ids = [course_number(c) for c in course_ids]  # Aufruffehler sofort und mit klarem Text (nicht als Moodle-Fehler)
     try:
         deadlines, problems = collect(client, course_ids, today)
     except AppError:

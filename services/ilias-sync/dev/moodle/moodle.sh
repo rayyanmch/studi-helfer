@@ -182,6 +182,14 @@ testdata() {
 }
 
 cmd="${1:-}"
+# Befehle, die das Test-Moodle neu aufbauen oder abschalten, laufen unter der Sperre allein (moodlelock.py): parallele
+# Testläufe warten dann, statt halbe Testdaten zu sehen (ergänzt R18). ORDO_MOODLE_LOCKED verhindert die Schleife.
+case "$cmd" in
+  setup|testdata|reset|down)
+    if [ "${ORDO_MOODLE_LOCKED:-}" != "1" ]; then
+      exec python3 -I "$HERE/moodlelock.py" run -- env ORDO_MOODLE_LOCKED=1 bash "$0" "$@"
+    fi ;;
+esac
 [ $# -gt 0 ] && shift
 case "$cmd" in
   setup) need_tools; fetch_source; up; install; configure; check ;;

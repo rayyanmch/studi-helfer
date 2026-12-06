@@ -1143,8 +1143,15 @@ class LiveChangeTest(unittest.TestCase):
     Ersetzen eine Markierung, nach dem Zurückstellen gelöscht – bricht der Test hart ab (SIGKILL, Zeitlimit), heilt
     der nächste Live-Test (`tests.lock_test_moodle`) und `check_manifest.py` meldet es."""
 
-    REL = "12. Oktober - 18. Oktober/Übungsblatt_2.pdf"
+    # die Datei über Aktivität und Namen finden, nicht über den Pfad: Abschnittsnamen im Wochenformat hängen an der
+    # Woche, in der die Testdaten entstanden (Skeptiker R18)
+    MODULE, FILENAME = "Übungsblatt 2", "Übungsblatt_2.pdf"
     NEW = b"%PDF-1.4 neue Fassung von Blatt 2 (Ordo-Test)"
+
+    @classmethod
+    def find(cls, manifest: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+        course = next(c for c in manifest["courses"] if c["key"] == "ads")
+        return course, next(f for f in course["files"] if (f["module"], f["filename"]) == (cls.MODULE, cls.FILENAME))
 
     def setUp(self) -> None:
         import signal
@@ -1152,8 +1159,8 @@ class LiveChangeTest(unittest.TestCase):
         self.url = tests.moodle_url(self, exclusive=True)
         self.ml = tests.moodlelock()
         manifest = json.loads((tests.DEV_DIR / "testdata" / "manifest.json").read_text())
-        self.course = next(c for c in manifest["courses"] if c["key"] == "ads")
-        self.file = next(f for f in self.course["files"] if f["path"] == self.REL)
+        self.course, self.file = self.find(manifest)
+        self.REL = self.file["path"]
 
         def interrupt(*_: Any) -> None:
             raise KeyboardInterrupt()
@@ -1163,11 +1170,18 @@ class LiveChangeTest(unittest.TestCase):
         self.php("restore")  # zur Sicherheit (Sicherung ohne Markierung)
 
     def php(self, action: str, content: Optional[bytes] = None) -> dict[str, Any]:
+        """PHP-Helfer aufrufen; SIGTERM/SIGHUP solange zurückhalten (sonst liefe das PHP im Container weiter, während
+        das `finally` schon zurückstellt; Skeptiker R18). Das Signal kommt danach an und bricht dann sauber ab."""
         import base64
+        import signal
 
         b64 = base64.b64encode(content).decode() if content is not None else None
-        return self.ml.replace_file(action, self.file["cmid"], self.file["filepath"], self.file["filename"], b64,
-                                    env=tests.docker_env())
+        old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGHUP})
+        try:
+            return self.ml.replace_file(action, self.file["cmid"], self.file["filepath"], self.file["filename"], b64,
+                                        env=tests.docker_env())
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old)
 
     def test_geaenderte_datei_live(self) -> None:
         before = self.php("status")
@@ -1229,8 +1243,7 @@ class LiveHealTest(unittest.TestCase):
 
     def test_heilung_nach_hartem_abbruch(self) -> None:
         manifest = json.loads((tests.DEV_DIR / "testdata" / "manifest.json").read_text())
-        f = next(f for c in manifest["courses"] if c["key"] == "ads" for f in c["files"]
-                 if f["path"] == LiveChangeTest.REL)
+        _course, f = LiveChangeTest.find(manifest)
         ml = tests.moodlelock()
 
         def php(action: str, content: Optional[bytes] = None) -> dict[str, Any]:
