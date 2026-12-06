@@ -12,6 +12,7 @@ die Oberfläche die Fristen nach dem Aufruf selbst neu (oder die native Schicht 
 
 from __future__ import annotations
 
+import math
 import unicodedata
 from datetime import datetime, timezone
 from typing import Any
@@ -47,6 +48,7 @@ from .unidates import uni_dates
 DONE_DEADLINES = DATA_DIR / "deadlines-done.json"
 DEADLINES = DATA_DIR / "deadlines.json"
 SHEET_DEADLINES = DATA_DIR / "sheet-deadlines.json"
+MOODLE_DEADLINES = DATA_DIR / "moodle-deadlines.json"  # wie backend.js: Fristen aus Moodle, fehlt sie, ändert sich nichts
 CALENDAR_EVENTS = DATA_DIR / "calendar-events.json"
 CUSTOM_EVENTS = DATA_DIR / "custom-events.json"
 AI_CACHE = DATA_DIR / "ai-deadlines.json"
@@ -412,8 +414,11 @@ def get_deadlines() -> dict[str, Any]:
     kept_by_key: dict[str, dict[str, Any]] = {}  # Modul|Tag|Art → behaltene Frist
     all_: list[dict[str, Any]] = []
     terms_by_day: dict[str, list[dict[str, Any]]] = {}  # Modul|Tag → Termine (für den Abgleich mit dem Stundenplan)
+    moodle = read_json(MOODLE_DEADLINES, {"updatedAt": None, "deadlines": []})
+    moodle_ok = isinstance(moodle, dict)
     sources = [
         _usable(js_get(data, "deadlines")),
+        _usable(moodle["deadlines"] if moodle_ok and "deadlines" in moodle else None),  # vor den Übungsblättern
         _usable(js_get(read_json(SHEET_DEADLINES, {"deadlines": []}), "deadlines")),
         _usable(from_calendars),
         _usable(ai_deadlines()),
@@ -423,7 +428,10 @@ def get_deadlines() -> dict[str, Any]:
         for d0 in lst:
             module_id = d0["moduleId"] if "moduleId" in d0 else nullish(module_of(d0.get("courseId", UNDEF)), None)
             d = {**d0, "moduleId": module_id}
-            scope = js_str(nullish(module_id, "none"))
+            # wie backend.js: Moodle-Kurse ohne Modul je Kurs getrennt (nicht alle in „none“ mit den Uni-Terminen)
+            course_str = js_str(d.get("courseId", UNDEF))
+            scope = js_str(module_id) if module_id is not None and module_id is not UNDEF else (
+                course_str if course_str.startswith("mdl-") else "none")
             kind = d.get("kind", UNDEF)
             kind_key = f"{scope}|{d['date']}|{js_str(kind)}" if kind != "termin" else None
             title_key = f"{scope}|{d['date']}|{_norm_title(d['title'])}"
@@ -469,7 +477,15 @@ def get_deadlines() -> dict[str, Any]:
             d["time"] = f"{start}{EN_DASH}{end}"
     all_.sort(key=lambda a: (collation_key(a["date"]), collation_key(js_str(a.get("start", UNDEF)))))
     updated = js_get(data, "updatedAt")
+    ilias_updated = js_number(updated) * 1000 if js_truthy(updated) else None
+    mu = moodle.get("updatedAt") if moodle_ok else None
+    moodle_updated = (float(mu) * 1000 if isinstance(mu, (int, float)) and not isinstance(mu, bool)
+                      and math.isfinite(float(mu)) and mu > 0 else None)  # wie Node: Zahl als double, nur endlich
+    if moodle_updated is not None and moodle_updated.is_integer() and abs(moodle_updated) < 1e21:
+        moodle_updated = int(moodle_updated)  # JSON.stringify schreibt ganze Zahlen bis 1e21 ohne Exponent
     return js_json({
-        "updatedAt": js_number(updated) * 1000 if js_truthy(updated) else None,
-        "deadlines": [{**d, "done": isinstance(d.get("id"), str) and d["id"] in done} for d in all_],
+        "updatedAt": moodle_updated if moodle_updated and (not js_truthy(ilias_updated) or moodle_updated > ilias_updated) else ilias_updated,
+        # erledigt = von Hand abgehakt oder in Moodle abgegeben (deadlines-done.json bleibt unberührt)
+        "deadlines": [{**d, "done": (isinstance(d.get("id"), str) and d["id"] in done) or d.get("submitted") is True}
+                      for d in all_],
     })

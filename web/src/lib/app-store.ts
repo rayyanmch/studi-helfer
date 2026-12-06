@@ -509,7 +509,10 @@ export async function refreshDeadlines() {
     d.getCustomEvents ? d.getCustomEvents() : Promise.resolve({ events: [], hidden: [] }),
   ]);
   rawDeadlines = deadlines;
-  applyCalendar({ autoDeadlines: deadlines.map(toDeadline), done, customEvents: custom.events, hiddenEvents: custom.hidden });
+  // in Moodle Abgegebenes zählt als erledigt (getDeadlines setzt `done` dafür; die Haken kommen sonst nur aus der Liste)
+  const submitted = deadlines.filter((x) => x.submitted === true).map((x) => x.id);
+  const allDone = submitted.length ? [...new Set([...done, ...submitted])] : done;
+  applyCalendar({ autoDeadlines: deadlines.map(toDeadline), done: allDone, customEvents: custom.events, hiddenEvents: custom.hidden });
   planReminders();
 }
 
@@ -752,6 +755,7 @@ export function dismissJob() {
 
 export async function toggleDone(id: string) {
   if (state.mode !== "desktop") return;
+  if (rawDeadlines.some((x) => x.id === id && x.submitted === true)) return; // in Moodle abgegeben: bleibt erledigt
   const isDone = state.done.includes(id);
   const done = isDone ? state.done.filter((x) => x !== id) : [...state.done, id];
   set({ done, digests: buildDigests(state.courses, state.deadlines, done, state.today) });

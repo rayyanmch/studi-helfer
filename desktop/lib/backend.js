@@ -600,6 +600,8 @@ async function listFiles() {
 const DONE_DEADLINES = path.join(DATA_DIR, "deadlines-done.json");
 const DEADLINES = path.join(DATA_DIR, "deadlines.json");
 const SHEET_DEADLINES = path.join(DATA_DIR, "sheet-deadlines.json");
+// Fristen aus Moodle (studi_sync/moodle/deadlines.py, docs/moodle/README.md „Fristen“); fehlt die Datei, ändert sich nichts
+const MOODLE_DEADLINES = path.join(DATA_DIR, "moodle-deadlines.json");
 const ORGA_EVENTS = path.join(DATA_DIR, "orga-events.json");
 
 /** Stundenplan aus den Orga-Folien (Wochentermine, eigene Gruppe, gewählte Wahltermine). */
@@ -733,6 +735,8 @@ const normTitle = (t) =>
 function getDeadlines() {
   const cfg = loadConfig();
   const data = readJson(DEADLINES, { updatedAt: null, deadlines: [] });
+  const moodle = readJson(MOODLE_DEADLINES, { updatedAt: null, deadlines: [] });
+  const moodleOk = moodle !== null && typeof moodle === "object";
   const done = new Set(getDoneDeadlines());
   const { modules, moduleOfCourse } = currentModules(cfg);
   const moduleOf = (courseId) => (String(courseId).startsWith("mod-") ? courseId : moduleOfCourse.get(courseId));
@@ -767,6 +771,8 @@ function getDeadlines() {
     Array.isArray(list) ? list.filter((d) => d && typeof d === "object" && typeof d.date === "string" && typeof d.title === "string") : [];
   const sources = [
     usable(data.deadlines),
+    // Moodle vor den Übungsblättern: die Moodle-Frist gewinnt gegen die Kopie aus dem Blatt (Doppel-Regel unten)
+    usable(moodleOk ? moodle.deadlines : null),
     usable(readJson(SHEET_DEADLINES, { deadlines: [] }).deadlines),
     usable(fromCalendars),
     usable(aiDeadlines.list()),
@@ -776,7 +782,9 @@ function getDeadlines() {
     for (const d0 of list) {
       const moduleId = d0.moduleId !== undefined ? d0.moduleId : moduleOf(d0.courseId) ?? null;
       const d = { ...d0, moduleId };
-      const scope = moduleId ?? "none";
+      // Moodle-Kurse ohne Modul (bis sie in der Konfiguration stehen) je Kurs getrennt, nicht alle in „none“ zusammen
+      // mit den Uni-Terminen: sonst verdrängen sich gleiche Titel verschiedener Kurse und z. B. der Semesterbeitrag
+      const scope = moduleId ?? (String(d.courseId).startsWith("mdl-") ? String(d.courseId) : "none");
       const kindKey = d.kind !== "termin" ? `${scope}|${d.date}|${d.kind}` : null;
       const titleKey = `${scope}|${d.date}|${normTitle(d.title)}`;
       if (ids.has(d.id) || (kindKey && sameDay.has(kindKey) && d.category !== "exercise") || sameDay.has(titleKey)) {
@@ -820,9 +828,14 @@ function getDeadlines() {
     if (end) d.time = `${start}–${end}`;
   }
   all.sort((a, b) => (a.date === b.date ? String(a.start).localeCompare(String(b.start)) : a.date.localeCompare(b.date)));
+  // Stand der Fristen: der jüngere von ILIAS und Moodle
+  const iliasUpdated = data.updatedAt ? data.updatedAt * 1000 : null;
+  const moodleUpdated =
+    moodleOk && typeof moodle.updatedAt === "number" && Number.isFinite(moodle.updatedAt) && moodle.updatedAt > 0 ? moodle.updatedAt * 1000 : null;
   return {
-    updatedAt: data.updatedAt ? data.updatedAt * 1000 : null,
-    deadlines: all.map((d) => ({ ...d, done: done.has(d.id) })),
+    updatedAt: moodleUpdated && (!iliasUpdated || moodleUpdated > iliasUpdated) ? moodleUpdated : iliasUpdated,
+    // erledigt = von Hand abgehakt oder in Moodle abgegeben (deadlines-done.json bleibt unberührt)
+    deadlines: all.map((d) => ({ ...d, done: done.has(d.id) || d.submitted === true })),
   };
 }
 

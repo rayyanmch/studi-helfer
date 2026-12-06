@@ -525,6 +525,54 @@ def scenarios(cfg: dict[str, Any], files_payload: list[dict[str, Any]]) -> dict[
                       ["setDeadlineDone", ["abc", "ja"]], ["setDeadlineDone", [42, True]], ["setDeadlineDone", ["leer"]],
                       ["getDoneDeadlines", []], ["getDeadlines", []]],
         },
+        # Fristen aus Moodle (moodle-deadlines.json, ergänzt im Moodle-Loop R19): Reihenfolge vor den Übungsblättern,
+        # erledigt = abgehakt oder abgegeben, Doppel per Id und Modul|Tag|Art, kaputte Einträge, jüngerer Stand
+        "moodle-fristen": {
+            "prep": {
+                "moodle-deadlines.json": {"updatedAt": T0 / 1000 + 5, "deadlines": [
+                    moodle_entry(today, 3, "Blatt 1", "abgabe", "exercise", "by 10:00", submitted=True),
+                    moodle_entry(today, 5, "Klausur ADS", "klausur", "session", "10:00–12:00", location="Hörsaal A1"),
+                    moodle_entry(today, 5, "Zwischentest Kapitel 1", "klausur", "exercise", "08:00–09:00"),
+                    moodle_entry(today, 3, "Blatt 1", "abgabe", "exercise", "by 10:00"),  # gleiche Id: erster bleibt
+                    moodle_entry(today, 7, "Blatt 2", "abgabe", "exercise", "by midnight", submitted="ja"),
+                    moodle_entry(today, 9, "Lerngruppe", "termin", "session", "14:00"),
+                    "kein Objekt", {"title": "ohne Datum"}, {"date": "2026-12-01", "title": 7},
+                ]},
+                "sheet-deadlines.json": {"deadlines": [
+                    {"id": "sheet|mdl-86|blatt1", "courseId": "mdl-86", "title": "Submission Blatt 1",
+                     "date": (today + timedelta(days=3)).isoformat(), "time": "by 10:00", "kind": "abgabe",
+                     "category": "sheet", "source": "Übungsblatt: Blatt01.pdf", "file": "Woche 3/Blatt01.pdf",
+                     "start": (today + timedelta(days=3)).isoformat() + "T10:00:00"},
+                ]},
+            },
+            "steps": [["getDeadlines", []],
+                      ["setDeadlineDone", [moodle_id(today, 3, "Blatt 1"), False]],
+                      ["setDeadlineDone", [moodle_id(today, 9, "Lerngruppe"), True]],
+                      ["getDoneDeadlines", []], ["getDeadlines", []]],
+        },
+        # zwei Moodle-Kurse ohne Modul: gleiche Titel am selben Tag, Klausuren, Abgabe am Tag des Semesterbeitrags
+        # (Uni-Termin) dürfen sich nicht verdrängen; sehr große Zahl als Stand (Prüfer R19)
+        "moodle-zwei-kurse": {
+            "prep": {"moodle-deadlines.json": {"updatedAt": 9007199254740993, "deadlines": [
+                moodle_entry(today, 4, "Übungsblatt 5", "abgabe", "exercise", "by 10:00"),
+                {**moodle_entry(today, 4, "Übungsblatt 5", "abgabe", "exercise", "by 10:00"),
+                 "id": f"mdl-90|übungsblatt 5|{(today + timedelta(days=4)).isoformat()}", "courseId": "mdl-90"},
+                moodle_entry(today, 6, "Klausur Analysis", "klausur", "session", "09:00–11:00"),
+                {**moodle_entry(today, 6, "Klausur Statistik", "klausur", "session", "12:00–14:00"),
+                 "id": f"mdl-90|klausur statistik|{(today + timedelta(days=6)).isoformat()}", "courseId": "mdl-90"},
+                {**moodle_entry(today, 0, "Hausarbeit", "abgabe", "exercise", "by 12:00"),
+                 "id": "mdl-86|hausarbeit|2027-02-15", "date": "2027-02-15", "start": "2027-02-15T12:00:00+01:00"},
+            ]}},
+            "steps": [["getDeadlines", []]],
+        },
+        "moodle-kaputt": {
+            "prep": {"moodle-deadlines.json": [{"date": "2026-12-01", "title": "in einer Liste"}]},
+            "steps": [["getDeadlines", []]],
+        },
+        "moodle-kaputt-2": {
+            "prep": {"moodle-deadlines.json": {"updatedAt": "gestern", "deadlines": "keine Liste"}},
+            "steps": [["getDeadlines", []]],
+        },
         "wahltermine": {
             "steps": [["setSlotChoice", [slot_mod, slot_keys[-1], True]], ["setSlotChoice", [slot_mod, slot_keys[0], False]],
                       ["setSlotChoice", ["crs-1", "x", True]], ["setSlotChoice", [slot_mod, "k" * 81, True]],
@@ -579,6 +627,19 @@ def scenarios(cfg: dict[str, Any], files_payload: list[dict[str, Any]]) -> dict[
                       ["getCalendars", []], ["getDeadlines", []], ["removeFirstCalendar", []], ["getCalendars", []], ["removeCalendar", ["gibt-es-nicht"]]],
         },
     }
+
+
+def moodle_id(today: date, days: int, title: str) -> str:
+    return f"mdl-86|{title.lower()}|{(today + timedelta(days=days)).isoformat()}"
+
+
+def moodle_entry(today: date, days: int, title: str, kind: str, category: str, when: str, submitted: Any = False,
+                 location: Any = None) -> dict[str, Any]:
+    """Eintrag wie studi_sync/moodle/deadlines.py ihn schreibt (Kurs mdl-86, ohne Modul in der Konfiguration)."""
+    day = (today + timedelta(days=days)).isoformat()
+    return {"id": moodle_id(today, days, title), "courseId": "mdl-86", "title": title, "date": day, "time": when,
+            "kind": kind, "category": category, "source": "Moodle", "start": f"{day}T10:00:00+01:00",
+            "url": "https://moodle.example.org/course/view.php?id=86", "location": location, "submitted": submitted}
 
 
 ICS_TEMPLATE = """BEGIN:VCALENDAR
