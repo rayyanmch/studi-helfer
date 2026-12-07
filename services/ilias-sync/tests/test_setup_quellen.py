@@ -328,13 +328,30 @@ class SetupQuellenTest(unittest.TestCase):
                      {"enabled": True, "url": "http://127.0.0.1:8360", "username": "student2"}, {"enabled": True},
                      None, "kaputt"):
             with self.subTest(prev=prev):
-                out, cfg, left = self.both({"courses": [ilias, moodle, lenient], "moodle": prev}, "login_apply", account,
-                                           data=state)
+                out, cfg, left = self.both({"username": "mmuster1", "courses": [ilias, moodle, lenient], "moodle": prev},
+                                           "login_apply", account, data=state)
                 self.assertEqual(out["cleared"], True)
                 self.assertEqual(cfg["courses"], [ilias, lenient])
                 self.assertEqual([x for x in left if x.startswith("data:")], [])
                 expected = {"enabled": True} if isinstance(prev, dict) else {}
                 self.assertEqual(cfg["moodle"], {**expected, **account})
+
+    def test_moodle_anmelden_ohne_ilias_konto(self) -> None:
+        """Nur Moodle (keine ILIAS-Kennung, z. B. nach ILIAS-Abmelden): gewählte ILIAS-Kurse werden abgewählt (Einträge
+        und Ordner bleiben), sonst gälte Ordo als eingerichtet und jeder Abruf bräche ab (Prüfer 07.12.)."""
+        ilias = {"id": "crs-1", "kind": "crs", "refId": "1", "title": "K", "folder": "K", "selected": True}
+        lenient = {"id": "crs-007", "refId": "007", "folder": "Alt", "selected": True}
+        off = {"id": "crs-2", "kind": "crs", "refId": "2", "title": "L", "folder": "L", "selected": False}
+        moodle = {"id": "mdl-86", "source": "moodle", "kind": "crs", "refId": "86", "title": "A", "folder": "A",
+                  "selected": True}
+        account = {"url": "http://localhost:8360", "username": "student1", "login": "sso"}
+        prev = {"enabled": True, **account}
+        for username in (None, "", 7):
+            with self.subTest(username=username):
+                out, cfg, _ = self.both({"username": username, "courses": [ilias, lenient, off, moodle], "moodle": prev},
+                                        "login_apply", account)
+                self.assertEqual(out["cleared"], False)
+                self.assertEqual(cfg["courses"], [{**ilias, "selected": False}, {**lenient, "selected": False}, off, moodle])
 
     def test_stand_kaputt_als_ordner(self) -> None:
         """Test der Tests R30: moodle-deadlines.json als Ordner → Node warf (EISDIR), Python löschte; jetzt beide."""

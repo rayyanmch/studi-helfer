@@ -20,6 +20,10 @@ import {
   getDesktop,
   type DesktopCourse,
   type DesktopDeadline,
+  type Fail,
+  type IliasCourse,
+  type MoodleStatus,
+  type Ok,
   type SetupModule,
   type StudiDesktop,
   type SyncEvery,
@@ -56,10 +60,15 @@ export interface CalendarInfo {
   count: number;
 }
 
+/** Woher die Kurse kommen: ILIAS (Uni Köln) und/oder Moodle (andere Hochschulen, docs/moodle/). */
+export type CourseSource = "ilias" | "moodle";
+
 export interface AppState {
   mode: Mode;
-  user: string | null;
-  loggedIn: boolean;
+  user: string | null; // ILIAS-Kennung (null ohne ILIAS-Konto)
+  loggedIn: boolean; // bei ILIAS angemeldet; für „überhaupt angemeldet“ signedIn() nehmen (auch nur Moodle)
+  moodle: MoodleStatus | null; // nur wenn Moodle eingeschaltet ist (Anmeldeseite „Sign in with Moodle“)
+  setupSources: CourseSource[]; // Quellen der gerade geladenen Kursliste (Einrichtung)
   configured: boolean;
   targetDir: string; // Anzeige, z. B. "~/Uni"
   targetPath: string | null; // absoluter Pfad
@@ -92,6 +101,8 @@ const DEMO: AppState = {
   mode: "demo",
   user: "mmuster1",
   loggedIn: false,
+  moodle: null,
+  setupSources: ["ilias"],
   configured: false,
   targetDir: mock.TARGET_FOLDER,
   targetPath: null,
@@ -471,11 +482,26 @@ export async function refresh() {
       ]
     : [];
   const lastStatus = status.lastSync?.status ?? null;
+  // Nur Moodle: Fehler eines Laufs von vor der neuen Anmeldung zählen nicht mehr
+  if (!status.loggedIn && last && last.start * 1000 < moodleSignedInAt()) failed.length = 0;
+  // Nur Moodle (ohne ILIAS-Konto): Moodle-Anmeldung abgelaufen = „Signed out“ wie bei ILIAS, Knopf führt zur
+  // Moodle-Anmeldung. Mit ILIAS-Konto bleibt es „course not updated“, damit ILIAS weiter abgerufen werden kann.
+  // Läufe von vor einer neuen Anmeldung zählen nicht (ein kurzer Abruf danach kann fertig sein, bevor die Oberfläche
+  // ihn als laufend sieht; dann käme kein refresh und „Signed out“ bliebe stehen).
+  const moodleExpired =
+    !status.loggedIn && Boolean(status.moodle?.signedIn) && Boolean(last?.moodleLogin) && (last?.start ?? 0) * 1000 >= moodleSignedInAt();
   const problem: Problem =
-    lastStatus === "offline" ? "offline" : lastStatus === "login" ? "loginExpired" : failed.length ? "courseFailed" : "none";
+    lastStatus === "offline"
+      ? "offline"
+      : lastStatus === "login" || moodleExpired
+        ? "loginExpired"
+        : failed.length
+          ? "courseFailed"
+          : "none";
   set({
     user: status.username,
     loggedIn: status.loggedIn,
+    moodle: status.moodle ?? null,
     configured: status.configured,
     targetPath: status.targetDir ?? status.defaultTargetDir,
     targetDir: tildePath(status.targetDir ?? status.defaultTargetDir),
@@ -601,6 +627,8 @@ function rowName(courseId: string, title: string) {
 let doneCount = 0;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
+let lastEndSeen: number | null = null; // Ende des letzten bekannten Laufs (Sekunden), siehe onSyncState
+
 function onSyncState(s: SyncState) {
   const prev = state.job;
   if (s.running) {
@@ -641,6 +669,15 @@ function onSyncState(s: SyncState) {
     });
     return;
   }
+  // Ein sehr kurzer Lauf (z. B. Moodle-Anmeldung abgelaufen, nichts zu laden) kann vorbei sein, bevor die Oberfläche
+  // ihn als laufend sieht: dann trotzdem neu laden, sobald ein neues Ende gemeldet wird.
+  const ended = s.lastEnd ?? 0;
+  const newEnd = lastEndSeen !== null && ended > lastEndSeen;
+  if (lastEndSeen === null || ended > lastEndSeen) lastEndSeen = ended;
+  if (!prev?.running && newEnd) {
+    void refresh();
+    return;
+  }
   if (prev?.running) {
     // Gerade fertig geworden: letzten Stand behalten, Daten neu laden.
     const stopped = s.lastStatus === "cancelled";
@@ -657,9 +694,17 @@ function onSyncState(s: SyncState) {
 
 // ------------------------------------------------------------------ Aktionen
 
+/** Nach einer Anmeldung (auch anderes Konto) die Kursliste der Einrichtung neu holen statt eine alte zu zeigen. */
+function resetSetup() {
+  setupLists = {};
+  setupModules = [];
+  set({ setupStatus: "idle", setupCourses: [], setupSelected: [], setupError: null });
+}
+
 export async function login(username: string, password: string): Promise<LoginOutcome> {
   const res = await api().login(username, password);
   if (res.ok) {
+    resetSetup();
     await refresh();
     return { ok: true };
   }
@@ -667,32 +712,184 @@ export async function login(username: string, password: string): Promise<LoginOu
   return { ok: false, reason, message: res.message };
 }
 
-export async function logout() {
-  if (state.mode !== "desktop") return;
-  await api().logout();
-  set({ loggedIn: false, user: null, configured: false, setupStatus: "idle", setupCourses: [], setupSelected: [] });
+// ------------------------------------------------------------------ Nur Moodle (andere Hochschulen, docs/moodle/)
+
+/** Überhaupt angemeldet: bei ILIAS oder, ohne ILIAS-Konto, bei Moodle. */
+export function signedIn(s: AppState): boolean {
+  return s.loggedIn || Boolean(s.moodle?.signedIn);
+}
+
+/** Nur Moodle, kein ILIAS-Konto (z. B. TH Köln): Texte sagen dann „Moodle“ statt „ILIAS“. */
+export function moodleOnly(s: AppState): boolean {
+  return !s.loggedIn && Boolean(s.moodle?.signedIn);
+}
+
+/** Name der Lernplattform für Texte: „Moodle“ bei reinen Moodle-Nutzern, sonst „ILIAS“. */
+export function lmsName(s: AppState = state): "ILIAS" | "Moodle" {
+  return moodleOnly(s) ? "Moodle" : "ILIAS";
+}
+
+/** Die Anmeldeseite bietet Moodle an: nur in der Mac-App ab dieser Fassung (iPad: M7, docs/moodle/STATUS.md). */
+export function moodleAvailable(): boolean {
+  return !isIos() && typeof getDesktop()?.moodleEnable === "function";
+}
+
+export interface MoodleSite {
+  url: string;
+  login: "password" | "sso";
+  siteName: string;
+  providers: string[];
+}
+
+const SITE_KEY = "studi.moodleSite"; // Name der Seite für Anzeigen (nur dieses Gerät, keine Nutzerentscheidung)
+
+/** Host der Moodle-Adresse ohne „www.“, z. B. „moodle.uni-example.de“. */
+export function moodleHost(url: string | null | undefined): string {
+  try {
+    return url ? new URL(url).host.replace(/^www\./, "") : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Name der Moodle-Seite (gemerkt bei der Anmeldung), sonst der Host. */
+export function moodleSiteName(url: string | null | undefined): string {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SITE_KEY) ?? "null") as { url?: unknown; name?: unknown } | null;
+    if (saved && saved.url === url && typeof saved.name === "string" && saved.name.trim()) return saved.name.trim();
+  } catch {
+    // kein localStorage: Host
+  }
+  return moodleHost(url);
+}
+
+const SIGNED_IN_KEY = "studi.moodleSignedInAt"; // Zeitpunkt der letzten Moodle-Anmeldung (ms), nur dieses Gerät
+
+function moodleSignedInAt(): number {
+  try {
+    return Number(localStorage.getItem(SIGNED_IN_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+const UNSUPPORTED: Fail = { ok: false, code: "unsupported", message: "Moodle isn't available in this version of Ordo." };
+
+/** Schritt 1 der Moodle-Anmeldung: Moodle einschalten und die Adresse prüfen (öffentliche Abfrage, ohne Konto). */
+export async function moodleCheckSite(url: string): Promise<({ ok: true } & MoodleSite) | Fail> {
+  const d = api();
+  if (!d.moodleEnable || !d.moodleCheck) return UNSUPPORTED;
+  const on = await d.moodleEnable();
+  if (!on.ok) return on;
+  const res = await d.moodleCheck(url.trim());
+  if (!res.ok) return res;
+  try {
+    localStorage.setItem(SITE_KEY, JSON.stringify({ url: res.url, name: res.siteName }));
+  } catch {
+    // nur Anzeige
+  }
+  return res;
+}
+
+/**
+ * Schritt 2: mit Passwort oder über die Seite der Hochschule (SSO-Fenster) anmelden. Passwort und Token gehen nur an
+ * den Hintergrundteil (Schlüsselbund „Ordo Moodle“). War Ordo schon eingerichtet (wieder anmelden nach Ablauf), gleich
+ * abrufen, sonst bliebe „Signed out“ bis zum nächsten Abruf stehen.
+ */
+export async function moodleSignIn(site: MoodleSite, how: { username: string; password: string } | "sso"): Promise<Ok | Fail> {
+  const d = api();
+  const res = how === "sso" ? await d.moodleSsoLogin?.(site.url) : await d.moodleLogin?.(site.url, how.username, how.password);
+  if (!res) return UNSUPPORTED;
+  if (!res.ok) {
+    if (res.code !== "cancelled") track("error", { area: "moodle", code: res.code });
+    return res;
+  }
+  try {
+    localStorage.setItem(SIGNED_IN_KEY, String(Date.now()));
+  } catch {
+    // ohne localStorage bleibt „Signed out“ bis zum Ende des nächsten Abrufs
+  }
+  const wasConfigured = state.configured;
+  resetSetup();
+  await refresh();
+  if (wasConfigured && state.configured) {
+    noteManualSync();
+    await d.startSync();
+  }
+  return { ok: true };
+}
+
+export async function logout(): Promise<{ ok: boolean }> {
+  if (state.mode !== "desktop") return { ok: true };
+  const d = api();
+  await d.logout();
+  // Moodle mit abmelden (Schlüssel weg, Kurse und Dateien bleiben). Während eines Abrufs geht das nicht (dessen stille
+  // Neuanmeldung legte den Schlüssel gleich wieder an): erst stoppen, kurz warten, dann noch einmal.
+  let moodleOut = true;
+  if (state.moodle?.signedIn && d.moodleLogout) {
+    let res = await d.moodleLogout();
+    if (!res.ok && res.code === "busy") {
+      await d.cancelSync();
+      for (let i = 0; i < 120 && (await d.getSyncState()).running; i++) await new Promise((r) => setTimeout(r, 250));
+      res = await d.moodleLogout();
+    }
+    if (!res.ok) console.error("[moodle] logout", res.code);
+    moodleOut = res.ok;
+  }
+  setupLists = {};
+  setupModules = [];
+  set({
+    loggedIn: false,
+    user: null,
+    // Moodle nur als abgemeldet zeigen, wenn es geklappt hat (sonst wäre man nach dem Neustart still wieder angemeldet)
+    moodle: state.moodle && moodleOut ? { ...state.moodle, signedIn: false, login: null } : state.moodle,
+    configured: false,
+    setupStatus: "idle",
+    setupCourses: [],
+    setupSelected: [],
+  });
   planReminders(); // iPad/iPhone: abgemeldet = keine Erinnerungen mehr
+  return { ok: moodleOut };
 }
 
 let setupModules: SetupModule[] = [];
-let iliasCourses: Awaited<ReturnType<StudiDesktop["listCourses"]>> | null = null;
+let setupLists: Partial<Record<CourseSource, IliasCourse[]>> = {}; // Kurse je Quelle, wie sie listCourses/moodleCourses lieferten
 
-/** Module live von ILIAS holen (Einrichtung). */
+/** Kurse für die Einrichtung live holen: von ILIAS (mit ILIAS-Konto) und/oder Moodle (mit Moodle-Konto). */
 export async function loadSetupCourses() {
   if (getDesktop() === null || state.setupStatus === "loading") return;
-  set({ setupStatus: "loading", setupError: null });
-  const res = await api().listCourses();
-  if (!res.ok) {
-    set({ setupStatus: "error", setupError: res.message });
-    track("error", { area: "setup", code: res.code });
+  const d = api();
+  // Ohne Moodle-Konto genau wie bisher: nur ILIAS
+  const wanted: CourseSource[] = [];
+  if (state.loggedIn || !state.moodle?.signedIn) wanted.push("ilias");
+  if (state.moodle?.signedIn && d.moodleCourses) wanted.push("moodle");
+  set({ setupStatus: "loading", setupError: null, setupSources: wanted });
+  const results = await Promise.all(wanted.map((s) => (s === "moodle" && d.moodleCourses ? d.moodleCourses() : d.listCourses())));
+  const failed = results.filter((r): r is Fail => !r.ok);
+  for (const f of failed) track("error", { area: "setup", code: f.code });
+  if (failed.length === results.length) {
+    set({ setupStatus: "error", setupError: failed[0]?.message ?? "Could not load your courses." });
     return;
   }
-  iliasCourses = res;
-  setupModules = res.modules;
+  // Eine Quelle gescheitert (z. B. Moodle-Anmeldung abgelaufen), die andere geladen: die geladene einrichten,
+  // die andere bleibt beim Speichern unberührt (saveSetup je Quelle); Hinweis über der Liste.
+  setupLists = {};
+  const modules: SetupModule[] = [];
+  const loaded: CourseSource[] = [];
+  results.forEach((r, i) => {
+    if (!r.ok) return;
+    setupLists[wanted[i]] = r.courses;
+    loaded.push(wanted[i]);
+    modules.push(...r.modules);
+  });
+  setupModules = modules;
+  const miss = results.findIndex((r) => !r.ok);
   set({
+    setupSources: loaded,
+    setupError: miss >= 0 ? `${wanted[miss] === "moodle" ? "Moodle" : "ILIAS"}: ${(results[miss] as Fail).message}` : null,
     setupStatus: "ready",
-    setupCourses: res.modules.map(toSetupModule),
-    setupSelected: res.modules.filter((m) => m.selected || (state.courses.length === 0 && m.suggested)).map((m) => m.id),
+    setupCourses: modules.map(toSetupModule),
+    setupSelected: modules.filter((m) => m.selected || (state.courses.length === 0 && m.suggested)).map((m) => m.id),
   });
 }
 
@@ -709,27 +906,32 @@ export async function chooseFolder() {
 /** Auswahl speichern und den ersten Import (bzw. nach Kursänderung einen Sync) starten. */
 export async function startImport(videos: boolean): Promise<{ ok: boolean; message?: string }> {
   if (state.mode !== "desktop") return { ok: true };
-  // Sicherung: ohne frisch geladene ILIAS-Kurse nie speichern (würde die Auswahl leeren).
-  if (!iliasCourses || !iliasCourses.ok || setupModules.length === 0) {
+  // Sicherung: ohne frisch geladene Kurse jeder Quelle nie speichern (würde die Auswahl leeren).
+  const sources = state.setupSources.filter((s) => setupLists[s]);
+  if (sources.length === 0 || sources.length !== state.setupSources.length || setupModules.length === 0) {
     return { ok: false, message: "Courses are still loading. Please wait a moment." };
   }
   const d = api();
   const chosen = new Set(state.setupSelected);
   const selectedCourses = new Set(setupModules.filter((m) => chosen.has(m.id)).flatMap((m) => m.parts.map((p) => p.courseId)));
-  const saved = await d.saveSetup({
-    targetDir: state.targetPath ?? undefined,
-    courses: iliasCourses.courses.map((c) => ({
-      id: c.id,
-      kind: c.kind,
-      refId: c.refId,
-      title: c.title,
-      semester: c.semester,
-      parent: c.parent,
-      selected: selectedCourses.has(c.id),
-      videos: selectedCourses.has(c.id) && videos,
-    })),
-  });
-  if (!saved.ok) return { ok: false, message: saved.message };
+  // Jede Quelle für sich speichern; die Kurse der anderen bleiben dabei stehen (desktop/lib/setup.js saveSetup).
+  for (const source of sources) {
+    const saved = await d.saveSetup({
+      targetDir: state.targetPath ?? undefined,
+      ...(source === "moodle" ? { source } : {}), // ILIAS wie bisher ohne „source“
+      courses: (setupLists[source] ?? []).map((c) => ({
+        id: c.id,
+        kind: c.kind,
+        refId: c.refId,
+        title: c.title,
+        semester: c.semester,
+        parent: c.parent,
+        selected: selectedCourses.has(c.id),
+        videos: source === "ilias" && selectedCourses.has(c.id) && videos, // Videos gibt es nur bei ILIAS als eigene Wahl
+      })),
+    });
+    if (!saved.ok) return { ok: false, message: saved.message };
+  }
   sync.kick();
   importing = state.courses.filter((c) => c.id !== OTHER_ID && c.id !== UNI_ID).length === 0;
   await refresh();

@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld("studi", {
   moodleSsoLogin: call("studi:moodleSsoLogin"),
   moodleCourses: call("studi:moodleCourses"),
   moodleLogout: call("studi:moodleLogout"),
+  moodleEnable: call("studi:moodleEnable"),
   chooseFolder: call("studi:chooseFolder"),
   startSync: call("studi:startSync"),
   cancelSync: call("studi:cancelSync"),

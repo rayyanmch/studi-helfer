@@ -87,6 +87,11 @@ export function Setup({
 
   const courses = app.setupCourses;
   const loading = app.mode === "desktop" && (app.setupStatus === "loading" || app.setupStatus === "idle");
+  // Quellen der Kursliste: ILIAS (Uni Köln) und/oder Moodle (andere Hochschulen); nur Moodle → Texte und Links zu Moodle
+  const sources = app.mode === "desktop" ? app.setupSources : ["ilias"];
+  const withIlias = sources.includes("ilias");
+  const lms = withIlias && sources.includes("moodle") ? "ILIAS and Moodle" : withIlias ? "ILIAS" : "Moodle";
+  const moodleCourses = !withIlias && app.moodle?.url ? `${app.moodle.url}/course/index.php` : null;
   const current = courses.filter((c) => c.semester !== "past");
   const past = courses.filter((c) => c.semester === "past");
   const list = tab === "current" ? current : past;
@@ -116,7 +121,7 @@ export function Setup({
 
       {loading && (
         <p className="mt-8 flex items-center gap-2.5 rounded-[12px] bg-surface px-4 py-5 text-muted" aria-live="polite">
-          <Spinner /> Looking up your courses on ILIAS… <span className="text-[12px]">(up to a minute the first time)</span>
+          <Spinner /> Looking up your courses on {lms}… <span className="text-[12px]">(up to a minute the first time)</span>
         </p>
       )}
       {app.setupStatus === "error" && (
@@ -128,6 +133,12 @@ export function Setup({
       )}
       {!loading && app.setupStatus !== "error" && (
       <>
+      {/* Eine Quelle ließ sich nicht laden (z. B. Moodle-Anmeldung abgelaufen): die andere geht trotzdem */}
+      {app.setupError && (
+        <p role="status" className="mt-6 flex items-start gap-1.5 text-[13px] font-medium text-warn">
+          <AlertCircle size={14} className="mt-[3px] shrink-0" aria-hidden /> {app.setupError}
+        </p>
+      )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Semester" className="inline-flex rounded-[9px] bg-sunken p-[3px]">
@@ -151,6 +162,7 @@ export function Setup({
           hasPast={past.length > 0}
           onShowPast={() => setTab("past")}
           desktop={app.mode === "desktop"}
+          moodleCourses={moodleCourses}
         />
       ) : (
         <>
@@ -163,9 +175,14 @@ export function Setup({
           </ul>
           {tab === "current" && (
             <p className="mt-2.5 text-[12px] text-muted">
-              Missing a course? ILIAS only lists courses you have joined.{" "}
-              <a href={ILIAS_COURSES} target="_blank" rel="noreferrer" className="rounded font-semibold text-[var(--focus)] hover:underline">
-                Join it in ILIAS
+              {moodleCourses ? "Missing a course? Moodle only lists courses you’re enrolled in." : "Missing a course? ILIAS only lists courses you have joined."}{" "}
+              <a
+                href={moodleCourses ?? ILIAS_COURSES}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded font-semibold text-[var(--focus)] hover:underline"
+              >
+                {moodleCourses ? "Find it in Moodle" : "Join it in ILIAS"}
               </a>
               {app.mode === "desktop" && (
                 <>
@@ -181,6 +198,8 @@ export function Setup({
         </>
       )}
 
+      {/* Videos sind nur bei ILIAS eine eigene Wahl (Moodle lädt, was im Kurs liegt) */}
+      {withIlias && (
       <label className="mt-5 flex cursor-default items-center gap-3 rounded-[12px] bg-surface px-4 py-3">
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">Include videos</span>
@@ -198,6 +217,7 @@ export function Setup({
           />
         </span>
       </label>
+      )}
 
       {statsShown && (
         <div className="mt-3">
@@ -263,13 +283,14 @@ export function Setup({
  * Beide Knöpfe gleich groß und gleich aussehend, keiner vorausgewählt; das Kreuz (closable) heißt „No thanks“.
  */
 export function StatsConsent({ closable = false }: { closable?: boolean }) {
+  const lms = store.moodleOnly(useApp()) ? "Moodle" : "ILIAS"; // nur Moodle (andere Hochschulen): „Moodle“
   return (
     <section aria-labelledby="stats-consent-title" className="relative rounded-[12px] bg-surface px-4 py-3.5">
       <h2 id="stats-consent-title" className={`font-semibold ${closable ? "pr-8" : ""}`}>
         Help improve Ordo
       </h2>
       <p className="mt-1 max-w-[560px] text-[13px] leading-snug text-muted">
-        Share anonymous usage stats: which parts of Ordo you open and whether fetching from ILIAS works. Never your files, courses, mails or
+        Share anonymous usage stats: which parts of Ordo you open and whether fetching from {lms} works. Never your files, courses, mails or
         searches. You can turn it off anytime in Settings.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -295,7 +316,19 @@ export function StatsConsent({ closable = false }: { closable?: boolean }) {
 
 // Leere Liste: Erstis sind in den ersten Tagen oft noch keinem ILIAS-Kurs beigetreten. Statt einer leeren
 // Seite mit grauem Knopf sagen, was zu tun ist, und erneut nachsehen lassen.
-function NoCourses({ past, hasPast, onShowPast, desktop }: { past: boolean; hasPast: boolean; onShowPast: () => void; desktop: boolean }) {
+function NoCourses({
+  past,
+  hasPast,
+  onShowPast,
+  desktop,
+  moodleCourses,
+}: {
+  past: boolean;
+  hasPast: boolean;
+  onShowPast: () => void;
+  desktop: boolean;
+  moodleCourses: string | null; // nur Moodle: Kursübersicht der Moodle-Seite
+}) {
   if (past) {
     return <p className="mt-3 rounded-[12px] bg-surface px-4 py-5 text-muted">No courses from earlier semesters.</p>;
   }
@@ -303,16 +336,18 @@ function NoCourses({ past, hasPast, onShowPast, desktop }: { past: boolean; hasP
     <div className="mt-3 rounded-[12px] bg-surface px-5 py-5">
       <p className="font-semibold">No courses for this semester yet</p>
       <p className="mt-1 text-[13px] text-muted">
-        ILIAS only lists courses you have joined. Find each of your courses in ILIAS and click “Join”. Then come back here and look again.
+        {moodleCourses
+          ? "Moodle only lists courses you’re enrolled in. Find your courses in Moodle and enroll, or ask your lecturer to add you. Then come back here and look again."
+          : "ILIAS only lists courses you have joined. Find each of your courses in ILIAS and click “Join”. Then come back here and look again."}
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <a
-          href={ILIAS_COURSES}
+          href={moodleCourses ?? ILIAS_COURSES}
           target="_blank"
           rel="noreferrer"
           className="no-drag inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-semibold text-on-accent hover:opacity-90"
         >
-          <ExternalLink size={14} aria-hidden /> Find courses in ILIAS
+          <ExternalLink size={14} aria-hidden /> {moodleCourses ? "Find courses in Moodle" : "Find courses in ILIAS"}
         </a>
         {desktop && (
           <Button onClick={() => void store.loadSetupCourses()}>

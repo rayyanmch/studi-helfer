@@ -68,7 +68,7 @@ import { studyAvailable } from "@/lib/study";
 import { vpnAvailable } from "@/lib/vpn";
 import { deviceWord, isIos } from "@/lib/platform";
 import { useRoomChanged } from "@/lib/room-changes";
-import { appStore, etaLabel, realCourses, useApp, useCommand } from "@/lib/app-store";
+import { appStore, etaLabel, lmsName, moodleOnly, realCourses, useApp, useCommand } from "@/lib/app-store";
 import { trackView } from "@/lib/telemetry";
 
 const FAIL_ID = "rechnernetze";
@@ -98,6 +98,7 @@ export function Overview({
   onProblem,
   onRelogin,
   user,
+  place,
   onEditCourses,
   importRun = 0,
   failImport = false,
@@ -109,6 +110,7 @@ export function Overview({
   onRelogin: () => void;
   onLogout: () => void;
   user: string;
+  place?: string; // Zeile unter „Ordo“: „Uni Cologne“ (ILIAS) oder „Moodle“ (nur Moodle)
   onEditCourses: () => void;
   importRun?: number; // zählt hoch, wenn ein erster Import starten soll
   failImport?: boolean;
@@ -275,7 +277,7 @@ export function Overview({
       <aside className="flex w-[236px] shrink-0 flex-col border-r border-line bg-sidebar">
         {/* Mac: Platz für die Fensterknöpfe; iPad: keine Fensterknöpfe */}
         <div className={isIos() ? "h-3 shrink-0" : "drag h-[44px] shrink-0"} />
-        <ProfileMenu user={user} onEditCourses={onEditCourses} onLogout={onLogout} onSettings={() => setSettingsOpen(true)} onAccounts={hasMail ? () => setAccountsOpen(true) : undefined} />
+        <ProfileMenu user={user} place={place} onEditCourses={onEditCourses} onLogout={onLogout} onSettings={() => setSettingsOpen(true)} onAccounts={hasMail ? () => setAccountsOpen(true) : undefined} />
         <nav ref={navRef} className="scroll flex-1 px-3 pb-3 pt-3" aria-label="Navigation">
           <div className="flex flex-col gap-0.5">
             <NavItem id="week" active={activeNav === "week"} onClick={() => open("week")} icon={<Sunrise size={15} aria-hidden />}>
@@ -436,12 +438,14 @@ export function Overview({
 
 function ProfileMenu({
   user,
+  place = "Uni Cologne",
   onEditCourses,
   onLogout,
   onSettings,
   onAccounts,
 }: {
   user: string;
+  place?: string;
   onEditCourses: () => void;
   onLogout: () => void;
   onSettings: () => void;
@@ -484,7 +488,7 @@ function ProfileMenu({
         <img src="/brand/logo-64.png" alt="" width={32} height={32} className="size-8 shrink-0" draggable={false} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-bold leading-tight">Ordo</span>
-          <span className="block truncate text-[12px] text-muted">{user}, Uni Cologne</span>
+          <span className="block truncate text-[12px] text-muted">{user}, {place}</span>
         </span>
         <ChevronDown size={14} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
@@ -791,7 +795,8 @@ function Banners({
   failedIds: string[];
   lastSync: string;
 }) {
-  const iliasDown = useApp().iliasDown;
+  const app = useApp();
+  const iliasDown = app.iliasDown;
   if (problem === "offline")
     return (
       <div className="mb-5">
@@ -807,7 +812,7 @@ function Banners({
         >
           {iliasDown
             ? `ILIAS isn’t responding right now. Your internet works, so it’s on ILIAS’s side. You are seeing the files from ${lastSync}.`
-            : `No connection to ILIAS. You are seeing the files from ${lastSync}.`}
+            : `No connection to ${moodleOnly(app) ? "Moodle" : "ILIAS"}. You are seeing the files from ${lastSync}.`}
         </Notice>
       </div>
     );
@@ -815,7 +820,7 @@ function Banners({
     return (
       <div className="mb-5">
         <Notice tone="warn" icon={<LogIn size={16} aria-hidden />} action={<Button onClick={onRelogin}>Sign in again</Button>}>
-          You were signed out of ILIAS. Your files are safe.
+          You were signed out of {moodleOnly(app) ? "Moodle" : "ILIAS"}. Your files are safe.
         </Notice>
       </div>
     );
@@ -947,7 +952,7 @@ function WeekView({
       </div>
       {visible.length === 0 && googleEvents.length === 0 && (
         <p className="mt-3 rounded-[10px] bg-surface px-4 py-3.5 text-muted">
-          Nothing planned for the next 4 days. Deadlines from ILIAS show up here by themselves. To see your lectures too, add your timetable in
+          Nothing planned for the next 4 days. Deadlines from {lmsName()} show up here by themselves. To see your lectures too, add your timetable in
           Settings, or use “Add event” above.
         </p>
       )}
@@ -960,7 +965,7 @@ function WeekView({
             New in your courses
           </h2>
           {newFiles.length === 0 ? (
-            <p className="rounded-[10px] bg-surface px-4 py-5 text-muted">Nothing new since the last check. New files from ILIAS show up here.</p>
+            <p className="rounded-[10px] bg-surface px-4 py-5 text-muted">Nothing new since the last check. New files from {lmsName()} show up here.</p>
           ) : (
             <ul className="rounded-[10px] bg-surface px-1.5 py-1">
               {newFiles.map(({ file, course }) => (
@@ -1610,7 +1615,7 @@ function NewView({ list, onOpen }: { list: Course[]; onOpen: (id: string) => voi
       </header>
       {groups.length === 0 ? (
         <p className="mt-6 rounded-[10px] bg-surface px-4 py-5 text-muted">
-          Nothing new. New files from ILIAS show up here until you open them.
+          Nothing new. New files from {lmsName()} show up here until you open them.
         </p>
       ) : (
         <div className="mt-6 flex flex-col gap-6">

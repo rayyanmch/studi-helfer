@@ -214,6 +214,8 @@ export interface SyncRun {
   changed: { course: string; path: string; previous?: string }[];
   problems: { course: string | null; message: string }[];
   courses?: Record<string, { title: string; status: CourseSyncStatus; added: number; changed: number; problems: string[] }>;
+  /** Nur Läufe mit Moodle-Kursen: Moodle-Anmeldung fehlt oder ist abgelaufen (Status „login“ gilt nur ILIAS). */
+  moodleLogin?: boolean;
 }
 
 export interface StudiDesktop {
@@ -248,6 +250,8 @@ export interface StudiDesktop {
   moodleCourses?(): Promise<Ok<{ courses: IliasCourse[]; modules: SetupModule[] }> | Fail>;
   /** Abmelden von Moodle; ILIAS bleibt, Moodle-Kurse und Dateien bleiben. Geht auch mit Schalter aus. */
   moodleLogout?(): Promise<Ok | Fail>;
+  /** Schaltet Moodle ein (Anmeldeseite: „Sign in with Moodle“). Nur Mac; fehlt auf dem iPad und in älteren Fassungen. */
+  moodleEnable?(): Promise<Ok | Fail>;
   /** Mac-Ordnerdialog. null = abgebrochen. */
   chooseFolder(): Promise<string | null>;
   /** Startet einen Sync im Hintergrund (läuft auch weiter, wenn die App geschlossen wird). */

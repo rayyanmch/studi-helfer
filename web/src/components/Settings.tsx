@@ -133,7 +133,12 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
           </Section>
 
           <Section title="University">
-            <Row label={app.user ? `Signed in as ${app.user}` : "Not signed in"} hint="University of Cologne">
+            <Row
+              label={
+                store.moodleOnly(app) ? `Signed in as ${app.moodle?.username ?? ""}` : app.user ? `Signed in as ${app.user}` : "Not signed in"
+              }
+              hint={store.moodleOnly(app) ? `Moodle · ${store.moodleSiteName(app.moodle?.url)}` : "University of Cologne"}
+            >
               <div className="flex gap-2">
                 <Button
                   onClick={() => {
@@ -154,6 +159,10 @@ export function Settings({ onClose, onEditCourses, onLogout }: { onClose: () => 
                 </Button>
               </div>
             </Row>
+            {/* Mit ILIAS und Moodle: Moodle-Konto als eigene Zeile; nur Moodle: die Zeile oben zeigt das Moodle-Konto */}
+            {app.loggedIn && app.moodle?.signedIn && (
+              <Row label={`Moodle: ${app.moodle.username ?? ""}`} hint={store.moodleSiteName(app.moodle.url)} />
+            )}
           </Section>
 
           {/* Erstis kennen die vielen Portale noch nicht: die wichtigsten an einer Stelle (Quellen: Uni-Seiten, geprüft 2026-11-21) */}

@@ -18,7 +18,7 @@ from typing import Any
 
 from ..common import AppError, log_detail
 from ..sources import (ILIAS, MOODLE, claims_moodle, clean_title, course_source, courses_of, folder_clash,
-                       folder_key, folders_in_use, kept_on_save, moodle_account, moodle_switch, moodle_url_ok)
+                       folder_key, folders_in_use, ilias_account, kept_on_save, moodle_account, moodle_switch, moodle_url_ok)
 from .jscompat import (
     UNDEF,
     collation_key,
@@ -792,6 +792,9 @@ def apply_moodle_login(account: dict[str, Any]) -> dict[str, Any]:
     if not same:
         cfg["courses"] = kept_on_save(cfg["courses"], MOODLE)
         clear_moodle_state()
+    if not ilias_account(cfg):  # nur Moodle: gewählte ILIAS-Kurse abwählen (wie setup.js, Prüfer 07.12.)
+        cfg["courses"] = [{**c, "selected": False} if isinstance(c, dict) and js_truthy(c.get("selected"))
+                          and not claims_moodle(c) else c for c in cfg["courses"]]
     block: dict[str, Any] = {"enabled": prev["enabled"]} if "enabled" in prev else {}
     block.update({"url": account["url"], "username": account["username"], "login": account["login"]})
     cfg["moodle"] = block

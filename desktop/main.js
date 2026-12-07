@@ -319,6 +319,7 @@ handle("studi:moodleLogin", moodleIpc.login);
 handle("studi:moodleSsoLogin", moodleIpc.ssoLogin);
 handle("studi:moodleCourses", moodleIpc.courses);
 handle("studi:moodleLogout", moodleIpc.logout);
+handle("studi:moodleEnable", () => setupLib.enableMoodle()); // Anmeldeseite: „Sign in with Moodle“ schaltet Moodle ein
 handle("studi:chooseFolder", chooseFolder);
 handle("studi:startSync", () => {
   if (process.env.STUDI_DEBUG) console.log("[sync] Start angefordert (Oberfläche)", new Date().toISOString());

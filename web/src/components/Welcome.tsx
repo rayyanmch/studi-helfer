@@ -48,7 +48,7 @@ export function Welcome({ onMensa }: { onMensa: () => void }) {
       </div>
       <div className="mt-3 grid gap-4 sm:grid-cols-3">
         <Item icon={<FolderOpen size={16} aria-hidden />} title="Your files">
-          Everything from ILIAS is saved in the “{folder}” folder {ios ? "in the Files app" : "on your Mac"}. New files arrive by themselves.
+          Everything from {store.moodleOnly(app) ? "Moodle" : "ILIAS"} is saved in the “{folder}” folder {ios ? "in the Files app" : "on your Mac"}. New files arrive by themselves.
           {app.mode === "desktop" && app.targetPath && (
             <LinkButton onClick={() => store.revealFile(app.targetPath ?? undefined)}>Open folder</LinkButton>
           )}

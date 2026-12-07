@@ -495,8 +495,12 @@ Mac: `desktop/lib/moodle-ipc.js` (IPC in `main.js`, ohne Electron testbar), iPad
 | `moodleSsoLogin(url)` (R38, nur Mac) | `{ok, url, username, cleared}` wie `moodleLogin`, Konto mit `login: "sso"`; Fenster geschlossen → `cancelled`, Umleitung passt nicht → `sso_failed`; ohne Fenster-Funktion (`openSso`) → `invalid` |
 | `moodleCourses()` | wie `listCourses`, Ids `mdl-…`; erste Einrichtung = noch kein Moodle-Kurs gespeichert (`coursesPayload(raw, "moodle")`) |
 | `saveSetup({source: "moodle", courses})` | siehe „Weiche (M3)“, Teil 2c erster Schritt |
+| (07.12.) Anmelden ohne ILIAS-Konto | `applyMoodleLogin` (und iPad `apply_moodle_login`) wählt gewählte ILIAS-Kurse ab (Einträge und Ordner bleiben), damit „nur Moodle“ nicht an alten ILIAS-Kursen hängt. |
+| `moodleEnable()` (07.12., nur Mac) | `{ok}`; setzt `moodle.enabled` in `config.json` (sonst nichts); die Anmeldeseite ruft es bei „Sign in with Moodle“ vor `moodleCheck` auf. `ORDO_MOODLE=0` schlägt es weiter. |
 | `moodleLogout()` | `{ok}`; Schlüssel weg, `login` fällt aus dem Block (Konto gilt als abgemeldet), Adresse und Name bleiben für den Vergleich beim nächsten Anmelden; Moodle-Kurse und Stand bleiben wie bei ILIAS. Geht auch mit Schalter aus, aber nicht während eines Abrufs (`busy`; dessen stille Neuanmeldung legte den Schlüssel sonst gleich wieder an). |
 | `getStatus().moodle` | nur mit Schalter an: `{signedIn, url, username, login}`; `configured` zählt nur Kurse, die auch abgerufen werden (Moodle nur mit Schalter) |
+
+**Oberfläche (M5 Teil 1, 07.12.):** `Login.tsx` (`MoodleLogin`), `app-store.ts` (`signedIn`, `moodleOnly`, `moodleCheckSite`, `moodleSignIn`, Einrichtung je Quelle), Ablauf in `STATUS.md` M5.
 
 Mit Schalter aus antworten `moodleCheck`/`moodleLogin`/`moodleCourses` mit `invalid` („Moodle is turned off.“), und `getStatus` hat kein Feld `moodle`. Fehlercodes stehen in `desktop.ts` (`DesktopErrorCode`, auch die Konto-Codes aus `client.py` wie `password_expired`). Abgemeldet mit gewählten Moodle-Kursen: Der Abruf meldet `moodleLogin: true` (Status `error`, Text „Your Moodle sign-in has expired“ auch, wenn man nie angemeldet war; M5), bis man sich wieder anmeldet oder die Kurse abwählt.
 

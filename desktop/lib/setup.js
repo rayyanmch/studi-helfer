@@ -175,6 +175,11 @@ function applyMoodleLogin(account) {
     cfg.courses = sources.keptOnSave(cfg.courses, MOODLE);
     clearMoodleState();
   }
+  // Ohne ILIAS-Konto („nur Moodle“, z. B. nach ILIAS-Abmelden): gewählte ILIAS-Kurse abwählen (Einträge und Ordner
+  // bleiben). Sonst gälte Ordo als eingerichtet, und jeder Abruf bräche an der fehlenden ILIAS-Kennung ab (Prüfer 07.12.).
+  if (!sources.iliasAccount(cfg)) {
+    cfg.courses = cfg.courses.map((c) => (c && c.selected && !sources.claimsMoodle(c) ? { ...c, selected: false } : c));
+  }
   cfg.moodle = {
     ...(Object.prototype.hasOwnProperty.call(prev, "enabled") ? { enabled: prev.enabled } : {}),
     url: account.url,
@@ -198,6 +203,20 @@ function applyMoodleLogout() {
     if (Object.prototype.hasOwnProperty.call(prev, key)) next[key] = prev[key];
   }
   cfg.moodle = next;
+  backend.saveConfig(cfg);
+  return { ok: true };
+}
+
+/**
+ * „Nur Moodle“ in der App (M5): Wer auf der Anmeldeseite Moodle wählt, schaltet Moodle ein (`moodle.enabled`), damit
+ * moodleCheck/-Login/-Courses antworten. Sonst ändert sich nichts: Konto, Kurse und ILIAS bleiben, wie sie sind.
+ * Die Umgebungsvariable ORDO_MOODLE=0 (Entwicklung) schlägt weiter alles (sources.moodleSwitch).
+ */
+function enableMoodle() {
+  const cfg = backend.loadConfig();
+  const prev = cfg.moodle !== null && typeof cfg.moodle === "object" && !Array.isArray(cfg.moodle) ? cfg.moodle : {};
+  if (prev.enabled === true) return { ok: true };
+  cfg.moodle = { ...prev, enabled: true };
   backend.saveConfig(cfg);
   return { ok: true };
 }
@@ -238,6 +257,7 @@ module.exports = {
   saveSetup,
   applyMoodleLogin,
   applyMoodleLogout,
+  enableMoodle,
   moodleStatus,
   isConfigured,
   canAutoSync,

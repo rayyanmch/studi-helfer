@@ -35,7 +35,9 @@ export function AppShell() {
   // Bis klar ist, ob Browser (Beispieldaten) oder Mac-App (echte Daten): leere Fläche statt Aufblitzen.
   if (app.mode === "loading") return <div className="h-full bg-bg" />;
   // iPad-Demo (App-Prüfung, „Look around with sample data“): gleich die Übersicht mit Beispieldaten
-  const first: Screen = app.mode === "desktop" ? (!app.loggedIn ? "login" : !app.configured ? "setup" : "overview") : inIosDemo() ? "overview" : "login";
+  // Angemeldet = ILIAS oder (nur Moodle, andere Hochschulen) Moodle
+  const first: Screen =
+    app.mode === "desktop" ? (!store.signedIn(app) ? "login" : !app.configured ? "setup" : "overview") : inIosDemo() ? "overview" : "login";
   return <Shell first={first} />;
 }
 
@@ -51,7 +53,9 @@ function Shell({ first }: { first: Screen }) {
   const [importRun, setImportRun] = useState(0);
 
   const problem = desktop ? app.problem : demoProblem;
-  const user = app.user ?? "";
+  // Nur Moodle: Moodle-Kennung und „Moodle“ statt „Uni Cologne“ im Profil
+  const moodleOnly = desktop && store.moodleOnly(app);
+  const user = (moodleOnly ? app.moodle?.username : app.user) ?? "";
 
   // Erster Import läuft im Hintergrund, die Übersicht ist sofort da (Variante A2)
   const startImport = async (videos = false) => {
@@ -67,7 +71,10 @@ function Shell({ first }: { first: Screen }) {
 
   return (
     <>
-      {screen === "login" && <Login result={loginResult} onSuccess={() => setScreen(desktop && app.configured ? "overview" : "setup")} />}
+      {/* Stand nach der Anmeldung frisch lesen: ein anderes Konto kann die Kursauswahl geleert haben */}
+      {screen === "login" && (
+        <Login result={loginResult} onSuccess={() => setScreen(desktop && store.appStore.get().configured ? "overview" : "setup")} />
+      )}
       {screen === "setup" && (
         <Setup
           selected={app.setupSelected}
@@ -82,6 +89,7 @@ function Shell({ first }: { first: Screen }) {
           problem={problem}
           onProblem={desktop ? () => {} : setDemoProblem}
           user={user}
+          place={moodleOnly ? "Moodle" : undefined}
           onEditCourses={() => setScreen("setup")}
           importRun={importRun}
           failImport={failImport}
@@ -92,7 +100,9 @@ function Shell({ first }: { first: Screen }) {
           }}
           onLogout={async () => {
             if (iosDemo) return setIosDemo(false);
-            await store.logout();
+            const out = await store.logout();
+            // Moodle-Abmelden ging nicht (Abruf ließ sich nicht stoppen): ehrlich sagen statt stumm weiter angemeldet
+            if (!out.ok) return window.alert("Ordo couldn’t sign you out of Moodle while it’s checking for new files. Try again in a moment.");
             setDemoProblem("none");
             setScreen("login");
           }}
