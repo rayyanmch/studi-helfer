@@ -19,6 +19,8 @@ desktop/build-resources/
 client_secret*.json
 *client_secret*.json
 google-client.json
+# Open WebUI legt seinen Sitzungsschlüssel im Startordner ab
+.webui_secret_key
 
 # Modellvergleiche: nur die Einstellungen ins Repo, keine Fälle/Ergebnisse (Kursmaterial)
 .claude/hillclimb/*/*
